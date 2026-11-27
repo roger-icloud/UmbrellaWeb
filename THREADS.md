@@ -93,3 +93,23 @@ lesson).
   skier walks back to the lift and rides up again — the time cost of
   repetition is itself part of the learning. A gentle consequence
   and a moment of reflection, not a punishment.
+
+### Skier field notes (2026-11-27, hard-won)
+
+- Two shipping bugs found via iPad field testing + CDP-injected taps:
+  1. **Plan never grew** (`55051ad`): `plan.indexOf(g) === plan.length-1`
+     is `-1 === -1` on an empty plan — every first tap ran the "undo"
+     branch. Looked exactly like taps not registering.
+  2. **The orbit** (`fe6e08a`): `pointAt` had `pts[i].x - pts[i].x`
+     (same element), zeroing the interpolation — the lookahead carrot
+     snapped to path *vertices*. A vertex-pinned carrot is a fixed
+     pursuit point: finite turn rate → limit cycle → "ever decreasing
+     circles then a loop round gate 11". Present since the first draft.
+     **Lesson**: Node sims of the run were useless for diagnosis — the
+     sim rewrote the formula correctly, so sim and page ran different
+     math. Flight-recorder instrumentation (`?debug` + `__dbg`/`__pt`)
+     is what cracked it; keep it, it's gated.
+- Run steering (kept): carrot anchored to nearest-point progress (can
+  wait, never retreats uphill), walks forward when the skier's off-line,
+  speed scrubs in a tight circle, 5s stall → lost → coasts → sit
+  (flat failure per the economy rule).

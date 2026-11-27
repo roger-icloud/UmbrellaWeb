@@ -124,6 +124,22 @@ lesson).
   unique-home invariant must forbid `1×21` beside `3×7`; costume
   option — hole lives in a ×3 neighbourhood carrying just `7`
   (question-as-place) vs literal `3×7` flashcard-on-felt.
+- **Prototype built 2026-11-28** (`tilt-snake-test.html`, mix-demo,
+  `cd4a02e`): 3 heads at once each wearing a `3×7=` pill; rack holds
+  one ball per visible head (all balls homed — iteration 1); correct
+  sink → gulp → head fades → next question uncovers at another slot.
+  `?t=N` one table / default mixed; `?n ?q ?seed ?debug ?peek`.
+- **Questions-on-balls variant (considered 2026-11-28)**: rejected —
+  `3×7=` is four glyphs on a rolling 52px ball (two-spot print barely
+  fits "100"); illegible by construction.
+- **"Transporting questions" (Roger musing, 2026-11-28 — the live
+  thread)**: the interesting mechanic may be *carrying* a question to
+  its answer under a different metaphor — postman/letters, skier as
+  flag-courier, motorist delivering to a peak. Pedagogically distinct
+  from rack-of-answers: the rack lets the child choose answer order
+  (self-scaffolding but dodges the hard ones — weaker as a test);
+  a ferried question runs in deck order, one at a time (stronger
+  test, less choice). Open.
 - Polish queue acknowledged: run feel, pan friction, dressing drag.
 
 ### Skier field notes (2026-11-27, hard-won)

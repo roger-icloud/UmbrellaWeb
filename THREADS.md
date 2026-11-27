@@ -115,6 +115,15 @@ lesson).
   the row; the quiet achievement display parents can read in the
   grammar's own currency. Half-built already (failed runs plant one;
   this inverts/extends). Not coded — idea on record.
+- **Tilt-ball products variant (Roger's idea, 2026-11-28)**: holes
+  carry `3×7`, balls carry candidate answers — the existing factors
+  fit-relation read backwards (products, the site's actual
+  curriculum). Tests isolated-fact recognition — complements the
+  run's sequence-recognition; still never production. Design
+  decisions logged: dealt-one-ball (cleaner test) vs free board;
+  unique-home invariant must forbid `1×21` beside `3×7`; costume
+  option — hole lives in a ×3 neighbourhood carrying just `7`
+  (question-as-place) vs literal `3×7` flashcard-on-felt.
 - Polish queue acknowledged: run feel, pan friction, dressing drag.
 
 ### Skier field notes (2026-11-27, hard-won)

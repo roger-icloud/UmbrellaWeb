@@ -183,3 +183,27 @@ lesson).
   wait, never retreats uphill), walks forward when the skier's off-line,
   speed scrubs in a tight circle, 5s stall → lost → coasts → sit
   (flat failure per the economy rule).
+
+### tilt-snake-test — 12 mouths + swallowing negative (2026-11-28, `2c27ee7`)
+
+Roger's spec, now built and verified end-to-end via CDP:
+
+- `?n=12` (or rather `n>6` → COMPACT): the whole committee on the
+  felt at once — fixed 4x3 grid, faces ~15px apart ("just touching"),
+  question inside the mouth (numeral-in-gullet convention). `headY`
+  headroom for compact drops the pill's 46px since no pill is drawn.
+- Wrong mouth **swallows**: `swallowed.push({v, head})` — the head
+  eats it and stays hungry. When `!rack.length && !ballNum && heads
+  remain`, each swallowed ball gets a latched `sw.at` and flies home
+  creased (`RETURN_GAP` staggered). **Bug found in verification**:
+  the disgorge countdown was re-armed every frame (`sw.at = now+400`
+  unconditionally) so `now >= sw.at` never became true — latch with
+  `if (sw.at === undefined)`.
+- Crease = amber scuff arc on rack/flight/live ball; `creased:1` on
+  the rack item and flight; retry feeds normally, still fades the
+  head — the crease is the only record.
+- Placement: COMPACT bypasses the `HEAD_GAP` rejection (the grid is
+  deliberate, not scattered) — without it the 105px rule silently
+  dropped alternate rows to 6 piles.
+- `?q=3&n=2` is the fast end-to-end path for the swallow→disgorge→
+  creased-retry cycle.

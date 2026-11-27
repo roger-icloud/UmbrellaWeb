@@ -199,10 +199,14 @@
     const BALL_FADE = 0.8;
     const INTERLUDE = 0.5;    // beat between a sink and the new head arriving
 
-    /* the rack — the answer supply; each visible head owns one ball */
+    /* the rack — ALL the round's answers at once (Roger 2026-11-28):
+       twelve balls for HEADS_N visible questions, so pairing can't
+       be sussed — the child must know which of twelve answers a head
+       is asking for. Every ball still has a home; some homes just
+       aren't uncovered yet */
     const RACK_R = 19;
     const RACK_GAP = 8;
-    const RACK_H = 70;
+    const RACK_H = 108;
     const LAUNCH_SECS = 0.32;
     const RACK_BREATHE = 0.04;
 
@@ -211,13 +215,17 @@
        same question shape wears many tables */
     const TABLE = +qs.get('t') || 0;
 
-    /* where a head may live — fractions of the play area; a new head
-       takes a free slot, so heads never crowd or overlap */
+    /* where a head pile may sit — fractions of the play area. A pile
+       is a stack of questions: only the top head shows; feeding it
+       fades it and the question beneath uncovers itself at the same
+       spot (Roger 2026-11-28: "some only revealed with the fading of
+       the top ones"). Piles are placed once, spaced HEAD_GAP apart */
     const SLOTS = [
       { fx: 0.22, fy: 0.16 }, { fx: 0.50, fy: 0.13 }, { fx: 0.78, fy: 0.16 },
       { fx: 0.30, fy: 0.42 }, { fx: 0.70, fy: 0.42 },
       { fx: 0.22, fy: 0.68 }, { fx: 0.50, fy: 0.72 }, { fx: 0.78, fy: 0.68 },
     ];
+    const HEAD_GAP = 150;
 
     const AXIS_FLIP = qs.get('tilt') === 'invert' ? true
       : qs.get('tilt') === 'normal' ? false
@@ -266,12 +274,12 @@
     /* ---------- state ---------- */
     const ball = { x: 0, y: 0, vx: 0, vy: 0 };
     let ballNum = 0;
-    let ballHome = null;       // the head this ball was dealt for
     let ballBorn = 0;
     let heading = -Math.PI / 2;
-    let heads = [];            // [{a,b,slot,born,fadeAt,gulpT}]
-    let deck = [];             // question queue [{a,b}]
-    let rack = [];             // [{v, head, born}] one ball per head
+    let heads = [];            // live heads [{a,b,slot,born,fadeAt,gulpT}]
+    let piles = [];            // [{slot, queue, head, nextAt}]
+    let deck = [];             // all questions this round [{a,b}]
+    let rack = [];             // [{v, born}] all answers, shuffled
     let flight = null;
     let sink = null;           // {head, k}
     let flashUntil = 0, holeFlash = null;
@@ -282,7 +290,6 @@
     let down = null;
     let smX = 0, smY = 0;
     let tiltOn = false, paused = false;
-    let interlude = 0;         // timestamp: next head may appear
     const DEBUG = qs.has('debug');
 
     const headFits = (h, n) => n === h.a * h.b;
@@ -295,8 +302,11 @@
       Math.min(playH() - 46, Math.max(FACE_R + 46, h.slot.fy * playH()));
 
     /* the question queue — ?t=N deals the whole N table shuffled;
-       default deals a mixed school-table pool */
-    function buildDeck() {
+       default deals a mixed school-table pool. The rack deals ALL
+       the round's answers up front, shuffled — sorted order would
+       write the table out as a number line and hand the scaffold
+       back (the skier's gates-in-order problem in miniature) */
+    function buildDeck(now) {
       deck = [];
       if (TABLE) for (let i = 1; i <= 12; i++) deck.push({ a: TABLE, b: i });
       else for (let i = 0; i < QUESTIONS; i++)
@@ -306,26 +316,59 @@
         [deck[i], deck[j]] = [deck[j], deck[i]];
       }
       deck = deck.slice(0, QUESTIONS);
+      const t0 = now !== undefined ? now : 0;
+      rack = deck.map((q, i) => ({ v: q.a * q.b, born: t0 + i * 60 }));
+      for (let i = rack.length - 1; i > 0; i--) {
+        const j = rnd() * (i + 1) | 0;
+        [rack[i], rack[j]] = [rack[j], rack[i]];
+      }
     }
 
-    /* a new head claims a free slot and a rack ball claims it back */
-    function spawnHead(now) {
-      const free = SLOTS.filter(s => !heads.some(h => h.slot === s));
-      if (!free.length || !deck.length) return;
-      const q = deck.shift();
-      const h = { a: q.a, b: q.b, slot: free[rnd() * free.length | 0],
-                  born: now, fadeAt: 0, gulpT: undefined };
-      heads.push(h);
-      rack.push({ v: q.a * q.b, head: h, born: now + HOLE_FADE * 500 });
+    /* deal the round: shuffle the deck into piles at spaced slots —
+       each pile's top head shows, the rest wait beneath it */
+    function startGame(now) {
+      buildDeck(now);
+      heads = [];
+      const sh = SLOTS.slice();
+      for (let i = sh.length - 1; i > 0; i--) {
+        const j = rnd() * (i + 1) | 0;
+        [sh[i], sh[j]] = [sh[j], sh[i]];
+      }
+      piles = [];
+      for (const s of sh) {
+        if (piles.length >= HEADS_N) break;
+        if (piles.every(p =>
+          Math.hypot((p.slot.fx - s.fx) * Wd,
+                     (p.slot.fy - s.fy) * playH()) >= HEAD_GAP))
+          piles.push({ slot: s, queue: [], head: null, nextAt: 0 });
+      }
+      deck.forEach((q, i) => piles[i % piles.length].queue.push(q));
+      for (const p of piles) nextHead(p, now);
+    }
+    function nextHead(p, now) {
+      if (!p.queue.length) return;
+      const q = p.queue.shift();
+      p.head = { a: q.a, b: q.b, slot: p.slot, born: now,
+                 fadeAt: 0, gulpT: undefined };
+      heads.push(p.head);
     }
 
-    /* where each waiting ball sits — one row, centred */
+    /* where each waiting ball sits — wraps to two rows, centred */
     function rackSlots() {
       const n = rack.length;
+      const per = Math.max(1, Math.floor((Wd - 24) / (RACK_R * 2 + RACK_GAP)));
+      const rows = Math.ceil(n / per) || 1;
+      const y0 = playH() +
+        (RACK_H - (rows * (RACK_R * 2 + RACK_GAP) - RACK_GAP)) / 2 + RACK_R;
       const out = [];
-      const y = playH() + RACK_H / 2;
-      for (let i = 0; i < n; i++)
-        out.push({ x: Wd / 2 + (i - (n - 1) / 2) * (RACK_R * 2 + RACK_GAP), y });
+      for (let i = 0; i < n; i++) {
+        const r = Math.floor(i / per), c = i % per;
+        const cols = Math.min(per, n - r * per);
+        out.push({
+          x: Wd / 2 + (c - (cols - 1) / 2) * (RACK_R * 2 + RACK_GAP),
+          y: y0 + r * (RACK_R * 2 + RACK_GAP)
+        });
+      }
       return out;
     }
 
@@ -335,7 +378,7 @@
       flight = { x0: s.x, y0: s.y,
         x1: Wd / 2 + (rnd() - 0.5) * Wd * 0.2,
         y1: playH() - 70,
-        t0: now, dur: LAUNCH_SECS * 1000, v: it.v, home: it.head };
+        t0: now, dur: LAUNCH_SECS * 1000, v: it.v };
     }
 
     function handleTap(x, y, now) {
@@ -393,9 +436,7 @@
 
     document.getElementById('againYes').addEventListener('click', () => {
       document.getElementById('doneBar').classList.remove('show');
-      heads = []; rack = []; buildDeck();
-      const now = performance.now();
-      for (let i = 0; i < HEADS_N; i++) spawnHead(now);
+      startGame(performance.now());
     });
 
     window.addEventListener('devicemotion', (e) => {
@@ -458,25 +499,24 @@
       if (paused) return;
       const now = performance.now();
 
-      /* fed heads fade out; when the fade completes the slot frees
-         and — after a beat — the next question uncovers itself */
-      for (const h of heads) {
-        if (h.fadeAt && now - h.fadeAt > HEAD_GONE * 1000)
-          h.gone = true;
+      /* fed heads fade out; once the fade is done the pile's next
+         question uncovers itself at the same spot after a beat */
+      for (const p of piles) {
+        const h = p.head;
+        if (h && h.fadeAt && now - h.fadeAt > HEAD_GONE * 1000) {
+          p.head = null;
+          heads.splice(heads.indexOf(h), 1);
+          p.nextAt = now + INTERLUDE * 1000;
+        }
+        if (!p.head && p.queue.length && now >= p.nextAt) nextHead(p, now);
       }
-      heads = heads.filter(h => !h.gone);
-      if (heads.length < HEADS_N && deck.length && now >= interlude) {
-        spawnHead(now);
-        interlude = now + INTERLUDE * 1000;
-      }
-      if (!heads.length && !deck.length && !ballNum && !flight && !rack.length) {
-        endGame(); return;
-      }
+      if (!heads.length && piles.every(p => !p.queue.length) &&
+          !ballNum && !flight && !rack.length) { endGame(); return; }
 
       /* a ball in flight rides its tween */
       if (flight) {
         if (now - flight.t0 >= flight.dur) {
-          ballNum = flight.v; ballHome = flight.home;
+          ballNum = flight.v;
           ball.x = flight.x1; ball.y = flight.y1; ball.vx = ball.vy = 0;
           heading = -Math.PI / 2;
           ballBorn = now - BALL_FADE * 1000;
@@ -545,8 +585,7 @@
         ball.vx = ball.vy = 0;
         if (sink.k >= 1) {
           sink.head.fadeAt = now;          // the fed head fades — slowly
-          ballNum = 0; ballHome = null; sink = null; auto = null;
-          interlude = now + INTERLUDE * 1000;
+          ballNum = 0; sink = null; auto = null;
         }
       } else {
         for (const h of heads) {
@@ -712,9 +751,9 @@
         ctx.fillStyle = '#8a97a3';
         ctx.font = '11px Andika, sans-serif';
         ctx.textAlign = 'left';
-        ctx.fillText('heads ' + heads.length + ' deck ' + deck.length +
+        ctx.fillText('heads ' + heads.length + ' q ' +
+          piles.reduce((s, p) => s + p.queue.length, 0) +
           ' rack ' + rack.length + ' ball ' + ballNum +
-          (ballHome ? ' → ' + ballHome.a + '×' + ballHome.b : '') +
           ' seed ' + SEED + ' Wd' + Math.round(Wd) + ' H' + Math.round(H), 8, 14);
         for (const h of heads) {
           ctx.strokeStyle = '#f66';
@@ -799,8 +838,7 @@
     /* ---------- start ---------- */
     resize();
     ball.x = Wd / 2; ball.y = Hd / 2;
-    buildDeck();
-    for (let i = 0; i < HEADS_N; i++) spawnHead(performance.now());
+    startGame(performance.now());
     checkOrientation();
     requestAnimationFrame(frame);
   </script>

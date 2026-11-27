@@ -94,6 +94,29 @@ lesson).
   repetition is itself part of the learning. A gentle consequence
   and a moment of reflection, not a punishment.
 
+### Emphasis & validation threads (Roger, 2026-11-28 — discussion)
+
+- **Emphasis worry**: the skier feels so much like a game it risks
+  making tilt snake/tilt ball look tame. Resolution offered: it isn't
+  a game-as-reward, it's the same spine with the test *performed rather
+  than marked*. The older games' completions are underweighted — the
+  known problem the pose-lab exits exist to fix. Alternative reading:
+  skier as a *culmination format* a table graduates to, not a menu
+  peer. Open.
+- **Validation question (his)**: parents want to see `6×1=…6×12=`;
+  he wants to avoid the worksheet. His answer: the recital/run IS
+  validation *if given enough challenging decoys*. Sharpened: a marked
+  sheet is a test that's marked; a run is a test that's witnessed —
+  same evidence, different medium. The instrument is decoy hardness:
+  neighbours' tables, ±1 members, digit swaps — a clean line can't be
+  faked. Recognition-in-order (what the run proves) is strong but
+  weaker than cold recall — don't claim they're identical.
+- **Pennant as the ledger**: clean run → the table's pennant joins
+  the row; the quiet achievement display parents can read in the
+  grammar's own currency. Half-built already (failed runs plant one;
+  this inverts/extends). Not coded — idea on record.
+- Polish queue acknowledged: run feel, pan friction, dressing drag.
+
 ### Skier field notes (2026-11-27, hard-won)
 
 - Two shipping bugs found via iPad field testing + CDP-injected taps:

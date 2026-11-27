@@ -207,3 +207,30 @@ Roger's spec, now built and verified end-to-end via CDP:
   dropped alternate rows to 6 piles.
 - `?q=3&n=2` is the fast end-to-end path for the swallow→disgorge→
   creased-retry cycle.
+
+### Design: indigestion + the snooker pocket (Roger 2026-11-28, unbuilt)
+
+Two floated ideas that unify into one mechanism:
+
+- **Pink cheeks / indigestion** (Roger): the swallowing head shows it
+  holds a wrong ball — a flush as visible preparation for disgorgement.
+  New register: amber = refusal, pink = discomfort/held-state. Passes
+  the Liberace test — the flush inherits meaning from the gulp.
+- **Snooker pocket** (Roger, half-thought): potted balls are retained
+  separately and visibly — you can always count what's sunk and where.
+  The unification: **the cheek IS the pocket.** A swallowing head
+  bulges chipmunk-cheeked (ball lodged, visible) + flushes pink —
+  count held balls by counting lumpy pink faces; disgorge = the lump
+  travels back out the mouth. No extra furniture needed.
+- **The fork — who triggers the disgorge?**
+  a) Automatic (current): rack dry + hungry heads → heads cough up.
+     Mistakes cost access; the game relents.
+  b) Tap-to-disgorge: tap a flushed head → it spits the creased ball
+     back to the rack. The child learns to read the flush and *ask*
+     for their ball — "an opportunity to try incorrect ones again"
+     as a child-initiated action. Devin leans (b): a visible held
+     ball you can't retrieve reads as a bug to a child, not a rule.
+     Could also be both: tap works early, auto-fires as backstop.
+- Open draw detail: does the lump show the ball's *number* (the held
+  answer readable in the cheek — maximally legible, maximally
+  snooker) or just an anonymous bulge?

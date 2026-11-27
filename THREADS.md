@@ -140,6 +140,28 @@ lesson).
   (self-scaffolding but dodges the hard ones — weaker as a test);
   a ferried question runs in deck order, one at a time (stronger
   test, less choice). Open.
+- **The 1:1 flaw (Roger caught it, 2026-11-28)**: "question and answer
+  appearing at the same time — wont take shrewd kids long to suss" —
+  the real defect is *correspondence*, not simultaneity: 3 heads ↔ 3
+  balls is a sorting task, and the last ball is free by elimination.
+  Test needs an *adversarial answer field*: rack > heads, distractor
+  balls with no home (amber refusal in any mouth, or a gutter drain).
+  One question vs a field of sockets is the strongest form.
+- **Transport metaphor range (offered 2026-11-28)**: inside mould —
+  snake-as-courier (head carries the question to numbered dens; one
+  question at a time by construction, tilt chassis verbatim — the
+  standout), ski-lift carrying question-flags to numbered pylons
+  (down = sequence test, up = isolated facts, one mountain), hen
+  to nest. Outside costumes — postman/pigeonholes, canal locks,
+  cable car, delivery driver: instantly legible to a watching parent,
+  which for a *test* may be a virtue. Mould question: the mould is
+  the grammar (numbers-as-objects, refusal, honest reward), not the
+  snake — but the question-answer pairing must be legible to a
+  bystander whatever the costume.
+- **Train sketch (Roger's own, logged not pursued)**: open wagons
+  inscribed with questions, answers drop when the right wagon is
+  underneath — "breaks the snake mould completely"; noted for the
+  record.
 - Polish queue acknowledged: run feel, pan friction, dressing drag.
 
 ### Skier field notes (2026-11-27, hard-won)

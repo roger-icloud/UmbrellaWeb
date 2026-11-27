@@ -234,3 +234,40 @@ Two floated ideas that unify into one mechanism:
 - Open draw detail: does the lump show the ball's *number* (the held
   answer readable in the cheek — maximally legible, maximally
   snooker) or just an anonymous bulge?
+
+### Built: higgledy + cheek + tap-disgorge (2026-11-28, `9eac963`)
+
+- COMPACT placement is now fully random within legal bounds
+  (seeded) — the fixed 4x3 grid went back out. Faces draw
+  back-to-front by y so nearer heads occlude farther mouths;
+  tap and capture loops iterate front-first (descending y).
+- Lumps: `head.lumps[]` — one bulge per held ball, alternating
+  cheeks, `#d98a97` pink, number drawn inside. `disgorge()` is a
+  shared helper (auto backstop + tap-on-lumpy-head) that clears
+  the lump when the ball flies home.
+- Verified: `[1,0,...]` lumps after a wrong swallow; tap returns
+  `77*` creased to rack; creased ball feeds and fades its head.
+- Feel-check open: with `?t=7` all heads are the ×7 hue and the
+  committee reads monotone — table-colour coding is honest but
+  flat at 12. Mixed pool shows variety.
+
+### Next session — the snooker RAIL pocket (Roger 2026-11-28, unbuilt)
+
+"Correct balls collect in a group on one side, incorrect on
+another ... fun also to be had watching balls roll down
+tails/tubes ... two accumulations, a very muted right and wrong."
+
+Open questions for the build:
+- Does the wrong-pile REPLACE the cheek-hold (wrong ball rolls off
+  to its accumulation immediately) or come after it (cheek holds →
+  disgorged → rolls to the wrong rail when truly retired)?
+- Retry from the wrong pile — tap the pile to pull one back, or is
+  a ball on the wrong rail retired for the round? (Roger's earlier
+  spec says retry exists but "not recorded as success" — the
+  accumulation itself may BE the record.)
+- The tube/tail roll: sunk ball exits the mouth and rolls down a
+  visible channel to its pile — a small animation with real payoff
+  (the ride is the mute verdict).
+- Spatial cost: two accumulation zones on the felt + channels —
+  check against the higgledy board; maybe the rails ARE the two
+  long edges, balls resting against the cushion like snooker.

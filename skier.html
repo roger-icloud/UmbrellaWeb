@@ -269,12 +269,18 @@
     const dbgN = { pd: 0, pm: 0, pu: 0, pc: 0, ts: 0, tm: 0, te: 0,
                    tap: 0, pan: 0 };
     let dbgLast = '';          // last tap's verdict for the debug line
-    /* probe for headless/field diagnosis — read-only snapshot */
-    window.__dbg = () => ({ stage, n: plan.length, g: gates.length,
-      camY: Math.round(camY), camT: Math.round(camTarget), W, H, DPR,
-      last: dbgLast, counts: Object.assign({}, dbgN),
-      g0: gates[0] ? { x: Math.round(gates[0].x),
-                       y: Math.round(gates[0].y - camY) } : null });
+    /* probe for headless/field diagnosis — read-only snapshot, ?debug only */
+    if (DEBUG) {
+      window.__pt = (d) => pointAt(run.pts, run.L, d);
+      window.__dbg = () => ({ stage, n: plan.length, g: gates.length,
+        camY: Math.round(camY), camT: Math.round(camTarget), W, H, DPR,
+        last: dbgLast, counts: Object.assign({}, dbgN),
+        gs: gates.map(g => ({ v: g.v, x: Math.round(g.x),
+                              y: Math.round(g.y - camY), m: !!g.member })),
+        run: run ? { x: Math.round(run.pos.x), y: Math.round(run.pos.y),
+                     d: Math.round(run.d), spd: Math.round(run.speed),
+                     end: run.end, through: run.through.length } : null });
+    }
 
     const startPt = () => ({ x: W / 2, y: START_Y * H });
     const driftPt = () => ({ x: W / 2, y: SLOPE_H - 150 });
@@ -320,8 +326,8 @@
       let i = 1;
       while (L[i] < d) i++;
       const t = (d - L[i - 1]) / (L[i] - L[i - 1]);
-      return { x: pts[i - 1].x + (pts[i].x - pts[i].x) * t,
-               y: pts[i - 1].y + (pts[i].y - pts[i].y) * t };
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+               y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t };
     }
     function project(pts, p) {   // approx arclength of nearest point
       let best = 0, bd = 1e9, acc = 0;
@@ -345,7 +351,8 @@
         pts: oc.pts, L: segLens(oc.pts), end: oc.end,
         through: plan.slice(0, oc.through),
         pos: { ...oc.pts[0] }, d: 0, speed: 0,
-        heading: { x: 0, y: 1 }, lean: 0, done: false
+        heading: { x: 0, y: 1 }, lean: 0, done: false,
+        stall: 0, lastD: 0, lost: false, drift: 0
       };
       stage = 'run';
       gates.forEach(g => g.bloom = 0);
@@ -354,23 +361,45 @@
       const r = run;
       const total = r.L[r.L.length - 1];
       const nearEnd = total - r.d < 120;
-      r.speed = nearEnd && r.end === 'snow' ? Math.max(0, r.speed - dt * 260)
-                                          : Math.min(SKI_SPEED, r.speed + dt * 300);
-      // steer toward a lookahead point on the path
-      const look = pointAt(r.pts, r.L, r.d + LOOKAHEAD);
+      /* progress is a ratchet (gate passes, the finish) — but the carrot
+         must sit just ahead of where the skier actually IS, measured by
+         his nearest point on the line. A target frozen ahead of a skier
+         who overshot a turn is a fixed-point pursuit, which becomes an
+         orbit — Roger's ever-decreasing circles at gate 11 (2026-11-27) */
+      const prog = project(r.pts, r.pos);
+      r.d = Math.max(r.d, prog);
+      /* off the line, the carrot walks slowly forward — a moving target
+         has no fixed point to orbit — and never slides back uphill */
+      const behind = r.d - prog;
+      r.drift = behind > 60 ? Math.min(160, r.drift + dt * 110)
+                            : Math.max(0, r.drift - dt * 260);
+      const back = Math.max(prog, r.d - 80) + r.drift;
+      const look = pointAt(r.pts, r.L, back + LOOKAHEAD);
       const dx = look.x - r.pos.x, dy = look.y - r.pos.y;
       const dl = Math.hypot(dx, dy) || 1;
+      /* far from the line he scrubs speed like a real skier in a tight
+         circle — a slower orbit shrinks until it decays */
+      const cap = dl > 90 ? Math.max(110, SKI_SPEED - (dl - 90) * 2.2)
+                          : SKI_SPEED;
+      r.speed = r.lost || (nearEnd && r.end === 'snow')
+              ? Math.max(0, r.speed - dt * 260)
+              : Math.min(cap, r.speed + dt * 300);
       const want = { x: dx / dl, y: dy / dl };
       const turn = 6 * dt;
-      r.heading.x += (want.x - r.heading.x) * Math.min(1, turn);
-      r.heading.y += (want.y - r.heading.y) * Math.min(1, turn);
+      if (!r.lost) {
+        r.heading.x += (want.x - r.heading.x) * Math.min(1, turn);
+        r.heading.y += (want.y - r.heading.y) * Math.min(1, turn);
+      }
       const hl = Math.hypot(r.heading.x, r.heading.y) || 1;
       r.heading.x /= hl; r.heading.y /= hl;
-      const prevLean = r.lean;
       r.lean += (r.heading.x * 1.2 - r.lean) * Math.min(1, 5 * dt);
       r.pos.x += r.heading.x * r.speed * dt;
       r.pos.y += r.heading.y * r.speed * dt;
-      r.d = Math.max(r.d, project(r.pts, r.pos));
+      /* no forward progress for a few seconds = a lost line — he coasts
+         to a stop in deep snow. Flat failure, never a gag */
+      if (r.d > r.lastD + 6) { r.lastD = r.d; r.stall = 0; }
+      else { r.stall += dt; if (r.stall > 5 && r.speed > 30) r.lost = true; }
+      if (r.lost && r.speed <= 2) { finish(false); return; }
       // carve spray
       if (r.speed > 60 && Math.random() < 0.5)
         spray.push({ x: r.pos.x - r.heading.x * 12, y: r.pos.y,

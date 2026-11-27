@@ -1,0 +1,809 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="gate.js?v=2"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#101418">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Tilt Snake — the test — Any Number of Times</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #101418;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: rgba(10, 14, 18, .85);
+      color: #cfd8e0;
+      z-index: 10;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #overlay button {
+      font-size: 20px;
+      padding: 16px 32px;
+      border-radius: 14px;
+      border: none;
+      background: #4da3ff;
+      color: #fff;
+      margin-top: 16px;
+    }
+
+    #overlay .sub {
+      font-size: 13px;
+      color: #8a97a3;
+      margin-top: 14px;
+      max-width: 340px;
+    }
+
+    #rotOverlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: rgba(10, 14, 18, .85);
+      color: #cfd8e0;
+      z-index: 9;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #rotOverlay .sub {
+      font-size: 13px;
+      color: #8a97a3;
+      margin-top: 14px;
+      max-width: 340px;
+    }
+
+    #doneBar {
+      position: fixed;
+      left: 0; right: 0;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      color: #cfd8e0;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .45s;
+      z-index: 8;
+    }
+
+    #doneBar.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #doneBar button {
+      min-width: 52px;
+      height: 40px;
+      font-size: 15px;
+      font-family: inherit;
+      border-radius: 10px;
+      border: 1px solid #3a4a58;
+      background: rgba(30, 42, 54, .9);
+      color: #cfd8e0;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+  <meta name="description" content="Snake-head holes carry table questions; the answers wait in the rack. Prototype of the products test.">
+</head>
+
+<body>
+
+  <canvas id="c"></canvas>
+
+  <div id="rotOverlay" class="hidden">
+    <div style="font-size:22px">Rotate back</div>
+    <div class="sub">Tilt maths assumes portrait — paused until you're upright again.</div>
+  </div>
+
+  <div id="overlay">
+    <div style="font-size:22px">Tilt Snake — the test</div>
+    <div class="sub">Each head asks a question; the answers wait in the rack.
+      Pick a ball and steer it home — tap the head to send it, or guide it
+      with a tilt or a finger.</div>
+    <button id="go">Tap to enable tilt</button>
+    <div class="sub" id="why">iOS requires this tap before it will share motion data.</div>
+  </div>
+
+  <div id="doneBar">
+    <span class="prompt">Another game?</span>
+    <button id="againYes">Yes</button>
+  </div>
+
+  <script>
+    'use strict';
+
+    /* ---------- tunables ----------
+       PROTOTYPE (Roger 2026-11-28): the factors game read backwards —
+       snake-head holes wear questions (3×7=), the rack holds answers.
+       Iteration 1: every showing ball has a home among the visible
+       heads; a correct sink fades its head and uncovers the next
+       question — HEADS_N heads at once, never a full board at once.
+       Steering is the house drive: tilt or a dragged finger names a
+       heading, the ball turns toward it capped by TURN_RATE. */
+    const qs = new URLSearchParams(location.search);
+    const SMOOTHING = 0.18;
+    const BALL_SPEED = 200;
+    const TURN_RATE = 5.0;
+    const TURN_RESPOND = 6;
+    const TILT_DEAD = 0.4;
+    const FULL_TILT = 3.5;
+    const IDLE_DRIVE = 0.15;
+    const TOUCH_FULL = 120;
+    const AUTO_DRIVE = 1.0;
+    const MANUAL_TILT = 1.5;
+    const TAP_MS = 260;
+    const TAP_MOVE = 14;
+    const EJECT_SECS = 0.45;
+    const FRICTION = 0.35;
+    const RESTITUTION = 0.55;
+    const BALL_R = 26;
+    const MAX_SPEED = 2600;
+
+    /* heads: HEADS_N questions visible at once (Roger's "10 snake head
+       holes at once" problem — a correct sink fades its head away and
+       a new head fades in elsewhere) */
+    const HEADS_N = Math.max(1, +qs.get('n') || 3);
+    const QUESTIONS = Math.max(HEADS_N, +qs.get('q') || 12);
+    const HOLE_R = 30;
+    const FACE_R = HOLE_R * 2.05;
+    const MOUTH_RY = HOLE_R * 0.68;
+    const GULP_SECS = 1.3;
+    const CAPTURE_IN = 14;
+    const HOLE_PUSH = 300;
+    const HOLE_FLASH = 0.6;
+    const SINK_SECS = 0.55;
+    const HEAD_GONE = 1.4;    // s for a fed head to fade out — "the hole slowly fades"
+    const HOLE_FADE = 0.8;    // s for a new head to fade in
+    const BALL_FADE = 0.8;
+    const INTERLUDE = 0.5;    // beat between a sink and the new head arriving
+
+    /* the rack — the answer supply; each visible head owns one ball */
+    const RACK_R = 19;
+    const RACK_GAP = 8;
+    const RACK_H = 70;
+    const LAUNCH_SECS = 0.32;
+    const RACK_BREATHE = 0.04;
+
+    /* question pool: ?t=N limits to one table (N×1..N×12, the whole
+       table as a test); default is a mixed school-table pool so the
+       same question shape wears many tables */
+    const TABLE = +qs.get('t') || 0;
+
+    /* where a head may live — fractions of the play area; a new head
+       takes a free slot, so heads never crowd or overlap */
+    const SLOTS = [
+      { fx: 0.22, fy: 0.16 }, { fx: 0.50, fy: 0.13 }, { fx: 0.78, fy: 0.16 },
+      { fx: 0.30, fy: 0.42 }, { fx: 0.70, fy: 0.42 },
+      { fx: 0.22, fy: 0.68 }, { fx: 0.50, fy: 0.72 }, { fx: 0.78, fy: 0.68 },
+    ];
+
+    const AXIS_FLIP = qs.get('tilt') === 'invert' ? true
+      : qs.get('tilt') === 'normal' ? false
+        : /android/i.test(navigator.userAgent);
+    const NUMBER_ROLLS = qs.get('roll') !== '0';
+    const NUMBER_SPOTS = qs.get('spots') === '1' ? 1 : 2;
+    const SPOT_SIZE = 0.72;
+    const SEED = +qs.get('seed') || (Math.random() * 1e9) | 0;
+    function mulberry(a) {
+      return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    const rnd = mulberry(SEED);
+
+    /* ---------- canvas: virtual resolution ---------- */
+    const DESIGN_W = 375;
+    const K_MAX = 1.8;
+    const MIN_DESIGN_H = 480;
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, Wd = 0, Hd = 0, DPR = 1, K = 1;
+
+    function resize() {
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
+      if (w < 50 || h < 50) return;
+      DPR = Math.min(window.devicePixelRatio || 1, 3);
+      W = w; H = h;
+      K = Math.min(W / DESIGN_W, H / MIN_DESIGN_H, K_MAX);
+      Wd = W / K; Hd = H / K;
+      cv.width = W * DPR; cv.height = H * DPR;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+      ball.x = Math.min(Math.max(ball.x, BALL_R), Wd - BALL_R);
+      ball.y = Math.min(Math.max(ball.y, BALL_R), playH() - BALL_R);
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+    function playH() { return Hd - RACK_H; }
+
+    /* ---------- state ---------- */
+    const ball = { x: 0, y: 0, vx: 0, vy: 0 };
+    let ballNum = 0;
+    let ballHome = null;       // the head this ball was dealt for
+    let ballBorn = 0;
+    let heading = -Math.PI / 2;
+    let heads = [];            // [{a,b,slot,born,fadeAt,gulpT}]
+    let deck = [];             // question queue [{a,b}]
+    let rack = [];             // [{v, head, born}] one ball per head
+    let flight = null;
+    let sink = null;           // {head, k}
+    let flashUntil = 0, holeFlash = null;
+    let ejectUntil = 0;
+    let auto = null;           // {x,y,head} tapped send
+    let tiltBase = null;
+    let touch = null;
+    let down = null;
+    let smX = 0, smY = 0;
+    let tiltOn = false, paused = false;
+    let interlude = 0;         // timestamp: next head may appear
+    const DEBUG = qs.has('debug');
+
+    const headFits = (h, n) => n === h.a * h.b;
+    /* face centre sits FACE_R*0.35 above the mouth; the pill floats
+       another ~25px above the face — clamp so head AND pill stay
+       fully on the felt */
+    const headX = h =>
+      Math.min(Wd - FACE_R - 8, Math.max(FACE_R + 8, h.slot.fx * Wd));
+    const headY = h =>
+      Math.min(playH() - 46, Math.max(FACE_R + 46, h.slot.fy * playH()));
+
+    /* the question queue — ?t=N deals the whole N table shuffled;
+       default deals a mixed school-table pool */
+    function buildDeck() {
+      deck = [];
+      if (TABLE) for (let i = 1; i <= 12; i++) deck.push({ a: TABLE, b: i });
+      else for (let i = 0; i < QUESTIONS; i++)
+        deck.push({ a: 2 + (rnd() * 11 | 0), b: 1 + (rnd() * 12 | 0) });
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = rnd() * (i + 1) | 0;
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      deck = deck.slice(0, QUESTIONS);
+    }
+
+    /* a new head claims a free slot and a rack ball claims it back */
+    function spawnHead(now) {
+      const free = SLOTS.filter(s => !heads.some(h => h.slot === s));
+      if (!free.length || !deck.length) return;
+      const q = deck.shift();
+      const h = { a: q.a, b: q.b, slot: free[rnd() * free.length | 0],
+                  born: now, fadeAt: 0, gulpT: undefined };
+      heads.push(h);
+      rack.push({ v: q.a * q.b, head: h, born: now + HOLE_FADE * 500 });
+    }
+
+    /* where each waiting ball sits — one row, centred */
+    function rackSlots() {
+      const n = rack.length;
+      const out = [];
+      const y = playH() + RACK_H / 2;
+      for (let i = 0; i < n; i++)
+        out.push({ x: Wd / 2 + (i - (n - 1) / 2) * (RACK_R * 2 + RACK_GAP), y });
+      return out;
+    }
+
+    function launchBall(idx, now) {
+      const s = rackSlots()[idx];
+      const it = rack.splice(idx, 1)[0];
+      flight = { x0: s.x, y0: s.y,
+        x1: Wd / 2 + (rnd() - 0.5) * Wd * 0.2,
+        y1: playH() - 70,
+        t0: now, dur: LAUNCH_SECS * 1000, v: it.v, home: it.head };
+    }
+
+    function handleTap(x, y, now) {
+      /* a waiting ball — pick it, it flies out to play */
+      if (!ballNum && !flight) {
+        const slots = rackSlots();
+        for (let i = 0; i < slots.length; i++)
+          if (Math.hypot(x - slots[i].x, y - slots[i].y) < RACK_R * 1.6) {
+            launchBall(i, now); return;
+          }
+      }
+      /* a head — send the live ball there itself */
+      for (const h of heads) {
+        if (h.fadeAt) continue;
+        if (Math.hypot(x - headX(h), y - headY(h)) < FACE_R) {
+          if (ballNum) { auto = { x: headX(h), y: headY(h), head: h };
+            tiltBase = { x: smX, y: smY }; }
+          return;
+        }
+      }
+    }
+
+    function endGame() {
+      document.getElementById('doneBar').classList.add('show');
+    }
+
+    /* ---------- motion permission ---------- */
+    const overlay = document.getElementById('overlay');
+    const whyEl = document.getElementById('why');
+    function motionNeedsPermission() {
+      return typeof DeviceMotionEvent !== 'undefined'
+        && typeof DeviceMotionEvent.requestPermission === 'function';
+    }
+    document.getElementById('go').addEventListener('click', async () => {
+      try {
+        if (motionNeedsPermission()) {
+          const res = await DeviceMotionEvent.requestPermission();
+          if (res !== 'granted') {
+            whyEl.textContent = 'Permission was "' + res +
+              '" — tilt unavailable. Touch-drag still works; close this overlay?';
+            document.getElementById('go').textContent = 'Continue without tilt';
+            document.getElementById('go').onclick = () => overlay.classList.add('hidden');
+            return;
+          }
+        }
+        overlay.classList.add('hidden');
+        tiltOn = true;
+      } catch (e) { whyEl.textContent = 'Motion request failed: ' + e.message; }
+    });
+    if (!motionNeedsPermission()) {
+      document.getElementById('go').textContent = 'Start';
+      whyEl.textContent = 'This browser does not gate motion behind a permission prompt.';
+    }
+    if (qs.has('peek')) { overlay.classList.add('hidden'); }  // stills diagnostic
+
+    document.getElementById('againYes').addEventListener('click', () => {
+      document.getElementById('doneBar').classList.remove('show');
+      heads = []; rack = []; buildDeck();
+      const now = performance.now();
+      for (let i = 0; i < HEADS_N; i++) spawnHead(now);
+    });
+
+    window.addEventListener('devicemotion', (e) => {
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x === null) return;
+      const gx = AXIS_FLIP ? -g.x : g.x;
+      const gy = AXIS_FLIP ? -g.y : g.y;
+      smX += (gx - smX) * SMOOTHING;
+      smY += (gy - smY) * SMOOTHING;
+    });
+
+    /* ---------- touch: drag steers, tap commands ---------- */
+    cv.addEventListener('pointerdown', (t) => {
+      down = { x: t.clientX / K, y: t.clientY / K, t: performance.now(), moved: false };
+      touch = { x: down.x, y: down.y };
+      auto = null;
+    });
+    cv.addEventListener('pointermove', (t) => {
+      if (!t.buttons || !down) return;
+      touch = { x: t.clientX / K, y: t.clientY / K };
+      if (Math.hypot(touch.x - down.x, touch.y - down.y) > TAP_MOVE) down.moved = true;
+    });
+    window.addEventListener('pointerup', () => {
+      touch = null;
+      if (down && !down.moved && performance.now() - down.t < TAP_MS)
+        handleTap(down.x, down.y, performance.now());
+      down = null;
+    });
+    window.addEventListener('pointercancel', () => { touch = null; down = null; });
+    cv.addEventListener('touchmove', (t) => t.preventDefault(), { passive: false });
+
+    /* ---------- orientation guard ---------- */
+    const rotOverlay = document.getElementById('rotOverlay');
+    const handheld = matchMedia('(pointer: coarse)').matches;
+    function checkOrientation() {
+      const portrait = H >= W;
+      paused = handheld && !portrait;
+      rotOverlay.classList.toggle('hidden', !paused);
+    }
+    function scheduleOrientationCheck() {
+      checkOrientation();
+      setTimeout(checkOrientation, 350);
+    }
+    window.addEventListener('orientationchange', scheduleOrientationCheck);
+    window.addEventListener('resize', scheduleOrientationCheck);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { smX = smY = 0; lastT = performance.now(); }
+    });
+
+    /* ---------- physics ---------- */
+    let lastT = performance.now();
+    function wrapAngle(d) {
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      return d;
+    }
+
+    function step(dt) {
+      if (paused) return;
+      const now = performance.now();
+
+      /* fed heads fade out; when the fade completes the slot frees
+         and — after a beat — the next question uncovers itself */
+      for (const h of heads) {
+        if (h.fadeAt && now - h.fadeAt > HEAD_GONE * 1000)
+          h.gone = true;
+      }
+      heads = heads.filter(h => !h.gone);
+      if (heads.length < HEADS_N && deck.length && now >= interlude) {
+        spawnHead(now);
+        interlude = now + INTERLUDE * 1000;
+      }
+      if (!heads.length && !deck.length && !ballNum && !flight && !rack.length) {
+        endGame(); return;
+      }
+
+      /* a ball in flight rides its tween */
+      if (flight) {
+        if (now - flight.t0 >= flight.dur) {
+          ballNum = flight.v; ballHome = flight.home;
+          ball.x = flight.x1; ball.y = flight.y1; ball.vx = ball.vy = 0;
+          heading = -Math.PI / 2;
+          ballBorn = now - BALL_FADE * 1000;
+          sink = null;
+          flight = null;
+        } else return;
+      }
+      if (!ballNum) return;
+
+      if (now < ejectUntil) {
+        const damp = Math.exp(-FRICTION * dt);
+        ball.vx *= damp; ball.vy *= damp;
+      } else {
+        let target = null, drive = IDLE_DRIVE;
+        if (touch) {
+          const dx = touch.x - ball.x, dy = touch.y - ball.y;
+          target = Math.atan2(dy, dx);
+          drive = Math.max(IDLE_DRIVE, Math.min(Math.hypot(dx, dy) / TOUCH_FULL, 1));
+        } else if (auto) {
+          if (tiltOn && tiltBase &&
+            Math.hypot(smX - tiltBase.x, smY - tiltBase.y) > MANUAL_TILT) {
+            auto = null;
+          } else {
+            const dx = auto.x - ball.x, dy = auto.y - ball.y;
+            target = Math.atan2(dy, dx);
+            drive = Math.max(IDLE_DRIVE,
+              Math.min(Math.hypot(dx, dy) / TOUCH_FULL, AUTO_DRIVE));
+          }
+        }
+        if (target === null && tiltOn) {
+          const mag = Math.hypot(smX, smY);
+          if (mag > TILT_DEAD) {
+            target = Math.atan2(-smY, smX);
+            drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
+          }
+        }
+        if (target !== null) {
+          const d = wrapAngle(target - heading);
+          const amt = d * Math.min(1, TURN_RESPOND * dt);
+          heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
+        }
+        const spd = BALL_SPEED;
+        ball.vx = Math.cos(heading) * spd * drive;
+        ball.vy = Math.sin(heading) * spd * drive;
+      }
+
+      const sp = Math.hypot(ball.vx, ball.vy);
+      if (sp > MAX_SPEED) { ball.vx *= MAX_SPEED / sp; ball.vy *= MAX_SPEED / sp; }
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      if (ball.x < BALL_R) { ball.x = BALL_R; heading = Math.PI - heading; ball.vx = Math.abs(ball.vx) * RESTITUTION; }
+      if (ball.x > Wd - BALL_R) { ball.x = Wd - BALL_R; heading = Math.PI - heading; ball.vx = -Math.abs(ball.vx) * RESTITUTION; }
+      if (ball.y < BALL_R) { ball.y = BALL_R; heading = -heading; ball.vy = Math.abs(ball.vy) * RESTITUTION; }
+      if (ball.y > playH() - BALL_R) { ball.y = playH() - BALL_R; heading = -heading; ball.vy = -Math.abs(ball.vy) * RESTITUTION; }
+
+      /* the mouths: the ball sinks only where its number answers the
+         question. Any fitting head accepts — 12 is 3×4 AND 2×6, and
+         refusing one would be a small lie (the tilt-ball rule). A
+         fading head is already fed — its mouth is closed. */
+      if (sink) {
+        const hx = headX(sink.head), hy = headY(sink.head);
+        sink.k = Math.min(sink.k + dt / SINK_SECS, 1);
+        ball.x += (hx - ball.x) * Math.min(1, 10 * dt);
+        ball.y += (hy - ball.y) * Math.min(1, 10 * dt);
+        ball.vx = ball.vy = 0;
+        if (sink.k >= 1) {
+          sink.head.fadeAt = now;          // the fed head fades — slowly
+          ballNum = 0; ballHome = null; sink = null; auto = null;
+          interlude = now + INTERLUDE * 1000;
+        }
+      } else {
+        for (const h of heads) {
+          if (h.fadeAt) continue;
+          if (auto && h !== auto.head) continue;
+          const dx = ball.x - headX(h), dy = ball.y - headY(h);
+          const d = Math.hypot(dx, dy);
+          const capF = 1 - CAPTURE_IN / HOLE_R;
+          const q = (dx * dx) / (HOLE_R * HOLE_R) +
+                    (dy * dy) / (MOUTH_RY * MOUTH_RY);
+          if (q < capF * capF) {
+            if (headFits(h, ballNum)) {
+              sink = { head: h, k: 0 };
+              h.gulpT = now;
+              ball.vx = ball.vy = 0;
+            } else {
+              /* refusal is one honest thing: the answer is wrong →
+                 amber, the ball bounces out. No scolding, no score */
+              flashUntil = now + HOLE_FLASH * 1000;
+              holeFlash = h;
+              auto = null;
+              ejectUntil = now + EJECT_SECS * 1000;
+              const ux = dx / (d || 1), uy = dy / (d || 1);
+              const sp2 = Math.max(Math.hypot(ball.vx, ball.vy), HOLE_PUSH);
+              ball.vx = ux * sp2; ball.vy = uy * sp2;
+              const es = (capF + 0.05) / Math.sqrt(q || 1);
+              ball.x = headX(h) + dx * es;
+              ball.y = headY(h) + dy * es;
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    /* ---------- draw ---------- */
+    function draw(now) {
+      ctx.clearRect(0, 0, Wd, Hd);
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+      for (const h of heads) {
+        const appear = Math.min((now - h.born) / (HOLE_FADE * 1000), 1);
+        const fade = h.fadeAt ? Math.max(0, 1 - (now - h.fadeAt) / (HEAD_GONE * 1000)) : 1;
+        ctx.globalAlpha = Math.min(appear, fade);
+        const hx = headX(h), hy = headY(h);
+        const hue = (h.a * 31 + 200) % 360;   // table colour — the head
+                                              // belongs to the ×a family
+        const flashing = h === holeFlash && now < flashUntil;
+        /* the gulp — the mouth closes over a correct answer, holds,
+           eases open (the head fades before it fully reopens) */
+        let gs = 1;
+        if (h.gulpT !== undefined) {
+          const g = (now - h.gulpT) / (GULP_SECS * 1000);
+          if (g < 1) {
+            if (g < 0.32) { const t = g / 0.32; gs = 1 - 0.96 * t * t * (3 - 2 * t); }
+            else if (g < 0.55) gs = 0.04;
+            else { const t = (g - 0.55) / 0.45; gs = 0.04 + 0.96 * t * t * (3 - 2 * t); }
+          }
+        }
+        const mRY = Math.max(1.5, MOUTH_RY * gs);
+        const fcy = hy - FACE_R * 0.35;
+        const fg = ctx.createRadialGradient(
+          hx, fcy - FACE_R * 0.35, FACE_R * 0.2, hx, fcy, FACE_R);
+        fg.addColorStop(0, `hsl(${hue},58%,62%)`);
+        fg.addColorStop(1, `hsl(${hue},58%,30%)`);
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.arc(hx, fcy, FACE_R, 0, Math.PI * 2); ctx.fill();
+        for (const s of [-1, 1]) {
+          const ex = hx + s * FACE_R * 0.30;
+          const ey = fcy - FACE_R * 0.4;
+          ctx.fillStyle = '#14100a';
+          ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = flashing ? '#e0a53a' : '#0a0d10';
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, HOLE_R, mRY, 0, 0, Math.PI * 2);
+        ctx.fill();
+        const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, HOLE_R);
+        hg.addColorStop(0, 'rgba(255,244,214,0.20)');
+        hg.addColorStop(1, 'rgba(255,244,214,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, HOLE_R, mRY, 0, 0, Math.PI * 2);
+        ctx.fill();
+        /* the question — a dark pill above the head, the head's
+           name tag. Inside the mouth stays empty: the question is
+           what it asks, not what's in its throat */
+        const label = h.a + '×' + h.b + '=';
+        ctx.font = '600 17px Andika, -apple-system, system-ui, sans-serif';
+        const lw = ctx.measureText(label).width + 18;
+        const ly = fcy - FACE_R - 13;
+        ctx.fillStyle = 'rgba(12,18,24,0.92)';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(hx - lw / 2, ly - 12, lw, 24, 9);
+        else ctx.rect(hx - lw / 2, ly - 12, lw, 24);
+        ctx.fill();
+        ctx.fillStyle = '#cfd8e0';
+        ctx.fillText(label, hx, ly + 1);
+        ctx.globalAlpha = 1;
+      }
+
+      /* a tapped destination holds a soft ring while the ball travels */
+      if (auto) {
+        const p = 0.5 + 0.5 * Math.sin(now / 300);
+        ctx.strokeStyle = `rgba(142,201,255,${0.35 + 0.25 * p})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(auto.x, auto.y, HOLE_R + 5 + 3 * p, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      /* the rack — the answer supply, breathing while it waits */
+      const slots = rackSlots();
+      ctx.strokeStyle = 'rgba(120,150,175,.18)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, playH()); ctx.lineTo(Wd, playH()); ctx.stroke();
+      for (let i = 0; i < slots.length; i++) {
+        const s = slots[i], it = rack[i];
+        const a = Math.min((now - it.born) / 500, 1);
+        if (a <= 0) continue;
+        ctx.globalAlpha = a;
+        const waiting = !ballNum && !flight;
+        const rr = RACK_R * (waiting
+          ? 1 + RACK_BREATHE * Math.sin(now / 650 - i * 0.6) : 1);
+        ctx.fillStyle = '#16324e';
+        ctx.beginPath(); ctx.arc(s.x, s.y, rr, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = 'rgba(120,150,175,.4)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.arc(s.x, s.y, rr - 1, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = '#cfd8e0';
+        ctx.font = '700 ' + Math.round(rr * 0.95) +
+          'px Andika, -apple-system, system-ui, sans-serif';
+        ctx.fillText(String(it.v), s.x, s.y + 1);
+        ctx.globalAlpha = 1;
+      }
+
+      /* a ball in flight — rack-size → live */
+      if (flight) {
+        const k = Math.min((now - flight.t0) / flight.dur, 1);
+        const e = k * k * (3 - 2 * k);
+        const fx = flight.x0 + (flight.x1 - flight.x0) * e;
+        const fy = flight.y0 + (flight.y1 - flight.y0) * e;
+        const fr = RACK_R + (BALL_R - RACK_R) * e;
+        if (NUMBER_ROLLS) drawRolling(fx, fy, fr, flight.v, 1, [0, 0, 1], [0, -1, 0]);
+        else drawBall(fx, fy, fr, flight.v, 1);
+        return;
+      }
+
+      /* the live ball */
+      if (!ballNum) return;
+      const age = (now - ballBorn) / 1000;
+      let a = Math.min(age / BALL_FADE, 1);
+      let r = BALL_R * (0.6 + 0.4 * Math.min(age / BALL_FADE, 1));
+      if (sink) { r *= (1 - sink.k) * (1 - sink.k); a *= 1 - sink.k; }
+      if (r < 0.5 || a <= 0) return;
+      if (NUMBER_ROLLS) {
+        rollBall(ball.x, ball.y);
+        drawRolling(ball.x, ball.y, r, ballNum, a);
+      } else drawBall(ball.x, ball.y, r, ballNum, a);
+
+      if (DEBUG) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = '#8a97a3';
+        ctx.font = '11px Andika, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText('heads ' + heads.length + ' deck ' + deck.length +
+          ' rack ' + rack.length + ' ball ' + ballNum +
+          (ballHome ? ' → ' + ballHome.a + '×' + ballHome.b : '') +
+          ' seed ' + SEED + ' Wd' + Math.round(Wd) + ' H' + Math.round(H), 8, 14);
+        for (const h of heads) {
+          ctx.strokeStyle = '#f66';
+          ctx.beginPath(); ctx.moveTo(headX(h) - 8, headY(h));
+          ctx.lineTo(headX(h) + 8, headY(h));
+          ctx.moveTo(headX(h), headY(h) - 8); ctx.lineTo(headX(h), headY(h) + 8);
+          ctx.stroke();
+        }
+        ctx.textAlign = 'center';
+      }
+    }
+
+    /* the rolling ball — its number turns away and comes round again
+       (the tilt-ball treat, kept: "we are having a game after all") */
+    const roll = { born: -1, x: 0, y: 0, spot: [0, 0, 1], up: [0, -1, 0] };
+    function turn(v, k, c, sn) {          // Rodrigues: v about unit k
+      const d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+      const cx = k[1] * v[2] - k[2] * v[1], cy = k[2] * v[0] - k[0] * v[2],
+        cz = k[0] * v[1] - k[1] * v[0];
+      return [v[0] * c + cx * sn + k[0] * d * (1 - c),
+              v[1] * c + cy * sn + k[1] * d * (1 - c),
+              v[2] * c + cz * sn + k[2] * d * (1 - c)];
+    }
+    function rollBall(x, y) {
+      const dx = x - roll.x, dy = y - roll.y, dist = Math.hypot(dx, dy);
+      if (roll.born < 0 || dist < 0.01) { roll.born = 0; roll.x = x; roll.y = y; return; }
+      const ang = dist / BALL_R;
+      const ax = [dy / dist, -dx / dist, 0];
+      const c = Math.cos(ang), sn = Math.sin(ang);
+      roll.spot = turn(roll.spot, ax, c, sn);
+      roll.up = turn(roll.up, ax, c, sn);
+      roll.x = x; roll.y = y;
+    }
+    function drawRolling(x, y, r, num, a, p0 = roll.spot, q = roll.up) {
+      const spots = NUMBER_SPOTS === 2
+        ? [p0, [-p0[0], -p0[1], -p0[2]]] : [p0];
+      drawBall(x, y, r, num, a, spots, q);
+    }
+    function drawBall(x, y, r, num, a, spots, q) {
+      const g = ctx.createRadialGradient(x - r * .3, y - r * .35, r * .1,
+        x, y, r);
+      g.addColorStop(0, 'rgba(52,84,110,' + a + ')');
+      g.addColorStop(1, 'rgba(22,50,78,' + a + ')');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,150,175,' + (0.4 * a) + ')';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(x, y, r - 1, 0, Math.PI * 2); ctx.stroke();
+      const list = spots || [[0, 0, 1]];
+      for (const p of list) {
+        if (p[2] <= 0.05) continue;
+        const sx = x + p[0] * r * 0.75, sy = y + p[1] * r * 0.75;
+        const fore = Math.sqrt(Math.max(0.05, p[2]));
+        const sr = r * SPOT_SIZE * fore;
+        ctx.fillStyle = 'rgba(207,216,224,' + (0.16 * a) + ')';
+        ctx.beginPath(); ctx.arc(sx, sy, sr, 0, Math.PI * 2); ctx.fill();
+        const upx = q ? q[0] : 0, upy = q ? q[1] : -1;
+        const ang = Math.atan2(upy, upx);
+        ctx.save();
+        ctx.translate(sx, sy);
+        ctx.rotate(ang + Math.PI / 2);
+        const s = String(num);
+        const fs = Math.round(sr * (s.length > 2 ? 0.62 : 0.8));
+        ctx.font = '700 ' + fs + 'px Andika, sans-serif';
+        ctx.fillStyle = 'rgba(207,216,224,' + (0.95 * a) + ')';
+        ctx.fillText(s, 0, 1);
+        ctx.restore();
+      }
+    }
+
+    /* ---------- loop ---------- */
+    function frame(now) {
+      try {
+        const dt = Math.min(0.05, (now - lastT) / 1000);
+        lastT = now;
+        step(dt);
+        draw(now);
+      } catch (e) { /* a bad frame must not kill the loop */ }
+      requestAnimationFrame(frame);
+    }
+
+    /* ---------- start ---------- */
+    resize();
+    ball.x = Wd / 2; ball.y = Hd / 2;
+    buildDeck();
+    for (let i = 0; i < HEADS_N; i++) spawnHead(performance.now());
+    checkOrientation();
+    requestAnimationFrame(frame);
+  </script>
+</body>
+
+</html>

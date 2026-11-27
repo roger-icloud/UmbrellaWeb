@@ -221,12 +221,7 @@
        fades it and the question beneath uncovers itself at the same
        spot (Roger 2026-11-28: "some only revealed with the fading of
        the top ones"). Piles are placed once, spaced HEAD_GAP apart */
-    const SLOTS = COMPACT ? [
-      { fx: 0.20, fy: 0.13 }, { fx: 0.50, fy: 0.13 }, { fx: 0.80, fy: 0.13 },
-      { fx: 0.20, fy: 0.38 }, { fx: 0.50, fy: 0.38 }, { fx: 0.80, fy: 0.38 },
-      { fx: 0.20, fy: 0.63 }, { fx: 0.50, fy: 0.63 }, { fx: 0.80, fy: 0.63 },
-      { fx: 0.20, fy: 0.88 }, { fx: 0.50, fy: 0.88 }, { fx: 0.80, fy: 0.88 },
-    ] : [
+    const SLOTS = [
       { fx: 0.22, fy: 0.16 }, { fx: 0.50, fy: 0.13 }, { fx: 0.78, fy: 0.16 },
       { fx: 0.30, fy: 0.42 }, { fx: 0.70, fy: 0.42 },
       { fx: 0.22, fy: 0.68 }, { fx: 0.50, fy: 0.72 }, { fx: 0.78, fy: 0.68 },
@@ -339,10 +334,25 @@
     function startGame(now) {
       buildDeck(now);
       heads = [];
-      const sh = SLOTS.slice();
-      for (let i = sh.length - 1; i > 0; i--) {
-        const j = rnd() * (i + 1) | 0;
-        [sh[i], sh[j]] = [sh[j], sh[i]];
+      let sh;
+      if (COMPACT) {
+        /* higgledy-piggledy (Roger 2026-11-28): random heads,
+           overlapping and occluding — "just to make life
+           interesting". Fractions inside the legal range so the
+           headX/headY clamps never bite */
+        const fx0 = (FACE_R + 8) / Wd, fx1 = 1 - (FACE_R + 8) / Wd;
+        const fy0 = (FACE_R + 8) / playH(),
+              fy1 = (playH() - FACE_R - 6) / playH();
+        sh = [];
+        for (let i = 0; i < HEADS_N; i++)
+          sh.push({ fx: fx0 + rnd() * (fx1 - fx0),
+                    fy: fy0 + rnd() * (fy1 - fy0) });
+      } else {
+        sh = SLOTS.slice();
+        for (let i = sh.length - 1; i > 0; i--) {
+          const j = rnd() * (i + 1) | 0;
+          [sh[i], sh[j]] = [sh[j], sh[i]];
+        }
       }
       piles = [];
       for (const s of sh) {
@@ -359,7 +369,7 @@
       if (!p.queue.length) return;
       const q = p.queue.shift();
       p.head = { a: q.a, b: q.b, slot: p.slot, born: now,
-                 fadeAt: 0, gulpT: undefined };
+                 fadeAt: 0, gulpT: undefined, lumps: [] };
       heads.push(p.head);
     }
 
@@ -382,6 +392,21 @@
       return out;
     }
 
+    /* a swallowed ball comes home — the head spits it back to the
+       rack, creased, and the cheek lump deflates. Shared by the
+       automatic rack-dry backstop and tap-a-lumpy-head */
+    function disgorge(sw, now) {
+      const tgt = rackSlots(rack.length + returning + 1)
+                    [rack.length + returning];
+      returning++;
+      flight = { x0: headX(sw.head), y0: headY(sw.head),
+        x1: tgt.x, y1: tgt.y, t0: now, dur: LAUNCH_SECS * 2000,
+        mode: 'return', v: sw.v, creased: 1 };
+      const li = sw.head.lumps ? sw.head.lumps.indexOf(sw.v) : -1;
+      if (li >= 0) sw.head.lumps.splice(li, 1);
+      sw.done = true;
+    }
+
     function launchBall(idx, now) {
       const s = rackSlots()[idx];
       const it = rack.splice(idx, 1)[0];
@@ -400,12 +425,18 @@
             launchBall(i, now); return;
           }
       }
-      /* a head — send the live ball there itself */
-      for (const h of heads) {
+      /* a head — send the live ball there itself, or ask a lumpy
+         head to give a held ball back (tap-to-disgorge) */
+      for (const h of heads.slice().sort(
+             (a, b) => headY(b) - headY(a))) {
         if (h.fadeAt) continue;
         if (Math.hypot(x - headX(h), y - headY(h)) < FACE_R) {
           if (ballNum) { auto = { x: headX(h), y: headY(h), head: h };
             tiltBase = { x: smX, y: smY }; }
+          else if (!flight) {
+            const sw = swallowed.find(s => s.head === h && !s.done);
+            if (sw) disgorge(sw, now);
+          }
           return;
         }
       }
@@ -529,17 +560,9 @@
         swallowed.forEach((sw, i) => {
           if (sw.at === undefined) sw.at = now + i * RETURN_GAP + 400;
         });
-      for (const sw of swallowed) {
-        if (sw.at !== undefined && now >= sw.at && !flight) {
-          const tgt = rackSlots(rack.length + returning + 1)
-                        [rack.length + returning];
-          returning++;
-          flight = { x0: headX(sw.head), y0: headY(sw.head),
-            x1: tgt.x, y1: tgt.y, t0: now, dur: LAUNCH_SECS * 2000,
-            mode: 'return', v: sw.v, creased: 1 };
-          sw.done = true;
-        }
-      }
+      for (const sw of swallowed)
+        if (sw.at !== undefined && now >= sw.at && !flight)
+          disgorge(sw, now);
       swallowed = swallowed.filter(sw => !sw.done);
       if (!heads.length && piles.every(p => !p.queue.length) &&
           !ballNum && !flight && !rack.length) { endGame(); return; }
@@ -620,10 +643,11 @@
         ball.vx = ball.vy = 0;
         if (sink.k >= 1) {
           sink.head.fadeAt = now;          // the fed head fades — slowly
-          ballNum = 0; sink = null; auto = null;
+          ballNum = 0; ballCreased = false; sink = null; auto = null;
         }
       } else {
-        for (const h of heads) {
+        for (const h of heads.slice().sort(
+               (a, b) => headY(b) - headY(a))) {
           if (h.fadeAt) continue;
           if (auto && h !== auto.head) continue;
           const dx = ball.x - headX(h), dy = ball.y - headY(h);
@@ -646,6 +670,7 @@
               flashUntil = now + HOLE_FLASH * 1000;
               holeFlash = h;
               swallowed.push({ v: ballNum, head: h });
+              if (h.lumps) h.lumps.push(ballNum);
               ballNum = 0; ballCreased = false; sink = null;
               auto = null;
             }
@@ -660,7 +685,8 @@
       ctx.clearRect(0, 0, Wd, Hd);
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
 
-      for (const h of heads) {
+      for (const h of heads.slice().sort(
+             (a, b) => headY(a) - headY(b))) {
         const appear = Math.min((now - h.born) / (HOLE_FADE * 1000), 1);
         const fade = h.fadeAt ? Math.max(0, 1 - (now - h.fadeAt) / (HEAD_GONE * 1000)) : 1;
         ctx.globalAlpha = Math.min(appear, fade);
@@ -687,6 +713,23 @@
         fg.addColorStop(1, `hsl(${hue},58%,30%)`);
         ctx.fillStyle = fg;
         ctx.beginPath(); ctx.arc(hx, fcy, FACE_R, 0, Math.PI * 2); ctx.fill();
+        /* indigestion — a wrong ball lodged in the cheek: the bulge
+           protrudes past the face, flushed pink, the held number
+           readable through it (the cheek IS the snooker pocket) */
+        if (h.lumps) h.lumps.forEach((lv, li) => {
+          const sgn = li % 2 ? 1 : -1;
+          const bx = hx + sgn * FACE_R * 0.78,
+                by = fcy + FACE_R * (0.28 + 0.14 * (li >> 1));
+          const br = FACE_R * 0.52;
+          ctx.fillStyle = '#d98a97';
+          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(13,20,24,0.45)';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath(); ctx.arc(bx, by, br, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillStyle = '#3a1d24';
+          ctx.font = '600 ' + br + 'px Andika, -apple-system, system-ui, sans-serif';
+          ctx.fillText(String(lv), bx, by + 1);
+        });
         for (const s of [-1, 1]) {
           const ex = hx + s * FACE_R * 0.30;
           const ey = fcy - FACE_R * 0.4;

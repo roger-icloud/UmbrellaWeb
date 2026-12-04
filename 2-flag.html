@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -33,30 +33,45 @@
   <canvas id="c"></canvas>
   <script>
     'use strict';
-    /* 2-flag — the weight-hoist flagpole (Roger 2026-11-28): the ×2
-       table's challenge in the eleven-flagpole programme. Five parts:
-       pulley at the summit, flag at the base, a weight
-       latched high on the free end of the halyard — the child lifts it
-       up there, so the child stores the energy. Tap the weight and it
-       falls; the halyard pulls the flag up by exactly the distance the
-       weight drops — conservation you can watch. Then the wind emoji
-       beside the summit makes the flag flutter. Drag parts to pulsing
-       anchors; amber flash = right idea, wrong place; a miss glides home. */
+    /* 2-flag — the gentle first flagpole (Roger 2026-12-04): the ×2
+       table's challenge and the family's first outing. The machine
+       arrives built — a BIG pulley pre-mounted at the summit so the
+       weight's cord hangs strictly vertical, halyard already reeved.
+       The child places just two parts: the flag at the pole's base and
+       the weight latched high on the free end — lifting it there is
+       what stores the work. The trigger is a green person in the
+       shelf's far left — a control, not a figure in the scene: standing
+       while it holds, running while it moves, walking backwards on the
+       rewind. The wind face 🌬️ fades up only once the sun has risen —
+       a second surprise after success — then blows a LEVEL stream of
+       fading breath curls at parked-flag height: it sails over a
+       grounded flag and only finds a raised one. And the weight needs no flag to fall: run it
+       bare and the rope whips through the wheel, slides down the
+       weight's side and heaps on the ground — irreversible; only
+       planting the flag re-rigs the wreck. And the parts tinker:
+       whenever the machine stands still a placed flag or weight taps
+       straight back off — taking the flag while the weight hangs
+       drops it, since the flag was the rope's anchor all along.
+       The sun marks the day's achievement — it does not set on rewind;
+       the numeral marks "the flag is up now" and fades instead. */
 
     /* ---------- tunables ---------- */
     const POLE_X = 0.42;       // pole across the screen
     const POLE_TOP = 0.15;     // pulley height (fraction of H)
     const GROUND = 0.88;
     const FLAG_W = 104, FLAG_H = 68;
-    const RUN_OFF = 58;        // weight run, px right of the pole
-    const WT_TOP = 0.075;      // weight latch height (fraction of H)
-    const PUFF_OFF = 0.34;     // wind anchor, distance right of pole
+    const PULLEY_R = 44;       // the big wheel — weight hangs at its rim
+    const LATCH_D = 72;        // weight latch — set so its full stroke
+                               // lands the weight on the ground
+    const FIG_X = 46;          // the operator stands at the shelf's far left
+    const PUFF_OFF = 0.34;     // the wind face, distance right of pole
     const TRAY_H = 96;         // parts shelf at the bottom
+    const TRAY_PAD = 36;       // shelf depth — parts stay clear of the
+                             // iOS swipe-up bar at the screen's bottom
     const SNAP_R = 56;         // anchor acceptance radius
     const REFUSE_R = 40;       // near-enough-to-mean-it radius
     const FLUTTER = 11;        // wave amplitude with the wind on
     const BREATHE = 1.6;       // faint sway with the wind off
-    const ANCHOR_PULSE = 1.6;  // s per anchor glow cycle
     const RETURN_MS = 600;     // a rejected part glides home
     const HOIST_MS = 1900;     // weight falls, flag rises
     /* the morning sun — the sky's own completion beat: it rises only
@@ -86,45 +101,43 @@
     if (window.visualViewport)
       window.visualViewport.addEventListener('resize', resize);
 
+
     /* ---------- geometry ---------- */
-    let px = 0, pTop = 0, gy = 0, runX = 0, wTop = 0;
+    let px = 0, pTop = 0, gy = 0, runX = 0, latchY = 0, figX = 0;
+    let shelfY = 0;
     let flagBotY = 0, flagTopY = 0, stroke = 0;
     const parts = {};
-    const ORDER = ['flag', 'pulley', 'halyard', 'weight', 'wind'];
-    const LABEL = {
-      flag: 'flag', pulley: 'pulley', halyard: 'halyard',
-      weight: 'weight', wind: 'wind',
-    };
+    const ORDER = ['flag', 'weight'];          // all the tray holds
+    const LABEL = { flag: 'flag', weight: 'weight', wind: 'wind' };
 
     function anchors() {
       return {
         flag:    { x: px, y: flagBotY },                       // pole base
-        pulley:  { x: px, y: pTop },                           // the summit
-        halyard: { x: px + (runX - px) / 2, y: pTop - 16 },    // over the wheel
-        weight:  { x: runX, y: wTop },                         // latched high
-        wind:    { x: px + W * PUFF_OFF, y: pTop + 26 },       // beside summit
+        weight:  { x: runX, y: latchY },                       // latched under the rim
+        wind:    { x: px + W * PUFF_OFF, y: flagTopY },        // parked-flag height
       };
     }
     function anchorOf(id) { return anchors()[id]; }
-    /* an anchor only exists once what the part hangs on is placed:
-       the halyard needs its wheel; the rest are free agents */
-    function anchorReady(id) {
-      if (id === 'halyard') return !!parts.pulley.placed;
-      return true;
-    }
 
     function layout() {
-      px = W * POLE_X; pTop = H * POLE_TOP; gy = H * GROUND;
-      runX = px + RUN_OFF; wTop = H * WT_TOP;
-      /* parked a short rope-length below the little wheel's bottom —
-         the head can never reach the wrap point itself */
-      flagTopY = pTop + 54;
+      px = W * POLE_X; pTop = H * POLE_TOP;
+      /* the shelf is deep enough to keep the parts off the iOS swipe
+         bar; the world's ground line sits on the shelf's top edge */
+      shelfY = H - TRAY_H - TRAY_PAD;
+      gy = Math.min(H * GROUND, shelfY - 6);
+      /* the weight hangs exactly a wheel-radius out: the cord leaves
+         the rim at its rightmost point and drops strictly vertical */
+      runX = px + PULLEY_R; latchY = pTop + LATCH_D;
+      figX = FIG_X;
+      /* parked a rope-length below the big wheel's rim — the head can
+         never reach the wrap point itself */
+      flagTopY = pTop + PULLEY_R + 40;
       flagBotY = gy - FLAG_H / 2 - 8;            // planted at the base
       stroke = flagBotY - flagTopY;              // weight falls = flag rises
       const n = ORDER.length, gap = Math.min(120, (W - 60) / n);
       ORDER.forEach((id, i) => {
         const p = parts[id];
-        p.home = { x: W / 2 + (i - (n - 1) / 2) * gap, y: H - TRAY_H / 2 };
+        p.home = { x: W / 2 + (i - (n - 1) / 2) * gap, y: shelfY + TRAY_H / 2 };
         if (!p.placed && !p.dragging) {
           p.x = p.retT ? p.x : p.home.x;
           p.y = p.retT ? p.y : p.home.y;
@@ -135,20 +148,33 @@
       x: 0, y: 0, placed: false, dragging: false, retT: 0, retFrom: null,
       on: false, flash: 0, shake: 0,
     });
+    /* scenery, not tray parts: the wheel and rope arrive mounted, the
+       wind waits beside the summit — none of them is placed by hand */
+    ['pulley', 'halyard', 'wind'].forEach(id => parts[id] = {
+      x: 0, y: 0, placed: true, dragging: false, retT: 0, retFrom: null,
+      on: false, flash: 0, shake: 0,
+    });
 
     /* ---------- machine state ---------- */
-    let hoistT = 0;          // 0 = not hoisted; performance.now at release
-    let hoistK = 0;          // 0..1 weight down / flag up
+    let phase = 0;           // 0..1 linear progress, pausable
+    let hoistK = 0;          // eased 0..1 weight down / flag up
+    let run = 0;             // +1 hoisting, -1 rewinding, 0 holding
+    let figShake = 0;        // the operator's refusal shake
+    let gustK = 0;           // wind level — eases toward the face's switch
+    let windVis = 0;         // the face fades up only after the sun has
+                             // risen — a second surprise after success
+    let landT = 0;           // when the weight touched down (the settle)
+    let ropeE = 0;           // free-end travel when no flag holds the rope
+    let dumpK = 0;           // the rope's self-feeding slide after landing
     let markK = 0;           // the numeral's bloom once the flag is up
     let flutterT = 0;        // wave clock
     let sunT = -1;           // sunrise start, -1 = not yet
     const Q = new URLSearchParams(location.search);
 
     function flagY() { return flagBotY - hoistK * stroke; }
-    function weightY() { return wTop + hoistK * stroke; }
+    function weightY() { return latchY + hoistK * stroke; }
     function coreReady() {
-      return parts.flag.placed && parts.pulley.placed &&
-             parts.halyard.placed && parts.weight.placed;
+      return parts.flag.placed && parts.weight.placed;
     }
 
     /* ---------- input ----------
@@ -165,13 +191,18 @@
       return { x: e.clientX - r.left, y: e.clientY - r.top };
     }
 
-    /* shared drop resolution: snap to your anchor (if it's ready),
-       amber on a foreign one or a not-yet anchor, glide home on a
-       miss — same for drag-release and for the carry's second tap */
+    /* shared drop resolution: snap to your anchor, amber on a foreign
+       one, glide home on a miss — same for drag-release and for the
+       carry's second tap */
     function dropAt(id, x, y) {
       const s = parts[id], a = anchorOf(id);
-      if (anchorReady(id) && Math.hypot(x - a.x, y - a.y) < SNAP_R) {
+      if (Math.hypot(x - a.x, y - a.y) < SNAP_R) {
         s.placed = true; s.x = a.x; s.y = a.y; s.carried = false;
+        if (id === 'flag' && phase > 0) {
+          /* planting the flag puts the wreck right — the rope returns
+             reeved and the weight re-latches, a fresh machine */
+          phase = hoistK = dumpK = ropeE = 0; landT = 0;
+        }
         return;
       }
       for (const oid of ORDER) {
@@ -182,8 +213,6 @@
           break;
         }
       }
-      if (!anchorReady(id) && Math.hypot(x - a.x, y - a.y) < SNAP_R)
-        s.flash = performance.now();           // right place, not yet
       s.carried = false;
       s.retT = performance.now(); s.retFrom = { x: s.x, y: s.y };
     }
@@ -199,24 +228,49 @@
         return;
       }
 
-      /* the latched weight is the switch: tap to release it */
-      const wt = parts.weight;
-      if (wt.placed && hoistK < 1) {
-        if (Math.hypot(p.x - runX, p.y - (weightY() + 20)) < 46) {
-          if (coreReady()) hoistT = performance.now();
-          else wt.shake = performance.now();   // not wired up yet
-          return;
-        }
+      /* the operator is the go switch, a control in the shelf: standing
+         ↔ running. A tap while he runs is ignored; at the end state a
+         tap rewinds for another go. The weight needs no flag to fall —
+         it falls anyway and the rope pays the price */
+      if (Math.hypot(p.x - figX, p.y - (shelfY + 68 - 22)) < 34) {
+        if (run) { /* he's busy — the machine is moving */ }
+        else if (phase >= 1 && !parts.flag.placed)
+          figShake = performance.now();   /* a tangle can't be wound
+                                             back — the flagless run is
+                                             irreversible; only planting
+                                             the flag re-rigs it */
+        else if (phase >= 1) { run = -1; landT = 0; } // rewind for another go
+        else if (parts.weight.placed) run = 1;      // release the weight
+        else figShake = performance.now();          // nothing to release yet
+        return;
       }
-      /* a placed puff IS its switch — tap to toggle the wind */
+      /* the face is its switch — tap for gusts, tap for calm; but it
+         isn't there at all until the sun is up */
       const s = parts.wind;
-      if (s.placed) {
+      if (s.placed && windVis > 0.5) {
         const a = anchorOf('wind');
-        if (Math.hypot(p.x - a.x, p.y - a.y) < 44) { s.on = !s.on; return; }
+        if (Math.hypot(p.x - a.x, p.y - a.y) < 46) { s.on = !s.on; return; }
       }
 
       for (const id of ORDER.slice().reverse()) {
         const q = parts[id];
+        /* a placed part comes off when the machine is stationary —
+           tap it where it stands and it glides home. Taking the flag
+           while the weight is hung drops the weight: the flag was the
+           rope's anchor, and the wreck that follows can't be wound
+           back either */
+        if (q.placed && run === 0) {
+          const dx = id === 'flag' ? px - FLAG_W / 2 : runX;
+          const dy = id === 'flag' ? flagY() : weightY() + 20;
+          if (Math.hypot(p.x - dx, p.y - dy) < 44) {
+            q.placed = false;
+            q.retT = performance.now(); q.retFrom = { x: dx, y: dy };
+            if (id === 'flag' && parts.weight.placed && phase < 1)
+              run = 1;                  // the released load
+            return;
+          }
+          continue;
+        }
         if (q.placed || q.carried ||
             Math.hypot(p.x - q.x, p.y - q.y) > 40) continue;
         poss = { id, x: p.x, y: p.y };
@@ -322,56 +376,100 @@
     }
 
     /* ---------- part drawing ---------- */
-    function drawPuff(x, y, on, scale) {
-      ctx.save(); ctx.translate(x, y); ctx.scale(scale || 1, scale || 1);
-      ctx.globalAlpha = on ? 1 : 0.5;
-      ctx.font = '44px system-ui, sans-serif';
+    /* the wind face — 🌬️ mirrored so its breath aims at the flag.
+       Tap for gusts; the face is the switch. */
+    function drawFace(x, y, g) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1);
+      ctx.globalAlpha = (0.6 + 0.4 * g) * windVis;
+      ctx.font = '88px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillText('\u{1F4A8}', 0, 0);            // 💨
+      ctx.fillText('\u{1F32C}\u{FE0F}', 0, 0);    // 🌬️
       ctx.restore();
     }
-    function drawWind(x0, y0, x1, y1, on, now) {
-      if (!on) return;
-      ctx.save();
-      const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
-      const ux = dx / L, uy = dy / L, n = Math.floor(L / 26);
-      ctx.strokeStyle = 'rgba(140,180,200,.30)';
-      ctx.lineWidth = 1.5;
-      for (let i = 0; i < n; i++) {
-        const k = ((i / n) + now / 1400) % 1;
-        const bx = x0 + dx * k, by = y0 + dy * k;
+    /* the visible breath — open curls of condensation blowing LEVEL
+       from the face at parked-flag height, billowing taller than wide
+       as they travel and thinning to nothing by the time they reach
+       the pole: a flag at the base is beneath the wind's notice —
+       only a raised one is in its path */
+    function drawBreath(x0, y0, x1, g, now) {
+      if (g <= 0.03) return;
+      const dx = x1 - x0;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 6; i++) {
+        const t = ((i / 6) + now / 2200) % 1;
+        const bx = x0 + dx * t + Math.sin(t * 5 + i * 2.1) * 4;
+        const by = y0 - t * 14 + Math.cos(t * 4 + i) * 4;
+        const rx = 5 + t * 15, ry = 6 + t * 22;     // swells, mostly up
+        const a = 0.55 * g * Math.pow(1 - t, 1.6);  // gone by the pole
+        if (a < 0.02) continue;
+        ctx.strokeStyle = 'rgba(190,215,225,' + a + ')';
+        ctx.lineWidth = 2 + t * 2;
+        const spin = now / 2600 + i * 1.3;
+        /* the outer curl — most of a loop, mouth open upwind */
         ctx.beginPath();
-        ctx.moveTo(bx - ux * 9, by - uy * 9);
-        ctx.quadraticCurveTo(bx, by - 4, bx + ux * 9, by + uy * 9);
+        ctx.ellipse(bx, by, rx, ry, 0, spin, spin + 4.6);
+        ctx.stroke();
+        /* the inner swirl that makes it a curl, not a ring */
+        ctx.beginPath();
+        ctx.ellipse(bx + rx * 0.3, by + ry * 0.22,
+                    rx * 0.45, ry * 0.45, 0, spin + 1.4, spin + 4.4);
         ctx.stroke();
       }
-      ctx.restore();
     }
-    function drawPulley(x, y, rot) {
+    function drawPulley(x, y, R, rot) {
       ctx.save(); ctx.translate(x, y);
       ctx.fillStyle = '#6b7d8c';
-      ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
       ctx.fillStyle = '#46545f';
-      ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 2;
-      for (let i = 0; i < 4; i++) {
-        const a = i * Math.PI / 2 + 0.4 + rot;
+      ctx.beginPath(); ctx.arc(0, 0, R - 8, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 3;
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + 0.3 + rot;
         ctx.beginPath(); ctx.moveTo(0, 0);
-        ctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8); ctx.stroke();
+        ctx.lineTo(Math.cos(a) * (R - 12), Math.sin(a) * (R - 12));
+        ctx.stroke();
       }
       /* the rim stud — a symmetric wheel can't show its own turn */
       ctx.fillStyle = '#e0a53a';
       ctx.beginPath();
-      ctx.arc(Math.cos(rot) * 12, Math.sin(rot) * 12, 3, 0, 7);
+      ctx.arc(Math.cos(rot) * (R - 4), Math.sin(rot) * (R - 4), 4, 0, 7);
       ctx.fill();
-      ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7); ctx.fill();
       ctx.restore();
     }
-    function drawCoil(x, y) {                      // halyard in the tray
-      ctx.save(); ctx.translate(x, y);
-      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.stroke();
-      ctx.beginPath(); ctx.arc(0, 0, 7, 0, 7); ctx.stroke();
+    /* the operator — a green person in the shelf's far left: a control,
+       not a figure in the scene. Standing still while the machine
+       holds; running while it moves — mirrored with a reversed stride
+       on the rewind, so he walks the machine back down. */
+    function drawFigure(now) {
+      const running = run !== 0;
+      ctx.save(); ctx.translate(figX, shelfY + 68);
+      if (run < 0) ctx.scale(-1, 1);           // the rewind is walked backwards
+      if (figShake && now - figShake < 450)
+        ctx.translate(Math.sin((now - figShake) / 28) * 4 * (1 - (now - figShake) / 450), 0);
+      ctx.fillStyle = 'rgba(0,0,0,.28)';
+      ctx.beginPath(); ctx.ellipse(0, 3, 15, 4, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = ctx.fillStyle = '#5df2bb';
+      ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath();
+      if (running) {
+        const sw = Math.sin(now / 110 * (run < 0 ? -1 : 1));
+        const lean = 5;
+        ctx.moveTo(0, -16); ctx.lineTo(lean, -30);                 // torso
+        ctx.moveTo(0, -16); ctx.lineTo(4 + sw * 9, 0);             // legs
+        ctx.moveTo(0, -16); ctx.lineTo(4 - sw * 9, 0);
+        ctx.moveTo(lean, -28); ctx.lineTo(lean - sw * 8, -17);     // arms
+        ctx.moveTo(lean, -28); ctx.lineTo(lean + sw * 8, -19);
+        ctx.moveTo(lean + 9, -37); ctx.arc(lean + 3, -37, 6, 0, 7);
+      } else {
+        ctx.moveTo(0, -16); ctx.lineTo(0, -30);                    // torso
+        ctx.moveTo(0, -16); ctx.lineTo(-3.5, 0);                   // legs
+        ctx.moveTo(0, -16); ctx.lineTo(3.5, 0);
+        ctx.moveTo(0, -28); ctx.lineTo(-6, -15);                   // arms
+        ctx.moveTo(0, -28); ctx.lineTo(6, -15);
+        ctx.moveTo(6, -37); ctx.arc(0, -37, 6, 0, 7);
+      }
+      ctx.stroke();
       ctx.restore();
     }
     function drawWeight(x, y, shake) {             // ring top, block below
@@ -393,26 +491,126 @@
       ctx.restore();
     }
 
-    /* ---------- the halyard, drawn as a reeved line ---------- */
+    /* ---------- the halyard ----------
+       Its path: flag-end → up the pole face → round the wheel's
+       lower-left rim (~265° wrap, the way a real halyard exits toward
+       the pole) → down the right tangent → the weight's ring. */
+    function halyardGeom() {
+      const legX = px - 6;
+      const r = PULLEY_R + 1;
+      const contactY = pTop + Math.sqrt(r * r - (px - legX) * (px - legX));
+      const a0 = Math.atan2(contactY - pTop, legX - px);
+      const fy0 = flagBotY + 4;
+      return { legX, r, contactY, a0, fy0,
+               L1: fy0 - contactY, L2: r * a0, L3: gy - 8 - pTop };
+    }
+    /* where the tail end has got to after paying out e pixels along
+       the path — up the leg, round the rim, down the weight's side */
+    function ropeEndPos(e, g) {
+      if (e < g.L1) return { x: g.legX, y: g.fy0 - e };
+      if (e < g.L1 + g.L2) {
+        const a = g.a0 - (e - g.L1) / g.r;
+        return { x: px + g.r * Math.cos(a), y: pTop + g.r * Math.sin(a) };
+      }
+      return { x: runX, y: Math.min(pTop + (e - g.L1 - g.L2), gy - 8) };
+    }
+    /* a heap of slack rope — overlapping rough coils, accumulating
+       and spreading as the falling rope feeds it */
+    function drawTangle(x, y, k) {
+      const n = Math.max(3, Math.ceil(3 + k * 9));
+      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2;
+      for (let i = 0; i < n; i++) {
+        ctx.beginPath();
+        ctx.ellipse(x + Math.sin(i * 2.7) * 13, y - (i % 2) * 3 - i * 0.8,
+          6 + (i * 3) % 10, 3.5 + (i % 3), i * 0.9, 0, 7);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#b89a6a';
+      ctx.beginPath(); ctx.arc(x - 4, y - 3 - n, 3, 0, 7); ctx.fill();
+    }
     function drawHalyard(now) {
+      const g = halyardGeom();
       ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2.5;
+      if (!parts.flag.placed && ropeE >= g.L1 + g.L2) {
+        /* the rope has paid itself off the wheel entirely — nothing
+           holds it at the rim, so the whole strand slides down: its
+           top end visibly drops away from the pulley, the ropeless
+           space below the wheel grows, and the rope gathers into a
+           spreading tangle on the ground. The far end stays tied
+           to the weight's ring. */
+        const drop = ropeE - g.L1 - g.L2;
+        const pileTop = gy - 14;
+        const topY = Math.min(pTop + drop, pileTop);   // falling free end
+        const dropK = Math.min(1, drop / (pileTop - pTop));
+        if (topY < pileTop - 4) {
+          /* a straight strand, diagrammatic — it shortens from the
+             top as the rope pours into the pile */
+          ctx.beginPath();
+          ctx.moveTo(runX + 4, topY);
+          ctx.lineTo(runX + 4, pileTop);
+          ctx.stroke();
+          /* the falling end, marked so you can watch it descend */
+          ctx.fillStyle = '#b89a6a';
+          ctx.beginPath(); ctx.arc(runX + 4, topY, 3.4, 0, 7); ctx.fill();
+        }
+        drawTangle(runX + 14, gy - 8, dropK);
+        if (parts.weight.placed) {     // the far end may yet be tied on
+          ctx.beginPath();
+          ctx.moveTo(runX + 8, gy - 12);
+          ctx.lineTo(runX, weightY() + 1);
+          ctx.stroke();
+        }
+        return;
+      }
       ctx.beginPath();
-      /* flag end: at the cloth's hoist corner, or waiting at the base */
-      const fy = parts.flag.placed ? flagY() - FLAG_H / 2 + 6 : flagBotY + 4;
-      ctx.moveTo(px - 2, fy);
-      ctx.lineTo(px - 2, pTop - 14);                 // up the pole face
-      /* over the wheel */
-      ctx.arc(px, pTop, 14, Math.PI, 0, false);
-      /* free end: to the weight's ring, or dangling if unladen */
-      if (parts.weight.placed) ctx.lineTo(runX, weightY() - 18);
-      else ctx.lineTo(runX, pTop + 120 + Math.sin(now / 700) * 4);
-      ctx.stroke();
+      let ex, ey;
+      if (parts.flag.placed) {
+        ex = g.legX; ey = flagY() - FLAG_H / 2 + 6;
+        ctx.moveTo(ex, ey);
+        ctx.lineTo(g.legX, g.contactY);
+        ctx.arc(px, pTop, g.r, g.a0, 0, false);
+      } else {
+        const ep = ropeEndPos(ropeE, g);
+        ex = ep.x; ey = ep.y;
+        ctx.moveTo(ex, ey);
+        if (ropeE < g.L1) {
+          ctx.lineTo(g.legX, g.contactY);
+          ctx.arc(px, pTop, g.r, g.a0, 0, false);
+        } else {
+          ctx.arc(px, pTop, g.r, g.a0 - (ropeE - g.L1) / g.r, 0, false);
+        }
+      }
+      /* the working leg: tied to the weight's ring with a little bow,
+         or dangling at the latch until the weight is hung */
+      if (parts.weight.placed) {
+        ctx.lineTo(runX, weightY() + 1);
+        ctx.stroke();
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(runX - 6, weightY() - 1, 4.5, 2.4, -0.45, 0, 7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(runX + 6, weightY() - 1, 4.5, 2.4, 0.45, 0, 7);
+        ctx.stroke();
+        ctx.fillStyle = '#b89a6a';
+        ctx.beginPath(); ctx.arc(runX, weightY() + 1, 2.6, 0, 7);
+        ctx.fill();
+      } else {
+        /* no weight on the end — it dangles where the weight left it */
+        ctx.lineTo(runX, weightY() - 14 + Math.sin(now / 700) * 4);
+        ctx.stroke();
+      }
+      ctx.fillStyle = '#b89a6a';
+      ctx.beginPath(); ctx.arc(ex, ey, 4, 0, 7); ctx.fill();
     }
 
     function drawTray() {
+      /* a deeper shelf: its top edge is the world's ground line, its
+         toe reaches the screen bottom — the parts sit high on it,
+         clear of the iOS swipe-up bar */
       ctx.fillStyle = 'rgba(22,33,28,.85)';
-      ctx.fillRect(0, H - TRAY_H, W, TRAY_H);
-      ctx.beginPath(); ctx.moveTo(0, H - TRAY_H); ctx.lineTo(W, H - TRAY_H);
+      ctx.fillRect(0, shelfY, W, H - shelfY);
+      ctx.beginPath(); ctx.moveTo(0, shelfY); ctx.lineTo(W, shelfY);
       ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
       for (const id of ORDER) {
         const s = parts[id];
@@ -440,30 +638,24 @@
         ctx.scale(0.45, 0.45);
         ctx.translate(-FLAG_W, -FLAG_H / 2);
         drawPennant(0, 0, 1.5, 0);
-      } else if (id === 'pulley') {
-        drawPulley(0, 0);
-      } else if (id === 'halyard') {
-        drawCoil(0, 0);
       } else if (id === 'weight') {
         drawWeight(0, 14, 0);
-      } else {
-        drawPuff(0, 0, true, 0.8);
       }
       ctx.restore();
     }
 
+    /* a gentle white halo at the part's home spot — nothing glows at
+       rest; the halo fades up only while that part is in hand, and a
+       drop or a second tap lets it fade away */
     function drawAnchor(id, now) {
-      if (parts[id].placed || !anchorReady(id)) return;
-      const a = anchorOf(id);
-      const p = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 / ANCHOR_PULSE);
-      const carrying = drag === id || carried === id;
-      const a2 = (carrying ? 0.55 : 0.18) + 0.25 * p;
-      ctx.beginPath();
-      ctx.arc(a.x, a.y, SNAP_R * (carrying ? 1 : 0.7), 0, 7);
-      ctx.strokeStyle = 'rgba(53,199,149,' + a2 + ')';
-      ctx.lineWidth = carrying ? 2.5 : 1.5;
-      ctx.setLineDash([6, 7]);
-      ctx.stroke(); ctx.setLineDash([]);
+      const s = parts[id], a = anchorOf(id);
+      const k = s.haloK || 0;
+      if (k < 0.02) return;
+      const g2 = ctx.createRadialGradient(a.x, a.y, 3, a.x, a.y, 42);
+      g2.addColorStop(0, 'rgba(255,255,255,' + (0.4 * k) + ')');
+      g2.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.arc(a.x, a.y, 42, 0, 7); ctx.fill();
     }
 
     /* ---------- the sun ----------
@@ -508,24 +700,66 @@
       const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
       ctx.clearRect(0, 0, W, H);
 
-      /* ?flag — diagnostic: machine pre-built, hoisted, wind blowing */
+      /* ?flag — diagnostic: machine ready, hoisted, wind blowing;
+         ?run — parts placed and the hoist released */
       if (!diagDone && Q.has('flag')) {
-        ORDER.forEach(id => parts[id].placed = true);
-        parts.wind.on = true; hoistK = 1; markK = 1;
-        sunT = -SUN_RISE; diagDone = true;
+        parts.flag.placed = parts.weight.placed = true;
+        parts.wind.on = true; phase = 1; hoistK = 1; markK = 1;
+        sunT = -SUN_RISE; windVis = 1; diagDone = true;
+      }
+      if (!diagDone && Q.has('run')) {
+        parts.flag.placed = parts.weight.placed = true;
+        run = 1; diagDone = true;
+      }
+      /* ?tangle — weight only: it falls and the rope pays the price;
+         =end / =mid jump to settled / mid-pour states for stills */
+      if (!diagDone && Q.has('tangle')) {
+        parts.weight.placed = true;
+        const tv = Q.get('tangle');
+        if (tv === 'end') { phase = hoistK = dumpK = 1; }
+        else if (tv === 'mid') {
+          phase = hoistK = 1;
+          const gg = halyardGeom();
+          dumpK = (gg.L1 + gg.L2 + 0.5 * gg.L3 - stroke) /
+                  (gg.L1 + gg.L2 + gg.L3 - stroke);
+        }
+        else run = 1;
+        diagDone = true;
       }
 
-      /* the hoist: weight falls, flag rises the same distance */
-      if (hoistT) {
-        const k = Math.min((now - hoistT) / HOIST_MS, 1);
-        hoistK = 1 - (1 - k) * (1 - k);            // ease out
-        if (k >= 1) hoistT = 0;
+      /* the hoist: weight falls, flag rises the same distance — smooth
+         ease both ways so a rewind lowers as gently as a hoist lifts */
+      if (run) {
+        phase += run * dt / (HOIST_MS / 1000);
+        /* each end belongs to its own direction — a fresh hoist at
+           phase 0 must not read as "rewind complete" */
+        if (run > 0 && phase >= 1) { phase = 1; run = 0; landT = now; }
+        else if (run < 0 && phase <= 0) { phase = 0; run = 0; }
+        hoistK = phase * phase * (3 - 2 * phase);
       }
       markK += ((hoistK >= 1 && parts.flag.placed ? 1 : 0) - markK) * dt / 1.2;
-      if (parts.wind.placed && parts.wind.on) flutterT += dt;
+      /* the rope's slide through the wheel — when the flag isn't there
+         to hold the tail, the hanging side keeps feeding itself through
+         after the weight lands, and the halyard pays off the wheel */
+      const hg = halyardGeom();
+      /* the pour is slow enough to watch — a second or so of rope
+         streaming down beside the landed weight */
+      dumpK += ((!parts.flag.placed && phase >= 1 ? 1 : 0) - dumpK) * dt * 1.2;
+      ropeE = hoistK * stroke
+        + dumpK * Math.max(0, hg.L1 + hg.L2 + hg.L3 - stroke);
+      /* gusts, not a steady wind: the level eases toward the switch,
+         then breathes on two slow periods — sock, streaks and pennant
+         all ride the same envelope */
+      gustK += ((parts.wind.on ? 1 : 0) - gustK) * dt * 2;
+      const gust = Math.max(0, Math.min(1,
+        gustK * (0.72 + 0.28 * Math.sin(now / 2300) + 0.14 * Math.sin(now / 720))));
+      flutterT += dt * (0.3 + gust);
       /* a true hoist brings the sun up, and it stays up */
       if (hoistK >= 1 && parts.flag.placed && sunT === -1) sunT = now;
       const sunK = sunT === -1 ? 0 : Math.min((now - sunT) / SUN_RISE, 1);
+      /* the wind face fades up once the morning is established — the
+         flagless disaster earns no sun and no wind */
+      windVis += ((sunK >= 1 ? 1 : 0) - windVis) * dt * 0.7;
 
       /* sky + ground */
       ctx.fillStyle = '#0d141a';
@@ -536,36 +770,53 @@
       ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy);
       ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
 
-      /* the weight's latch peg at the top of its run */
+      /* the weight's latch peg, just under the rim */
       ctx.strokeStyle = '#5a6f80'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(runX - 8, wTop - 26);
-      ctx.lineTo(runX + 8, wTop - 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(runX - 8, latchY - 26);
+      ctx.lineTo(runX + 8, latchY - 26); ctx.stroke();
 
-      /* the pole */
-      ctx.beginPath(); ctx.moveTo(px, pTop + 10); ctx.lineTo(px, gy);
+      /* the pole, its top swallowed by the big wheel */
+      ctx.beginPath(); ctx.moveTo(px, pTop + 12); ctx.lineTo(px, gy);
       ctx.lineWidth = 7; ctx.strokeStyle = '#5a6f80'; ctx.stroke();
       ctx.lineWidth = 2; ctx.strokeStyle = '#7a8fa0'; ctx.stroke();
 
-      /* placed parts, in machine order: pulley, cord, flag, weight */
       /* the wheel turns by the cord that passes over it: arc length
-         over radius — it eases because the weight eases */
-      if (parts.pulley.placed)
-        drawPulley(px, pTop, hoistK * stroke / 14);
-      if (parts.halyard.placed) drawHalyard(now);
+         over radius — and stops turning once the rope has left it */
+      drawPulley(px, pTop, PULLEY_R,
+                 Math.min(ropeE, hg.L1 + hg.L2) / PULLEY_R);
+      drawHalyard(now);
       if (parts.flag.placed) {
-        const amp = parts.wind.placed && parts.wind.on && hoistK >= 1
-          ? FLUTTER : BREATHE;
+        const amp = hoistK >= 1 ? BREATHE + (FLUTTER - BREATHE) * gust
+                              : BREATHE;
         drawPennant(px - FLAG_W, flagY() - FLAG_H / 2, amp, flutterT * 7);
       }
       if (parts.weight.placed)
         drawWeight(runX, weightY() + 20, parts.weight.shake);
 
-      /* the wind, its streaks reaching the flag */
-      if (parts.wind.placed) {
-        const a = anchorOf('wind');
-        drawPuff(a.x, a.y, parts.wind.on, 1);
-        drawWind(a.x - 26, a.y - 4, px - 8, flagY() - 4,
-          parts.wind.on, now);
+      /* the wind face blows level — over a grounded flag's head, into
+         a raised one */
+      const wa = anchorOf('wind');
+      drawFace(wa.x, wa.y, gust);
+      drawBreath(wa.x - 46, wa.y + 10, px - 50, gust, now);
+
+      /* the landing — a breath of dust where the weight came down */
+      if (landT && now - landT < 600) {
+        const lk = (now - landT) / 600;
+        ctx.strokeStyle = 'rgba(190,200,180,' + (0.35 * (1 - lk)) + ')';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(runX, gy - 2, 14 + lk * 30, 4 + lk * 7, 0, 0, 7);
+        ctx.stroke();
+        ctx.beginPath();
+        ctx.ellipse(runX, gy - 2, 6 + lk * 18, 2 + lk * 5, 0, 0, 7);
+        ctx.stroke();
+      }
+
+      /* the halo eases toward "this part is in hand" */
+      for (const id of ORDER) {
+        const s = parts[id];
+        const want = (s.carried || s.dragging) && !s.placed ? 1 : 0;
+        s.haloK = (s.haloK || 0) + (want - (s.haloK || 0)) * dt * 5;
       }
 
       drawTray();
@@ -583,8 +834,12 @@
         }
         drawAnchor(id, now);
       }
+      /* the operator lives in the shelf — drawn last so its fill
+         doesn't veil him */
+      drawFigure(now);
     }
     function frame(now) { draw(now); requestAnimationFrame(frame); }
+    resize();   /* a resize event may never come on some loads */
     requestAnimationFrame(frame);
   </script>
 

@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -103,6 +103,7 @@
     window.addEventListener('resize', resize);
     if (window.visualViewport)
       window.visualViewport.addEventListener('resize', resize);
+
 
     /* ---------- geometry ---------- */
     let px = 0, pTop = 0, gy = 0;
@@ -1213,6 +1214,7 @@
       }
     }
     function frame(now) { draw(now); requestAnimationFrame(frame); }
+    resize();   /* a resize event may never come on some loads */
     requestAnimationFrame(frame);
   </script>
 

@@ -20,6 +20,7 @@
     try { store = window.localStorage; } catch (e) { store = null; }
 
     var keyed = params.get('key') === KEY || params.get('gate') === KEY || params.has(KEY);
+    var strict = params.get('gate') === 'strict';   // force the curtain even locally
     if (params.get('gate') === 'bye') {
       if (store) store.removeItem('uw-gate');
     } else if (keyed && store) {
@@ -37,6 +38,17 @@
 
     var admitted = store && store.getItem('uw-gate') === KEY;
     if (admitted) return;
+
+    /* local addresses need no key: localhost, file://, .local names and
+       private/link-local ranges are unreachable from the public web —
+       the curtain has no stranger to keep out there. ?gate=strict
+       overrides so the curtain can still be previewed on LAN. */
+    var h = location.hostname;
+    var local = !h || h === 'localhost' || h === '::1' ||
+      h.slice(-6) === '.local' ||
+      /^(127\.|10\.|192\.168\.|169\.254\.)/.test(h) ||
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(h);
+    if (local && !strict) return;
 
     /* hide the body the moment this file parses (before first paint),
        then lay a fixed card over it once the body exists — the card

@@ -271,3 +271,87 @@ Open questions for the build:
 - Spatial cost: two accumulation zones on the felt + channels —
   check against the higgledy board; maybe the rails ARE the two
   long edges, balls resting against the cushion like snooker.
+
+### The four-layer architecture (Roger 2026-12-01 — his taxonomy, settled language)
+
+- **Learning activities** — tilt snake, puzzle, twist, Honeycomb,
+  tilt ball.
+- **Minor celebrations** — the displays at the end of one round of
+  each activity (the departure/pennant beat).
+- **Major celebrations** — e.g. skier, at the conclusion of a *chunk*
+  of work; can also take the form of a "test" (witnessed, not marked).
+- **Achievement task + display** — the flagpoles live HERE.
+- Open bindings still floating: thresholds for success, thresholds
+  for hints, how success displays, how it all ties together. Roger:
+  needs clarity of vision + a long think before assembly; real users
+  will fix many of the floating boundaries but need something to go at.
+- Display decision 2026-12-01: on phone-size screens the two jobs
+  SEPARATE — (1) a display of acquired flags, (2) the current
+  challenge — not one overlay doing both.
+
+### Flagpole programme (decided 2026-12-01)
+
+- **Eleven challenges, increasing difficulty, one flagpole per
+  table** — each flag carries the table's mark/colour (`?t=N`).
+  Simplest first = ×10.
+- **`2-flag` built** (Roger 2026-12-01): the ×2 challenge — five
+  parts, flag, pulley, halyard, weight, wind emoji. Pulley→summit,
+  flag→pole base, halyard reeves flag→pulley→weight (anchor opens
+  only once the wheel is in — "right place, not yet" earns amber),
+  weight→latch peg high on its run (the child lifts it — child-as-
+  power, the charging act). Tap the weight → it falls; flag rises
+  exactly the distance it drops — conservation you can watch; flag
+  parks held taut by the dangling counterweight. Wind flutters it.
+- **`10-flag` built** (Roger's simplest, same day): three parts only —
+  flag, weight, halyard. **Big pulley pre-mounted** at the summit so
+  the cord's free end drops straight down to the weight, always
+  vertical. **The halyard is reeved by taps, not dragged**: pick it
+  up (tap), tap flag-or-weight (either end first), tap the pulley,
+  tap the other end — wrong-order taps flash amber at the node; the
+  cord draws along its route as you call it; tap the coil again to
+  put it down. Then tap the weight → falls, flag rises, numeral
+  blooms. No wind in this one.
+- Shared mechanics on both: `?flag` diagnostic pre-builds hoisted;
+  `?t=N` any table's mark; verified headless at 390×844.
+  Cord wraps the rim's curve (arc, not chord) and the pulley rotates
+  during the drop by cord-length/radius — a rim stud makes the turn
+  visible (symmetric spokes can't). Headless screenshotting is flaky
+  (~races first rAF); localhost + `?key=mika` is more reliable than
+  file:// (gate needs the admit).
+- **Unified gesture grammar on both flagpoles (Roger 2026-12-01)**:
+  every part takes BOTH drag (press-move-release) AND tap-carry
+  (tap picks up → part follows mouse cursor / waits on touch →
+  second tap drops at the tap point). One shared `dropAt` resolves
+  both: snap / amber-on-foreign / glide-home. The halyard's carry IS
+  the reeve — during it, the rope's free end stretches to the live
+  pointer (TIM fashion) instead of dangling, and taps route
+  end→wheel→end. House rule recorded: *you can only hold one thing*
+  — picking up another part puts the first back. Flag parks below
+  the rim: the head can't reach the wrap point (infinite tension).
+- **The arranged mistake (Roger 2026-12-01, 10-flag)**: after the
+  first end is tapped, BOTH the wheel and the other end pulse —
+  tapping the other end reeves flag→weight direct, skipping the
+  pulley. The machine runs and fails *quietly*: the cord was cut
+  for the over-wheel route so it's too long for the shortcut — the
+  weight falls its full drop, the cord sags diagonally, the flag
+  does nothing. No refusal, no penalty: refusal-in-outcome, a tier
+  deeper than amber refusal-in-action. Failed end-state (Roger,
+  same day): the weight falls ALL the way — the reeved weight stops
+  on the taut cord but the mis-connected one reaches the floor,
+  tips over on its side (~83°), and the rope slumps down beside it —
+  a spent machine, three-beat ending fall→tip→slump. Recovery: tap
+  the laid cord or the flag knot → rope back in hand; the weight
+  rights itself and lifts back to its peg (re-cock tween), ready to
+  re-reeve. `?direct` diagnostic renders the failed end-state.
+- Next flags (mulling): each challenge adds a mechanism — cord+two
+  pulleys, windmill drive, storage (tank/battery/spring), multiple
+  sources, a switch — the parts vocabulary recombined, ~4-5 levels
+  then parameter variation, not eleven bespoke machines.
+- 9-flag built as a donkey whim-gin (2026-12-01) — then Roger
+  redesigned it same evening: base pulley fairlead instead of the
+  drum, carrots OUTSIDE the pen, gate tap triggers the whole chain
+  (weight falls → gate lifts → donkey wanders UP the screen pulling
+  the halyard taut). Simpler machinery, better cascade. Base pulley
+  pre-mounted scenery unless Roger wants it placeable.
+- Animal power sources banked (Roger 2026-12-01, "remind me later"):
+  a SOARING BIRD and a SWIMMING SWAN — two more family members.

@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="gate.js?v=2"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#101418">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Flagpole ×2 — Any Number of Times</title>
+  <meta name="description" content="Raise the flag with a falling weight.">
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: #101418; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+    canvas { display: block; position: fixed; inset: 0; }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    'use strict';
+    /* 2-flag — the weight-hoist flagpole (Roger 2026-11-28): the ×2
+       table's challenge in the eleven-flagpole programme. Five parts:
+       pulley at the summit, flag at the base, a weight
+       latched high on the free end of the halyard — the child lifts it
+       up there, so the child stores the energy. Tap the weight and it
+       falls; the halyard pulls the flag up by exactly the distance the
+       weight drops — conservation you can watch. Then the wind emoji
+       beside the summit makes the flag flutter. Drag parts to pulsing
+       anchors; amber flash = right idea, wrong place; a miss glides home. */
+
+    /* ---------- tunables ---------- */
+    const POLE_X = 0.42;       // pole across the screen
+    const POLE_TOP = 0.15;     // pulley height (fraction of H)
+    const GROUND = 0.88;
+    const FLAG_W = 104, FLAG_H = 68;
+    const RUN_OFF = 58;        // weight run, px right of the pole
+    const WT_TOP = 0.075;      // weight latch height (fraction of H)
+    const PUFF_OFF = 0.34;     // wind anchor, distance right of pole
+    const TRAY_H = 96;         // parts shelf at the bottom
+    const SNAP_R = 56;         // anchor acceptance radius
+    const REFUSE_R = 40;       // near-enough-to-mean-it radius
+    const FLUTTER = 11;        // wave amplitude with the wind on
+    const BREATHE = 1.6;       // faint sway with the wind off
+    const ANCHOR_PULSE = 1.6;  // s per anchor glow cycle
+    const RETURN_MS = 600;     // a rejected part glides home
+    const HOIST_MS = 1900;     // weight falls, flag rises
+    /* the morning sun — the sky's own completion beat: it rises only
+       for a true hoist, then stays */
+    const SUN_X = 0.14;      // across the sky, clear of the machine
+    const SUN_TOP = 0.46;    // resting height, fraction of H
+    const SUN_R = 26;
+    const SUN_RAYS = 12;
+    const SUN_RISE = 2600;   // ms, horizon to station
+
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      const vv = window.visualViewport;
+      W = vv ? vv.width : window.innerWidth;
+      H = vv ? vv.height : window.innerHeight;
+      if (W < 50 || H < 50) return;
+      DPR = Math.min(window.devicePixelRatio || 1, 3);
+      cv.width = W * DPR; cv.height = H * DPR;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      layout();
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport)
+      window.visualViewport.addEventListener('resize', resize);
+
+    /* ---------- geometry ---------- */
+    let px = 0, pTop = 0, gy = 0, runX = 0, wTop = 0;
+    let flagBotY = 0, flagTopY = 0, stroke = 0;
+    const parts = {};
+    const ORDER = ['flag', 'pulley', 'halyard', 'weight', 'wind'];
+    const LABEL = {
+      flag: 'flag', pulley: 'pulley', halyard: 'halyard',
+      weight: 'weight', wind: 'wind',
+    };
+
+    function anchors() {
+      return {
+        flag:    { x: px, y: flagBotY },                       // pole base
+        pulley:  { x: px, y: pTop },                           // the summit
+        halyard: { x: px + (runX - px) / 2, y: pTop - 16 },    // over the wheel
+        weight:  { x: runX, y: wTop },                         // latched high
+        wind:    { x: px + W * PUFF_OFF, y: pTop + 26 },       // beside summit
+      };
+    }
+    function anchorOf(id) { return anchors()[id]; }
+    /* an anchor only exists once what the part hangs on is placed:
+       the halyard needs its wheel; the rest are free agents */
+    function anchorReady(id) {
+      if (id === 'halyard') return !!parts.pulley.placed;
+      return true;
+    }
+
+    function layout() {
+      px = W * POLE_X; pTop = H * POLE_TOP; gy = H * GROUND;
+      runX = px + RUN_OFF; wTop = H * WT_TOP;
+      /* parked a short rope-length below the little wheel's bottom —
+         the head can never reach the wrap point itself */
+      flagTopY = pTop + 54;
+      flagBotY = gy - FLAG_H / 2 - 8;            // planted at the base
+      stroke = flagBotY - flagTopY;              // weight falls = flag rises
+      const n = ORDER.length, gap = Math.min(120, (W - 60) / n);
+      ORDER.forEach((id, i) => {
+        const p = parts[id];
+        p.home = { x: W / 2 + (i - (n - 1) / 2) * gap, y: H - TRAY_H / 2 };
+        if (!p.placed && !p.dragging) {
+          p.x = p.retT ? p.x : p.home.x;
+          p.y = p.retT ? p.y : p.home.y;
+        }
+      });
+    }
+    ORDER.forEach(id => parts[id] = {
+      x: 0, y: 0, placed: false, dragging: false, retT: 0, retFrom: null,
+      on: false, flash: 0, shake: 0,
+    });
+
+    /* ---------- machine state ---------- */
+    let hoistT = 0;          // 0 = not hoisted; performance.now at release
+    let hoistK = 0;          // 0..1 weight down / flag up
+    let markK = 0;           // the numeral's bloom once the flag is up
+    let flutterT = 0;        // wave clock
+    let sunT = -1;           // sunrise start, -1 = not yet
+    const Q = new URLSearchParams(location.search);
+
+    function flagY() { return flagBotY - hoistK * stroke; }
+    function weightY() { return wTop + hoistK * stroke; }
+    function coreReady() {
+      return parts.flag.placed && parts.pulley.placed &&
+             parts.halyard.placed && parts.weight.placed;
+    }
+
+    /* ---------- input ----------
+       Two gestures for every part, on every device (Roger 2026-12-01):
+         drag      — press, move, release, the classic.
+         tap-carry — tap to pick up; the part follows the cursor
+                     (mouse) or waits for your next tap (touch);
+                     tap again to put it down where you tapped. */
+    let drag = null, touch = false, poss = null;
+    let carried = null;               // part being tap-carried
+    const mouse = { x: 0, y: 0, seen: false };
+    function pt(e) {
+      const r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    /* shared drop resolution: snap to your anchor (if it's ready),
+       amber on a foreign one or a not-yet anchor, glide home on a
+       miss — same for drag-release and for the carry's second tap */
+    function dropAt(id, x, y) {
+      const s = parts[id], a = anchorOf(id);
+      if (anchorReady(id) && Math.hypot(x - a.x, y - a.y) < SNAP_R) {
+        s.placed = true; s.x = a.x; s.y = a.y; s.carried = false;
+        return;
+      }
+      for (const oid of ORDER) {
+        if (oid === id) continue;
+        const o = anchorOf(oid);
+        if (Math.hypot(x - o.x, y - o.y) < REFUSE_R) {
+          s.flash = performance.now();
+          break;
+        }
+      }
+      if (!anchorReady(id) && Math.hypot(x - a.x, y - a.y) < SNAP_R)
+        s.flash = performance.now();           // right place, not yet
+      s.carried = false;
+      s.retT = performance.now(); s.retFrom = { x: s.x, y: s.y };
+    }
+
+    cv.addEventListener('pointerdown', e => {
+      const p = pt(e);
+      if (e.pointerType !== 'touch') { mouse.seen = true; mouse.x = p.x; mouse.y = p.y; }
+
+      /* a tap-carried part: this tap is its drop */
+      if (carried) {
+        dropAt(carried, p.x, p.y);             // you tapped where you want it
+        carried = null;
+        return;
+      }
+
+      /* the latched weight is the switch: tap to release it */
+      const wt = parts.weight;
+      if (wt.placed && hoistK < 1) {
+        if (Math.hypot(p.x - runX, p.y - (weightY() + 20)) < 46) {
+          if (coreReady()) hoistT = performance.now();
+          else wt.shake = performance.now();   // not wired up yet
+          return;
+        }
+      }
+      /* a placed puff IS its switch — tap to toggle the wind */
+      const s = parts.wind;
+      if (s.placed) {
+        const a = anchorOf('wind');
+        if (Math.hypot(p.x - a.x, p.y - a.y) < 44) { s.on = !s.on; return; }
+      }
+
+      for (const id of ORDER.slice().reverse()) {
+        const q = parts[id];
+        if (q.placed || q.carried ||
+            Math.hypot(p.x - q.x, p.y - q.y) > 40) continue;
+        poss = { id, x: p.x, y: p.y };
+        touch = e.pointerType === 'touch';
+        cv.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+    });
+    cv.addEventListener('pointermove', e => {
+      const p = pt(e);
+      if (e.pointerType !== 'touch') { mouse.seen = true; mouse.x = p.x; mouse.y = p.y; }
+      if (carried && mouse.seen) {
+        parts[carried].x = p.x; parts[carried].y = p.y;
+      }
+      if (poss && !drag) {
+        if (Math.hypot(p.x - poss.x, p.y - poss.y) > 7) {
+          const id = poss.id; poss = null;
+          drag = id; const s = parts[id];
+          s.dragging = true; s.retT = 0; s.carried = false;
+        }
+        return;
+      }
+      if (!drag) return;
+      const s = parts[drag];
+      s.x = p.x;
+      s.y = p.y - (touch ? 40 : 0);
+    });
+    cv.addEventListener('pointerup', e => {
+      const p = pt(e);
+      if (drag) {
+        const s = parts[drag], id = drag;
+        drag = null; s.dragging = false;
+        const dy = p.y - (touch ? 40 : 0);
+        touch = false;
+        dropAt(id, p.x, dy);
+        return;
+      }
+      if (poss) {
+        const id = poss.id; poss = null;
+        /* a clean tap picks the part up into carry mode */
+        parts[id].carried = true; parts[id].retT = 0;
+        carried = id;
+      }
+    });
+    cv.addEventListener('pointercancel', () => {
+      if (poss) poss = null;
+      if (!drag) return;
+      const s = parts[drag];
+      drag = null; s.dragging = false;
+      s.retT = performance.now(); s.retFrom = { x: s.x, y: s.y };
+    });
+
+    /* ---------- the flag (same cloth trick as flagpole-1) ---------- */
+    const FLAG_T = parseInt(Q.get('t') || '2', 10);
+    const FLAG_HUE = (FLAG_T * 31 + 200) % 360;
+    let flagTex = null, markTex = null;
+    function flagTextures() {
+      if (flagTex) return;
+      const S = 2;
+      flagTex = document.createElement('canvas');
+      flagTex.width = FLAG_W * S; flagTex.height = FLAG_H * S;
+      const c2 = flagTex.getContext('2d'); c2.scale(S, S);
+      c2.beginPath();
+      c2.moveTo(FLAG_W - 1, 1); c2.lineTo(FLAG_W - 1, FLAG_H - 1);
+      c2.lineTo(1, FLAG_H / 2); c2.closePath();
+      const g = c2.createLinearGradient(FLAG_W, 0, 0, 0);
+      g.addColorStop(0, 'hsl(' + FLAG_HUE + ',62%,56%)');
+      g.addColorStop(1, 'hsl(' + FLAG_HUE + ',55%,42%)');
+      c2.fillStyle = g; c2.fill();
+      c2.lineWidth = 2; c2.strokeStyle = 'hsl(' + FLAG_HUE + ',45%,30%)';
+      c2.stroke();
+      markTex = document.createElement('canvas');
+      markTex.width = FLAG_W * S; markTex.height = FLAG_H * S;
+      const c3 = markTex.getContext('2d'); c3.scale(S, S);
+      c3.fillStyle = 'rgba(255,255,255,.95)';
+      c3.font = '700 30px Andika, system-ui, sans-serif';
+      c3.textAlign = 'center'; c3.textBaseline = 'middle';
+      c3.fillText(String(FLAG_T), FLAG_W * 0.66, FLAG_H / 2);
+    }
+
+    function drawPennant(x, y, amp, phase) {
+      flagTextures();
+      const N = 18;
+      for (let i = 0; i < N; i++) {
+        const k = i / (N - 1);
+        const grow = 1 - k;
+        const w = amp * grow * grow;
+        const ph = phase - grow * 2.6;
+        const dy = Math.sin(ph) * w;
+        const shade = Math.cos(ph) * 0.5 + 0.5;
+        const sx = i * (FLAG_W / N), sw = FLAG_W / N + 1;
+        ctx.globalAlpha = 0.9 + 0.1 * shade;
+        ctx.drawImage(flagTex, sx * 2, 0, sw * 2, FLAG_H * 2,
+          x + sx, y + dy, sw, FLAG_H);
+        if (markK > 0.02) {
+          ctx.globalAlpha = markK * (0.7 + 0.3 * shade);
+          ctx.drawImage(markTex, sx * 2, 0, sw * 2, FLAG_H * 2,
+            x + sx, y + dy, sw, FLAG_H);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /* ---------- part drawing ---------- */
+    function drawPuff(x, y, on, scale) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(scale || 1, scale || 1);
+      ctx.globalAlpha = on ? 1 : 0.5;
+      ctx.font = '44px system-ui, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('\u{1F4A8}', 0, 0);            // 💨
+      ctx.restore();
+    }
+    function drawWind(x0, y0, x1, y1, on, now) {
+      if (!on) return;
+      ctx.save();
+      const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
+      const ux = dx / L, uy = dy / L, n = Math.floor(L / 26);
+      ctx.strokeStyle = 'rgba(140,180,200,.30)';
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < n; i++) {
+        const k = ((i / n) + now / 1400) % 1;
+        const bx = x0 + dx * k, by = y0 + dy * k;
+        ctx.beginPath();
+        ctx.moveTo(bx - ux * 9, by - uy * 9);
+        ctx.quadraticCurveTo(bx, by - 4, bx + ux * 9, by + uy * 9);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+    function drawPulley(x, y, rot) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = '#6b7d8c';
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.fill();
+      ctx.fillStyle = '#46545f';
+      ctx.beginPath(); ctx.arc(0, 0, 9, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + 0.4 + rot;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * 8, Math.sin(a) * 8); ctx.stroke();
+      }
+      /* the rim stud — a symmetric wheel can't show its own turn */
+      ctx.fillStyle = '#e0a53a';
+      ctx.beginPath();
+      ctx.arc(Math.cos(rot) * 12, Math.sin(rot) * 12, 3, 0, 7);
+      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    function drawCoil(x, y) {                      // halyard in the tray
+      ctx.save(); ctx.translate(x, y);
+      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, 7); ctx.stroke();
+      ctx.restore();
+    }
+    function drawWeight(x, y, shake) {             // ring top, block below
+      ctx.save(); ctx.translate(x, y);
+      if (shake) {
+        const t = performance.now() - shake;
+        if (t < 450) ctx.translate(Math.sin(t / 28) * 4 * (1 - t / 450), 0);
+      }
+      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -14, 5, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#3a4450';
+      const r = 6;
+      ctx.beginPath();
+      ctx.moveTo(-16, -8); ctx.lineTo(16, -8);
+      ctx.lineTo(14, 34 - r); ctx.quadraticCurveTo(14, 34, 14 - r, 34);
+      ctx.lineTo(-14 + r, 34); ctx.quadraticCurveTo(-14, 34, -14, 34 - r);
+      ctx.lineTo(-16, -8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4d5a68'; ctx.fillRect(-16, -8, 32, 6);
+      ctx.restore();
+    }
+
+    /* ---------- the halyard, drawn as a reeved line ---------- */
+    function drawHalyard(now) {
+      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      /* flag end: at the cloth's hoist corner, or waiting at the base */
+      const fy = parts.flag.placed ? flagY() - FLAG_H / 2 + 6 : flagBotY + 4;
+      ctx.moveTo(px - 2, fy);
+      ctx.lineTo(px - 2, pTop - 14);                 // up the pole face
+      /* over the wheel */
+      ctx.arc(px, pTop, 14, Math.PI, 0, false);
+      /* free end: to the weight's ring, or dangling if unladen */
+      if (parts.weight.placed) ctx.lineTo(runX, weightY() - 18);
+      else ctx.lineTo(runX, pTop + 120 + Math.sin(now / 700) * 4);
+      ctx.stroke();
+    }
+
+    function drawTray() {
+      ctx.fillStyle = 'rgba(22,33,28,.85)';
+      ctx.fillRect(0, H - TRAY_H, W, TRAY_H);
+      ctx.beginPath(); ctx.moveTo(0, H - TRAY_H); ctx.lineTo(W, H - TRAY_H);
+      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+      for (const id of ORDER) {
+        const s = parts[id];
+        ctx.fillStyle = '#5f6e7c';
+        ctx.font = '600 11px Andika, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(LABEL[id], s.home.x, s.home.y + 36);
+      }
+    }
+
+    function drawPart(id, s) {
+      ctx.save(); ctx.translate(s.x, s.y);
+      if (s.carried) {                             // "in hand"
+        ctx.strokeStyle = 'rgba(53,199,149,.8)'; ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 32, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (s.flash && performance.now() - s.flash < 500) {
+        ctx.strokeStyle = '#e0a53a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.stroke();
+      }
+      if (id === 'flag') {
+        ctx.translate(FLAG_W * 0.3, FLAG_H * 0.3 - 10);
+        ctx.scale(0.45, 0.45);
+        ctx.translate(-FLAG_W, -FLAG_H / 2);
+        drawPennant(0, 0, 1.5, 0);
+      } else if (id === 'pulley') {
+        drawPulley(0, 0);
+      } else if (id === 'halyard') {
+        drawCoil(0, 0);
+      } else if (id === 'weight') {
+        drawWeight(0, 14, 0);
+      } else {
+        drawPuff(0, 0, true, 0.8);
+      }
+      ctx.restore();
+    }
+
+    function drawAnchor(id, now) {
+      if (parts[id].placed || !anchorReady(id)) return;
+      const a = anchorOf(id);
+      const p = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 / ANCHOR_PULSE);
+      const carrying = drag === id || carried === id;
+      const a2 = (carrying ? 0.55 : 0.18) + 0.25 * p;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, SNAP_R * (carrying ? 1 : 0.7), 0, 7);
+      ctx.strokeStyle = 'rgba(53,199,149,' + a2 + ')';
+      ctx.lineWidth = carrying ? 2.5 : 1.5;
+      ctx.setLineDash([6, 7]);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    /* ---------- the sun ----------
+       climbs out of the ground line to a low morning station, throws
+       a warm wash over the sky and a slow shimmer of rays — the
+       machine's work, answered by the weather */
+    function drawSun(now, k) {
+      if (k <= 0) return;
+      const rise = k * k * (3 - 2 * k);
+      const x = W * SUN_X;
+      const y = (gy - SUN_R * 0.15)
+              + (H * SUN_TOP - (gy - SUN_R * 0.15)) * rise;
+      const a = Math.min(1, k * 1.5);      // light gathers ahead of the disc
+      const glow = ctx.createRadialGradient(
+        x, y, SUN_R * 0.4, x, y, SUN_R * 5.5);
+      glow.addColorStop(0, 'rgba(242,193,78,' + (0.3 * a) + ')');
+      glow.addColorStop(1, 'rgba(242,193,78,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, gy);
+      ctx.strokeStyle = 'rgba(232,176,74,' + (0.7 * a) + ')';
+      ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let i = 0; i < SUN_RAYS; i++) {
+        const ang = i * Math.PI * 2 / SUN_RAYS + now / 26000;
+        const r2 = SUN_R + 13 + Math.sin(now / 1100 + i * 2.1) * 4;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(ang) * (SUN_R + 4),
+                   y + Math.sin(ang) * (SUN_R + 4));
+        ctx.lineTo(x + Math.cos(ang) * r2, y + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      const dg = ctx.createRadialGradient(
+        x - SUN_R * 0.3, y - SUN_R * 0.35, 2, x, y, SUN_R);
+      dg.addColorStop(0, '#f7d478');
+      dg.addColorStop(1, '#e8b04a');
+      ctx.fillStyle = dg;
+      ctx.beginPath(); ctx.arc(x, y, SUN_R, 0, 7); ctx.fill();
+    }
+
+    /* ---------- frame ---------- */
+    let last = 0, diagDone = false;
+    function draw(now) {
+      const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+      ctx.clearRect(0, 0, W, H);
+
+      /* ?flag — diagnostic: machine pre-built, hoisted, wind blowing */
+      if (!diagDone && Q.has('flag')) {
+        ORDER.forEach(id => parts[id].placed = true);
+        parts.wind.on = true; hoistK = 1; markK = 1;
+        sunT = -SUN_RISE; diagDone = true;
+      }
+
+      /* the hoist: weight falls, flag rises the same distance */
+      if (hoistT) {
+        const k = Math.min((now - hoistT) / HOIST_MS, 1);
+        hoistK = 1 - (1 - k) * (1 - k);            // ease out
+        if (k >= 1) hoistT = 0;
+      }
+      markK += ((hoistK >= 1 && parts.flag.placed ? 1 : 0) - markK) * dt / 1.2;
+      if (parts.wind.placed && parts.wind.on) flutterT += dt;
+      /* a true hoist brings the sun up, and it stays up */
+      if (hoistK >= 1 && parts.flag.placed && sunT === -1) sunT = now;
+      const sunK = sunT === -1 ? 0 : Math.min((now - sunT) / SUN_RISE, 1);
+
+      /* sky + ground */
+      ctx.fillStyle = '#0d141a';
+      ctx.fillRect(0, 0, W, gy);
+      drawSun(now, sunK);                  // ground masks its submerged rim
+      ctx.fillStyle = '#16211c';
+      ctx.fillRect(0, gy, W, H - gy);
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy);
+      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+
+      /* the weight's latch peg at the top of its run */
+      ctx.strokeStyle = '#5a6f80'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(runX - 8, wTop - 26);
+      ctx.lineTo(runX + 8, wTop - 26); ctx.stroke();
+
+      /* the pole */
+      ctx.beginPath(); ctx.moveTo(px, pTop + 10); ctx.lineTo(px, gy);
+      ctx.lineWidth = 7; ctx.strokeStyle = '#5a6f80'; ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#7a8fa0'; ctx.stroke();
+
+      /* placed parts, in machine order: pulley, cord, flag, weight */
+      /* the wheel turns by the cord that passes over it: arc length
+         over radius — it eases because the weight eases */
+      if (parts.pulley.placed)
+        drawPulley(px, pTop, hoistK * stroke / 14);
+      if (parts.halyard.placed) drawHalyard(now);
+      if (parts.flag.placed) {
+        const amp = parts.wind.placed && parts.wind.on && hoistK >= 1
+          ? FLUTTER : BREATHE;
+        drawPennant(px - FLAG_W, flagY() - FLAG_H / 2, amp, flutterT * 7);
+      }
+      if (parts.weight.placed)
+        drawWeight(runX, weightY() + 20, parts.weight.shake);
+
+      /* the wind, its streaks reaching the flag */
+      if (parts.wind.placed) {
+        const a = anchorOf('wind');
+        drawPuff(a.x, a.y, parts.wind.on, 1);
+        drawWind(a.x - 26, a.y - 4, px - 8, flagY() - 4,
+          parts.wind.on, now);
+      }
+
+      drawTray();
+      for (const id of ORDER) {
+        const s = parts[id];
+        if (!s.placed) {
+          if (s.retT) {
+            const k = Math.min((now - s.retT) / RETURN_MS, 1);
+            const e = 1 - (1 - k) * (1 - k);
+            s.x = s.retFrom.x + (s.home.x - s.retFrom.x) * e;
+            s.y = s.retFrom.y + (s.home.y - s.retFrom.y) * e;
+            if (k >= 1) s.retT = 0;
+          }
+          drawPart(id, s);
+        }
+        drawAnchor(id, now);
+      }
+    }
+    function frame(now) { draw(now); requestAnimationFrame(frame); }
+    requestAnimationFrame(frame);
+  </script>
+
+  <script src="nav.js?v=20"></script>
+</body>
+
+</html>

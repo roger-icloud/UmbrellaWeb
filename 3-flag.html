@@ -1,0 +1,882 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="gate.js?v=2"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#101418">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Flagpole ×3 — Any Number of Times</title>
+  <meta name="description" content="Raise the flag with a hungry bird.">
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: #101418; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+    canvas { display: block; position: fixed; inset: 0; }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    'use strict';
+    /* 3-flag — the ×3 table's flagpole (Roger 2026-12-01). Five parts:
+       flag, pulley, halyard, bird, grain. The power source is no
+       longer a weight but a bird: it perches where the weight used to
+       latch, and it will fly down — but only for breakfast. Reeved
+       right (bird → over the wheel → flag), tap the bird and it
+       swoops to the grain, and the flag rises exactly the distance it
+       descends — the perch height is set so the books balance.
+       Reeve it wrong (straight across, skipping the wheel) and it
+       still flies down and feeds — but the flag never moves. Quiet
+       failure, and no sun for it. Tap the rope to un-reeve: the bird
+       flies home to its perch for another try. */
+
+    /* ---------- tunables ---------- */
+    const POLE_X = 0.44;       // pole across the screen
+    const POLE_TOP = 0.15;     // pulley height (fraction of H)
+    const PULLEY_R = 14;       // the little wheel
+    const GROUND = 0.88;
+    const FLAG_W = 104, FLAG_H = 68;
+    const RUN_OFF = 58;        // perch/seed column, px right of the pole
+    const TRAY_H = 96;         // parts shelf at the bottom
+    const SNAP_R = 56;         // anchor acceptance radius
+    const REFUSE_R = 40;       // near-enough-to-mean-it radius
+    const TAP_R = 52;          // tap target radius on the reeve nodes
+    const BREATHE = 1.6;       // faint sway of the flag
+    const ANCHOR_PULSE = 1.6;  // s per anchor glow cycle
+    const RETURN_MS = 600;     // a rejected part glides home
+    const FLY_MS = 1700;       // the swoop down to the seed
+    const RECOCK_MS = 1500;    // the flight home to the perch
+    /* the morning sun — the sky's own completion beat: it rises only
+       for a true hoist (never for the shortcut), then stays */
+    const SUN_X = 0.14;      // across the sky, clear of the machine
+    const SUN_TOP = 0.46;    // resting height, fraction of H
+    const SUN_R = 26;
+    const SUN_RAYS = 12;
+    const SUN_RISE = 2600;   // ms, horizon to station
+
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      const vv = window.visualViewport;
+      W = vv ? vv.width : window.innerWidth;
+      H = vv ? vv.height : window.innerHeight;
+      if (W < 50 || H < 50) return;
+      DPR = Math.min(window.devicePixelRatio || 1, 3);
+      cv.width = W * DPR; cv.height = H * DPR;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      layout();
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport)
+      window.visualViewport.addEventListener('resize', resize);
+
+    /* ---------- geometry ---------- */
+    let px = 0, pTop = 0, gy = 0, runX = 0;
+    let perchY = 0, landY = 0, seedY = 0;
+    let flagBotY = 0, flagTopY = 0, stroke = 0;
+    const parts = {};
+    const ORDER = ['flag', 'pulley', 'halyard', 'bird', 'grain'];
+    const LABEL = {
+      flag: 'flag', pulley: 'pulley', halyard: 'halyard',
+      bird: 'bird', grain: 'bread',
+    };
+
+    function anchors() {
+      return {
+        flag:   { x: px, y: flagBotY },        // pole base
+        pulley: { x: px, y: pTop },            // the summit
+        bird:   { x: runX, y: perchY - 16 },   // body over the peg
+        grain:  { x: runX + 10, y: seedY },    // on the ground, beak-side
+      };
+    }
+    function anchorOf(id) { return anchors()[id]; }
+
+    function layout() {
+      px = W * POLE_X; pTop = H * POLE_TOP; gy = H * GROUND;
+      runX = px + RUN_OFF;
+      flagTopY = pTop + 54;                    // parks below the rim
+      flagBotY = gy - FLAG_H / 2 - 8;          // planted at the base
+      stroke = flagBotY - flagTopY;
+      /* the perch is SET by the books: the bird's drop to the seed
+         must equal the flag's rise, or the rope's length lies */
+      landY = gy - 18;                         // feet, standing at the seed
+      perchY = landY - stroke;
+      seedY = gy - 8;
+      const n = ORDER.length, gap = Math.min(110, (W - 50) / n);
+      ORDER.forEach((id, i) => {
+        const p = parts[id];
+        p.home = { x: W / 2 + (i - (n - 1) / 2) * gap, y: H - TRAY_H / 2 };
+        if (!p.placed && !p.dragging) {
+          p.x = p.retT ? p.x : p.home.x;
+          p.y = p.retT ? p.y : p.home.y;
+        }
+      });
+    }
+    ORDER.forEach(id => parts[id] = {
+      x: 0, y: 0, placed: false, dragging: false, carried: false,
+      retT: 0, retFrom: null, flash: 0, shake: 0,
+    });
+
+    /* ---------- machine state ---------- */
+    let flyT = 0, flyK = 0;          // 0..1 bird down / flag up
+    let landed = false;              // feeding at the seed
+    let peckT = 0;                   // a burst of pecks
+    let recockT = 0, recockFrom = 0; // the flight home
+    let markK = 0;
+    let sunT = -1;                   // sunrise start, -1 = not yet
+    const Q = new URLSearchParams(location.search);
+
+    /* the halyard's reeve: armed → first end → over the wheel (or the
+       arranged mistake: straight to the other end) → done */
+    const conn = { armed: false, end1: null, pulley: false, direct: false };
+    function flagY() {
+      return flagBotY - (conn.direct ? 0 : flyK * stroke);
+    }
+    /* the bird's flight path: perch → a bow out and down → the seed */
+    function birdPos(k) {
+      if (k <= 0) return { x: runX, y: perchY };
+      const p0 = { x: runX, y: perchY };
+      const p1 = { x: runX + 70, y: perchY + (landY - perchY) * 0.45 };
+      const p2 = { x: runX - 6, y: landY };    // just short of the bread
+      const u = 1 - k;
+      return {
+        x: u * u * p0.x + 2 * u * k * p1.x + k * k * p2.x,
+        y: u * u * p0.y + 2 * u * k * p1.y + k * k * p2.y,
+      };
+    }
+    /* the cord ties to the bird's legs — its feet */
+    function birdTie() {
+      const b = birdPos(flyK);
+      return { x: b.x, y: b.y - 2 };
+    }
+    function canFly() {
+      return parts.flag.placed && parts.halyard.placed &&
+             parts.grain.placed && (conn.direct || parts.pulley.placed);
+    }
+    /* which reeve nodes can be tapped right now */
+    function wantNodes() {
+      if (!conn.armed || parts.halyard.placed) return [];
+      if (!conn.end1) {
+        const w = [];
+        if (parts.flag.placed) w.push('flag');
+        if (parts.bird.placed) w.push('bird');
+        return w;
+      }
+      const other = conn.end1 === 'flag' ? 'bird' : 'flag';
+      /* after the first end, BOTH routes are offered — over the wheel
+         or straight across; the wheel only answers if it's mounted */
+      if (!conn.pulley) {
+        const w = [];
+        if (parts.pulley.placed) w.push('pulley');
+        w.push(other);
+        return w;
+      }
+      return [other];
+    }
+    function nodePos(id) {
+      if (id === 'flag') return { x: px, y: flagY() - 14 };
+      if (id === 'bird') {
+        const b = birdPos(flyK);
+        return { x: b.x, y: b.y - 14 };
+      }
+      return { x: px, y: pTop };
+    }
+    const nodeFlashes = {};                  // node id → flash time
+    function nodeFlash(id) { nodeFlashes[id] = performance.now(); }
+
+    /* untying: a tap on the laid cord (not near the bird, which is
+       the release switch) takes the rope back in hand */
+    function segDist(x0, y0, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1,
+        ((x0 - x1) * dx + (y0 - y1) * dy) / L)) : 0;
+      return Math.hypot(x0 - (x1 + dx * t), y0 - (y1 + dy * t));
+    }
+    function nearCord(p) {
+      if (!parts.halyard.placed) return false;
+      const rimL = { x: px - PULLEY_R - 1, y: pTop };
+      const rimR = { x: px + PULLEY_R + 1, y: pTop };
+      const A = { x: px - 2, y: flagY() - FLAG_H / 2 + 6 };
+      const C = birdTie();
+      if (Math.hypot(p.x - C.x, p.y - C.y) < 44) return false;  // bird zone
+      if (conn.direct) return segDist(p.x, p.y, A.x, A.y, C.x, C.y) < 16;
+      if (!parts.pulley.placed) return segDist(p.x, p.y, A.x, A.y, C.x, C.y) < 16;
+      return segDist(p.x, p.y, A.x, A.y, rimL.x, rimL.y) < 16 ||
+             segDist(p.x, p.y, rimR.x, rimR.y, C.x, C.y) < 16;
+    }
+    function unreeve() {
+      /* a run happened: the bird flies home first — keep direct set
+         till it lands or the flag would leap up mid-reset */
+      if (flyK > 0) {
+        recockFrom = flyK;
+        recockT = performance.now();
+      } else conn.direct = false;
+      flyT = 0; peckT = 0;
+      parts.halyard.placed = false;
+      conn.armed = true;
+      conn.end1 = null; conn.pulley = false;
+      parts.halyard.carried = true; carried = 'halyard';
+    }
+
+    /* ---------- input ----------
+       Two gestures for every part, on every device (Roger 2026-12-01):
+         drag      — press, move, release, the classic.
+         tap-carry — tap to pick up; the part follows the cursor
+                     (mouse) or waits for your next tap (touch);
+                     tap again to put it down where you tapped.
+       The halyard's carry IS the reeve: its drops are node taps —
+       an end, the wheel, the other end — OR, the arranged mistake:
+       skip the wheel and connect an end straight to the other. The
+       machine still runs — the bird flies down and feeds — but the
+       flag does nothing. Tap the rope to un-reeve it and lay it
+       again. You can only hold one thing: picking up another part
+       puts the first one back. */
+    let drag = null, touch = false, poss = null;
+    let carried = null;               // part being tap-carried
+    const mouse = { x: 0, y: 0, seen: false };
+    function pt(e) {
+      const r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    /* shared drop resolution: snap to your anchor, amber on a
+       foreign one, glide home on a miss — same for drag-release
+       and for the second tap of a carry */
+    function dropAt(id, x, y) {
+      const s = parts[id], a = anchorOf(id);
+      if (Math.hypot(x - a.x, y - a.y) < SNAP_R) {
+        s.placed = true; s.x = a.x; s.y = a.y; s.carried = false;
+        return;
+      }
+      for (const oid of ORDER) {
+        if (oid === id || oid === 'halyard') continue;
+        const o = anchorOf(oid);
+        if (Math.hypot(x - o.x, y - o.y) < REFUSE_R) {
+          s.flash = performance.now();
+          break;
+        }
+      }
+      s.carried = false;
+      s.retT = performance.now(); s.retFrom = { x: s.x, y: s.y };
+    }
+    function disarmHalyard() {
+      conn.armed = false; conn.end1 = null; conn.pulley = false;
+      parts.halyard.carried = false;
+      if (carried === 'halyard') carried = null;
+    }
+
+    cv.addEventListener('pointerdown', e => {
+      const p = pt(e);
+      if (e.pointerType !== 'touch') { mouse.seen = true; mouse.x = p.x; mouse.y = p.y; }
+
+      /* something in hand — this tap is its drop */
+      if (carried === 'halyard') {
+        for (const nid of ['flag', 'pulley', 'bird']) {
+          const n = nodePos(nid);
+          if (Math.hypot(p.x - n.x, p.y - n.y) > TAP_R) continue;
+          if (wantNodes().includes(nid)) {
+            if (!conn.end1) conn.end1 = nid;
+            else if (nid === 'pulley') conn.pulley = true;
+            else {                                   // the last end
+              conn.direct = !conn.pulley;            // skipped the wheel
+              parts.halyard.placed = true;
+              parts.halyard.carried = false;
+              disarmHalyard();
+            }
+          } else nodeFlash(nid);                     // not that one yet
+          return;
+        }
+        const h = parts.halyard;
+        if (Math.hypot(p.x - h.x, p.y - h.y) < 40) { disarmHalyard(); return; }
+        if (p.y < H - TRAY_H) return;                // air: stays in hand
+        disarmHalyard();                             // shelf tap: put it down
+        /* fall through — the same tap may pick up a shelf part */
+      } else if (carried) {
+        dropAt(carried, p.x, p.y);                 // you tapped where you want it
+        carried = null;
+        return;
+      }
+
+      /* a tap on the laid rope takes it back — untie and re-reeve */
+      if (nearCord(p)) { unreeve(); return; }
+
+      /* the perched bird is the switch: tap to send it down to eat.
+         Landed, a tap earns an extra peck — it's still hungry. */
+      const bd = parts.bird;
+      if (bd.placed && parts.halyard.placed) {
+        const b = birdPos(flyK);
+        if (Math.hypot(p.x - b.x, p.y - (b.y - 16)) < 48) {
+          if (flyK >= 1) { peckT = performance.now(); return; }
+          if (canFly()) flyT = performance.now();
+          else bd.shake = performance.now();
+          return;
+        }
+      }
+
+      for (const id of ORDER.slice().reverse()) {
+        const q = parts[id];
+        if (q.placed || q.carried ||
+            Math.hypot(p.x - q.x, p.y - q.y) > 40) continue;
+        poss = { id, x: p.x, y: p.y };
+        touch = e.pointerType === 'touch';
+        cv.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+    });
+    cv.addEventListener('pointermove', e => {
+      const p = pt(e);
+      if (e.pointerType !== 'touch') { mouse.seen = true; mouse.x = p.x; mouse.y = p.y; }
+      if (carried && mouse.seen && carried !== 'halyard') {
+        parts[carried].x = p.x; parts[carried].y = p.y;
+      }
+      if (poss && !drag) {
+        /* moved enough to mean a drag — unless it's the rope,
+           which isn't dragged at all */
+        if (Math.hypot(p.x - poss.x, p.y - poss.y) > 7) {
+          const id = poss.id; poss = null;
+          if (id === 'halyard') return;
+          drag = id; const s = parts[id];
+          s.dragging = true; s.retT = 0; s.carried = false;
+        }
+        return;
+      }
+      if (!drag) return;
+      const s = parts[drag];
+      s.x = p.x;
+      s.y = p.y - (touch ? 40 : 0);
+    });
+    cv.addEventListener('pointerup', e => {
+      const p = pt(e);
+      if (drag) {
+        const s = parts[drag], id = drag;
+        drag = null; s.dragging = false;
+        const dy = p.y - (touch ? 40 : 0);
+        touch = false;
+        dropAt(id, p.x, dy);
+        return;
+      }
+      if (poss) {
+        const id = poss.id; poss = null;
+        /* a clean tap picks the part up into carry mode;
+           for the halyard that begins the reeve */
+        if (id === 'halyard') {
+          conn.armed = true; conn.end1 = null; conn.pulley = false;
+        }
+        parts[id].carried = true; parts[id].retT = 0;
+        carried = id;
+      }
+    });
+    cv.addEventListener('pointercancel', () => {
+      if (poss) poss = null;
+      if (!drag) return;
+      const s = parts[drag];
+      drag = null; s.dragging = false;
+      s.retT = performance.now(); s.retFrom = { x: s.x, y: s.y };
+    });
+
+    /* ---------- the flag ---------- */
+    const FLAG_T = parseInt(Q.get('t') || '3', 10);
+    const FLAG_HUE = (FLAG_T * 31 + 200) % 360;
+    let flagTex = null, markTex = null;
+    function flagTextures() {
+      if (flagTex) return;
+      const S = 2;
+      flagTex = document.createElement('canvas');
+      flagTex.width = FLAG_W * S; flagTex.height = FLAG_H * S;
+      const c2 = flagTex.getContext('2d'); c2.scale(S, S);
+      c2.beginPath();
+      c2.moveTo(FLAG_W - 1, 1); c2.lineTo(FLAG_W - 1, FLAG_H - 1);
+      c2.lineTo(1, FLAG_H / 2); c2.closePath();
+      const g = c2.createLinearGradient(FLAG_W, 0, 0, 0);
+      g.addColorStop(0, 'hsl(' + FLAG_HUE + ',62%,56%)');
+      g.addColorStop(1, 'hsl(' + FLAG_HUE + ',55%,42%)');
+      c2.fillStyle = g; c2.fill();
+      c2.lineWidth = 2; c2.strokeStyle = 'hsl(' + FLAG_HUE + ',45%,30%)';
+      c2.stroke();
+      markTex = document.createElement('canvas');
+      markTex.width = FLAG_W * S; markTex.height = FLAG_H * S;
+      const c3 = markTex.getContext('2d'); c3.scale(S, S);
+      c3.fillStyle = 'rgba(255,255,255,.95)';
+      c3.font = '700 30px Andika, system-ui, sans-serif';
+      c3.textAlign = 'center'; c3.textBaseline = 'middle';
+      c3.fillText(String(FLAG_T), FLAG_W * 0.66, FLAG_H / 2);
+    }
+
+    function drawPennant(x, y, amp, phase) {
+      flagTextures();
+      const N = 18;
+      for (let i = 0; i < N; i++) {
+        const k = i / (N - 1);
+        const grow = 1 - k;
+        const w = amp * grow * grow;
+        const ph = phase - grow * 2.6;
+        const dy = Math.sin(ph) * w;
+        const shade = Math.cos(ph) * 0.5 + 0.5;
+        const sx = i * (FLAG_W / N), sw = FLAG_W / N + 1;
+        ctx.globalAlpha = 0.9 + 0.1 * shade;
+        ctx.drawImage(flagTex, sx * 2, 0, sw * 2, FLAG_H * 2,
+          x + sx, y + dy, sw, FLAG_H);
+        if (markK > 0.02) {
+          ctx.globalAlpha = markK * (0.7 + 0.3 * shade);
+          ctx.drawImage(markTex, sx * 2, 0, sw * 2, FLAG_H * 2,
+            x + sx, y + dy, sw, FLAG_H);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /* ---------- part drawing ---------- */
+    function drawPulley(x, y, r, rot) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = '#6b7d8c';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#46545f';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.65, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + 0.4 + rot;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6);
+        ctx.stroke();
+      }
+      /* the rim stud — a symmetric wheel can't show its own turn */
+      ctx.fillStyle = '#e0a53a';
+      ctx.beginPath();
+      ctx.arc(Math.cos(rot) * r * 0.85, Math.sin(rot) * r * 0.85, 3, 0, 7);
+      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    function drawCoil(x, y, armed) {
+      ctx.save(); ctx.translate(x, y);
+      if (armed) {
+        ctx.strokeStyle = 'rgba(53,199,149,.8)'; ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, 7); ctx.stroke();
+      ctx.restore();
+    }
+    /* a slice of bread — a bird will cross the lawn for this */
+    function drawBread(x, y, scale) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(scale || 1, scale || 1);
+      ctx.rotate(-0.12);
+      ctx.fillStyle = '#a97b4a';                 // crust
+      ctx.beginPath();
+      ctx.moveTo(-11, 8); ctx.lineTo(-11, -4);
+      ctx.quadraticCurveTo(-11, -13, -2, -13);
+      ctx.quadraticCurveTo(9, -13, 11, -5);
+      ctx.lineTo(11, 8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e8d3a8';                 // crumb
+      ctx.beginPath();
+      ctx.moveTo(-8, 6); ctx.lineTo(-8, -3);
+      ctx.quadraticCurveTo(-8, -10, -2, -10);
+      ctx.quadraticCurveTo(6, -10, 8, -4);
+      ctx.lineTo(8, 6); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c9a86a';                 // fallen crumbs
+      ctx.beginPath(); ctx.arc(15, 7, 1.8, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(18, 4, 1.3, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    /* the robin — feet at local (0,6). Drawn facing left; o.dir = -1
+       mirrors it. o.wing: 'fold' | 'up' | 'down' | 'glide' (spread for
+       the flare-in). Positive pitch raises the beak, negative dips it. */
+    function drawBird(x, y, o) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.scale(o.dir || 1, 1);
+      if (o.pitch) ctx.rotate(o.pitch);
+      /* tail, fanned up behind */
+      ctx.strokeStyle = '#5c4a38'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(9, -9); ctx.lineTo(21, -17); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(9, -7); ctx.lineTo(22, -12); ctx.stroke();
+      /* body and breast */
+      ctx.fillStyle = '#7a6248';
+      ctx.beginPath(); ctx.ellipse(0, -10, 13, 10, -0.15, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d97a4f';
+      ctx.beginPath(); ctx.ellipse(-5, -7, 8, 6.5, -0.3, 0, 7); ctx.fill();
+      /* head, throat, beak */
+      ctx.fillStyle = '#7a6248';
+      ctx.beginPath(); ctx.arc(-9, -18, 7, 0, 7); ctx.fill();
+      ctx.fillStyle = '#d97a4f';
+      ctx.beginPath(); ctx.arc(-11, -15, 4, 0, 7); ctx.fill();
+      ctx.fillStyle = '#3a2f24';
+      ctx.beginPath();
+      ctx.moveTo(-15, -19); ctx.lineTo(-22, -17); ctx.lineTo(-15, -15);
+      ctx.closePath(); ctx.fill();
+      /* the eye, blinking now and then */
+      if (o.blink) {
+        ctx.strokeStyle = '#1c1510'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-11, -20); ctx.lineTo(-8, -20); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#1c1510';
+        ctx.beginPath(); ctx.arc(-10, -20, 1.8, 0, 7); ctx.fill();
+      }
+      /* the wing — a leaf that reads at small size: clearly raised,
+         clearly swept, or spread level for the landing flare */
+      const wang = o.wing === 'up' ? -1.5
+                 : o.wing === 'down' ? 0.45
+                 : o.wing === 'glide' ? -0.1
+                 : -0.5;
+      ctx.save(); ctx.translate(0, -13); ctx.rotate(wang);
+      ctx.fillStyle = '#8a7051';
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.quadraticCurveTo(9, -5, 17, -3);
+      ctx.quadraticCurveTo(10, 1, 1, 4);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#5c4a38'; ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(4, -1); ctx.lineTo(13, -3); ctx.stroke();
+      ctx.restore();
+      /* legs and feet */
+      ctx.strokeStyle = '#8a6f4d'; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-3, -1); ctx.lineTo(-3, 6); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(3, -1); ctx.lineTo(3, 6); ctx.stroke();
+      ctx.restore();
+    }
+
+    /* ---------- the halyard ---------- */
+    /* the finished route: flag hoist corner → up to the wheel's left
+       rim → AROUND the rim's top half → straight down its right
+       tangent to the bird's legs. Partial routes stop short and
+       sway. */
+    function drawHalyard(now) {
+      let stage = null;
+      if (parts.halyard.placed) stage = 'done';
+      else if (conn.pulley) stage = 'pulley';
+      else if (conn.end1) stage = 'end1';
+      if (!stage) return;
+      const A = { x: px - 2, y: flagY() - FLAG_H / 2 + 6 };
+      const C = birdTie();
+
+      /* the arranged mistake: end tied straight to end. The bird
+         still flies down and feeds — the cord, cut for the long way
+         round, just sags into surplus on the ground */
+      if (stage === 'done' && conn.direct) {
+        const mx = (A.x + C.x) / 2 - 14;
+        const sagY = Math.min(gy - 6,
+          (A.y + C.y) / 2 + 34 + flyK * 46 + Math.sin(now / 700) * 4);
+        ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2.5;
+        ctx.beginPath(); ctx.moveTo(A.x, A.y);
+        ctx.quadraticCurveTo(mx, sagY, C.x, C.y); ctx.stroke();
+        ctx.fillStyle = '#b89a6a';
+        for (const t of [A, C]) {
+          ctx.beginPath(); ctx.arc(t.x, t.y, 4, 0, 7); ctx.fill();
+        }
+        return;
+      }
+
+      const rimL = { x: px - PULLEY_R - 1, y: pTop };
+      const rimR = { x: px + PULLEY_R + 1, y: pTop };
+      const sway = Math.sin(now / 650) * 5;
+      const fromFlag = conn.end1 !== 'bird';   // route direction
+      const knots = [];
+      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      /* the free end stretches to the pointer when there is one
+         (TIM fashion), else it dangles and sways */
+      const tip = mouse.seen ? mouse : null;
+      if (fromFlag) {
+        ctx.moveTo(A.x, A.y); knots.push(A);
+        if (stage === 'end1')
+          ctx.lineTo(tip ? tip.x : rimL.x - 14 + sway, tip ? tip.y : rimL.y + 60);
+        else {
+          ctx.lineTo(rimL.x, rimL.y);
+          ctx.arc(px, pTop, PULLEY_R + 1, Math.PI, 0, false);
+          if (stage === 'pulley')
+            ctx.lineTo(tip ? tip.x : rimR.x, tip ? tip.y : rimR.y + 90 + sway);
+          else { ctx.lineTo(C.x, C.y); knots.push(C); }
+        }
+      } else {
+        ctx.moveTo(C.x, C.y); knots.push(C);
+        if (stage === 'end1')
+          ctx.lineTo(tip ? tip.x : rimR.x + sway, tip ? tip.y : rimR.y + 60 + sway);
+        else {
+          ctx.lineTo(rimR.x, rimR.y);
+          ctx.arc(px, pTop, PULLEY_R + 1, 0, Math.PI, true);
+          if (stage === 'pulley')
+            ctx.lineTo(tip ? tip.x : rimL.x - 14 + sway, tip ? tip.y : rimL.y + 90);
+          else { ctx.lineTo(A.x, A.y); knots.push(A); }
+        }
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#b89a6a';
+      for (const t of knots) {
+        ctx.beginPath(); ctx.arc(t.x, t.y, 4, 0, 7); ctx.fill();
+      }
+    }
+
+    /* pulse rings on the nodes the reeve wants next */
+    function drawWanted(now) {
+      const want = wantNodes();
+      if (!want.length) return;
+      const p = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 / ANCHOR_PULSE);
+      for (const id of want) {
+        const n = nodePos(id);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, TAP_R * 0.8, 0, 7);
+        ctx.strokeStyle = 'rgba(53,199,149,' + (0.3 + 0.4 * p) + ')';
+        ctx.lineWidth = 2; ctx.setLineDash([6, 7]);
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+
+    function drawTray() {
+      ctx.fillStyle = 'rgba(22,33,28,.85)';
+      ctx.fillRect(0, H - TRAY_H, W, TRAY_H);
+      ctx.beginPath(); ctx.moveTo(0, H - TRAY_H); ctx.lineTo(W, H - TRAY_H);
+      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+      for (const id of ORDER) {
+        const s = parts[id];
+        ctx.fillStyle = '#5f6e7c';
+        ctx.font = '600 11px Andika, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(LABEL[id], s.home.x, s.home.y + 36);
+      }
+    }
+
+    function drawPart(id, s) {
+      ctx.save(); ctx.translate(s.x, s.y);
+      if (s.carried) {                             // "in hand"
+        ctx.strokeStyle = 'rgba(53,199,149,.8)'; ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 32, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (s.flash && performance.now() - s.flash < 500) {
+        ctx.strokeStyle = '#e0a53a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.stroke();
+      }
+      if (id === 'flag') {
+        ctx.translate(FLAG_W * 0.3, FLAG_H * 0.3 - 10);
+        ctx.scale(0.45, 0.45);
+        ctx.translate(-FLAG_W, -FLAG_H / 2);
+        drawPennant(0, 0, 1.5, 0);
+      } else if (id === 'pulley') {
+        drawPulley(0, 0, PULLEY_R, 0);
+      } else if (id === 'halyard') {
+        drawCoil(0, 0, conn.armed);
+      } else if (id === 'bird') {
+        drawBird(0, 10, { wing: 'fold', pitch: 0, blink: false });
+      } else {
+        drawBread(0, 8, 1.3);
+      }
+      ctx.restore();
+    }
+
+    function drawAnchor(id, now) {
+      if (parts[id].placed || id === 'halyard') return;
+      const a = anchorOf(id);
+      const p = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 / ANCHOR_PULSE);
+      const carrying = drag === id || carried === id;
+      const a2 = (carrying ? 0.55 : 0.18) + 0.25 * p;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, SNAP_R * (carrying ? 1 : 0.7), 0, 7);
+      ctx.strokeStyle = 'rgba(53,199,149,' + a2 + ')';
+      ctx.lineWidth = carrying ? 2.5 : 1.5;
+      ctx.setLineDash([6, 7]);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    /* ---------- the sun ----------
+       climbs out of the ground line to a low morning station, throws
+       a warm wash over the sky and a slow shimmer of rays — the
+       machine's work, answered by the weather */
+    function drawSun(now, k) {
+      if (k <= 0) return;
+      const rise = k * k * (3 - 2 * k);
+      const x = W * SUN_X;
+      const y = (gy - SUN_R * 0.15)
+              + (H * SUN_TOP - (gy - SUN_R * 0.15)) * rise;
+      const a = Math.min(1, k * 1.5);      // light gathers ahead of the disc
+      const glow = ctx.createRadialGradient(
+        x, y, SUN_R * 0.4, x, y, SUN_R * 5.5);
+      glow.addColorStop(0, 'rgba(242,193,78,' + (0.3 * a) + ')');
+      glow.addColorStop(1, 'rgba(242,193,78,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, gy);
+      ctx.strokeStyle = 'rgba(232,176,74,' + (0.7 * a) + ')';
+      ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let i = 0; i < SUN_RAYS; i++) {
+        const ang = i * Math.PI * 2 / SUN_RAYS + now / 26000;
+        const r2 = SUN_R + 13 + Math.sin(now / 1100 + i * 2.1) * 4;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(ang) * (SUN_R + 4),
+                   y + Math.sin(ang) * (SUN_R + 4));
+        ctx.lineTo(x + Math.cos(ang) * r2, y + Math.sin(ang) * r2);
+        ctx.stroke();
+      }
+      const dg = ctx.createRadialGradient(
+        x - SUN_R * 0.3, y - SUN_R * 0.35, 2, x, y, SUN_R);
+      dg.addColorStop(0, '#f7d478');
+      dg.addColorStop(1, '#e8b04a');
+      ctx.fillStyle = dg;
+      ctx.beginPath(); ctx.arc(x, y, SUN_R, 0, 7); ctx.fill();
+    }
+
+    /* ---------- frame ---------- */
+    let last = 0, diagDone = false;
+    function draw(now) {
+      const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+      ctx.clearRect(0, 0, W, H);
+
+      /* ?flag — diagnostic: machine built, bird fed, flag up
+         ?direct — diagnostic: the arranged mistake, run and failed */
+      if (!diagDone && Q.has('flag')) {
+        ORDER.forEach(id => parts[id].placed = true);
+        flyK = 1; landed = true; markK = 1;
+        sunT = -SUN_RISE; diagDone = true;
+      }
+      if (!diagDone && Q.has('direct')) {
+        ORDER.forEach(id => parts[id].placed = true);
+        conn.direct = true; flyK = 1; landed = true;
+        diagDone = true;
+      }
+
+      /* the flight: the bird swoops to the seed, the flag rises by
+         exactly its descent */
+      if (flyT) {
+        const k = Math.min((now - flyT) / FLY_MS, 1);
+        flyK = k * k * (3 - 2 * k);              // smoothstep — launch, swoop, flare
+        if (k >= 1) { flyT = 0; landed = true; peckT = now; }
+      }
+      /* un-reeving after a run calls the bird home — it flies back
+         up its own path, flag lowering as it climbs */
+      if (recockT) {
+        const k = Math.min((now - recockT) / RECOCK_MS, 1);
+        flyK = recockFrom * (1 - k) * (1 - k);
+        if (k >= 1) {
+          flyK = 0; landed = false;
+          recockT = 0; conn.direct = false;
+        }
+      }
+      markK += (((flyK >= 1 && parts.flag.placed && !conn.direct)
+                 ? 1 : 0) - markK) * dt / 1.2;
+      /* a true hoist brings the sun up; the mistake earns no dawn */
+      if (flyK >= 1 && parts.flag.placed && !conn.direct && sunT === -1)
+        sunT = now;
+      const sunK = sunT === -1 ? 0 : Math.min((now - sunT) / SUN_RISE, 1);
+
+      /* sky + ground */
+      ctx.fillStyle = '#0d141a';
+      ctx.fillRect(0, 0, W, gy);
+      drawSun(now, sunK);                  // ground masks its submerged rim
+      ctx.fillStyle = '#16211c';
+      ctx.fillRect(0, gy, W, H - gy);
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy);
+      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+
+      /* the perch peg — where the weight's latch used to be */
+      ctx.strokeStyle = '#5a6f80'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(runX - 11, perchY);
+      ctx.lineTo(runX + 11, perchY); ctx.stroke();
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(runX + 6, perchY);
+      ctx.lineTo(runX + 11, perchY - 7); ctx.stroke();
+
+      /* the pole */
+      ctx.beginPath(); ctx.moveTo(px, pTop + 10); ctx.lineTo(px, gy);
+      ctx.lineWidth = 7; ctx.strokeStyle = '#5a6f80'; ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#7a8fa0'; ctx.stroke();
+
+      /* the wheel, once mounted, turns by the cord that passes over
+         it: arc length over radius */
+      if (parts.pulley.placed)
+        drawPulley(px, pTop, PULLEY_R, flyK * stroke / PULLEY_R);
+      drawHalyard(now);
+      drawWanted(now);
+
+      if (parts.flag.placed)
+        drawPennant(px - FLAG_W, flagY() - FLAG_H / 2, BREATHE, now / 900);
+      if (parts.grain.placed) drawBread(runX + 10, seedY, 1);
+
+      /* the bird: perched, swooping, or at table. It faces the bread
+         the whole way down; the last stretch is a flare, not a flap */
+      if (parts.bird.placed) {
+        const b = birdPos(flyK);
+        const flying = flyT !== 0 || recockT !== 0;
+        let pitch = 0, wing = 'fold', bobY = 0;
+        if (landed) {
+          /* three opening pecks, then a dip now and then */
+          if (peckT && now - peckT < 1500) {
+            const f = ((now - peckT) % 500) / 500;
+            if (f < 0.55) pitch = -Math.sin(f / 0.55 * Math.PI) * 0.5;
+          }
+          const f2 = (now % 4300) / 4300;
+          if (f2 < 0.1)
+            pitch = Math.min(pitch, -Math.sin(f2 / 0.1 * Math.PI) * 0.45);
+        } else if (flying) {
+          bobY = Math.sin(now / 180) * 2;      // the body rides the beat
+          if (recockT) pitch = 0.12;           // climbing home, beak up
+          else if (flyK > 0.72) { wing = 'glide'; pitch = 0.28; }
+          else pitch = -0.18;                  // nose down into the swoop
+          if (wing !== 'glide')
+            wing = (Math.floor(now / 130) % 2) ? 'up' : 'down';
+        }
+        ctx.save();
+        if (parts.bird.shake && now - parts.bird.shake < 450) {
+          const t = now - parts.bird.shake;
+          ctx.translate(Math.sin(t / 28) * 4 * (1 - t / 450), 0);
+        }
+        drawBird(b.x, b.y - 6 + bobY, {
+          dir: -1,
+          wing: wing,
+          pitch: pitch,
+          blink: !flying && (now % 3800) < 110,
+        });
+        ctx.restore();
+      }
+
+      drawTray();
+      for (const id of ORDER) {
+        const s = parts[id];
+        if (!s.placed) {
+          if (s.retT) {
+            const k = Math.min((now - s.retT) / RETURN_MS, 1);
+            const e = 1 - (1 - k) * (1 - k);
+            s.x = s.retFrom.x + (s.home.x - s.retFrom.x) * e;
+            s.y = s.retFrom.y + (s.home.y - s.retFrom.y) * e;
+            if (k >= 1) s.retT = 0;
+          }
+          drawPart(id, s);
+        }
+        drawAnchor(id, now);
+      }
+      /* refusal flashes on the reeve nodes themselves */
+      for (const id in nodeFlashes) {
+        if (now - nodeFlashes[id] < 500) {
+          const n = nodePos(id);
+          ctx.strokeStyle = '#e0a53a'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(n.x, n.y, 34, 0, 7); ctx.stroke();
+        }
+      }
+    }
+    function frame(now) { draw(now); requestAnimationFrame(frame); }
+    requestAnimationFrame(frame);
+  </script>
+
+  <script src="nav.js?v=20"></script>
+</body>
+
+</html>

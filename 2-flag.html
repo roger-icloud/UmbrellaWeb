@@ -82,6 +82,37 @@
     const SUN_RAYS = 12;
     const SUN_RISE = 2600;   // ms, horizon to station
 
+    /* ---------- palette ----------
+       ?light — a daylight try-out (Roger 2026-12-05): the same scene
+       in SimpleSnake's pale register. Dark stays the default; the
+       param exists so the two can sit side by side for comparison.
+       The flag itself keeps its table colour in both — that's the
+       grammar, not the weather. */
+    const PAL = {
+      page: '#101418', sky: '#0d141a', ground: '#16211c',
+      horizon: '#243528', pole: '#5a6f80', poleIn: '#7a8fa0',
+      peg: '#5a6f80', rim: '#6b7d8c', hub: '#46545f', spoke: '#8ea0ae',
+      ring: '#8ea0ae', iron: '#3a4450', ironCap: '#4d5a68',
+      rope: '#b89a6a', man: '#5df2bb', carry: 'rgba(53,199,149,.8)',
+      tray: 'rgba(22,33,28,.85)', trayText: '#5f6e7c',
+      halo: 'rgba(255,255,255,', breath: 'rgba(190,215,225,',
+      dust: 'rgba(190,200,180,',
+    };
+    if (new URLSearchParams(location.search).has('light'))
+      Object.assign(PAL, {
+        page: '#f2f2f0', sky: '#d8e7f2', ground: '#c4d6ae',
+        horizon: '#7f9b6f', pole: '#6e7a85', poleIn: '#4f5a64',
+        peg: '#7d8a94', rim: '#8b9aa6', hub: '#5f6e7a', spoke: '#cbd4da',
+        ring: '#7d8b96', iron: '#4c5661', ironCap: '#5f6c78',
+        rope: '#8f7346', man: '#34c759', carry: 'rgba(52,199,89,.85)',
+        tray: 'rgba(233,229,221,.92)', trayText: '#6e675a',
+        halo: 'rgba(60,72,82,', breath: 'rgba(120,150,170,',
+        dust: 'rgba(140,125,95,',
+      });
+    document.body.style.background = PAL.page;
+    const metaTheme = document.querySelector('meta[name=theme-color]');
+    if (metaTheme) metaTheme.content = PAL.page;
+
     const cv = document.getElementById('c');
     const ctx = cv.getContext('2d');
     let W = 0, H = 0, DPR = 1;
@@ -402,7 +433,7 @@
         const rx = 5 + t * 15, ry = 6 + t * 22;     // swells, mostly up
         const a = 0.55 * g * Math.pow(1 - t, 1.6);  // gone by the pole
         if (a < 0.02) continue;
-        ctx.strokeStyle = 'rgba(190,215,225,' + a + ')';
+        ctx.strokeStyle = PAL.breath + a + ')';
         ctx.lineWidth = 2 + t * 2;
         const spin = now / 2600 + i * 1.3;
         /* the outer curl — most of a loop, mouth open upwind */
@@ -418,11 +449,11 @@
     }
     function drawPulley(x, y, R, rot) {
       ctx.save(); ctx.translate(x, y);
-      ctx.fillStyle = '#6b7d8c';
+      ctx.fillStyle = PAL.rim;
       ctx.beginPath(); ctx.arc(0, 0, R, 0, 7); ctx.fill();
-      ctx.fillStyle = '#46545f';
+      ctx.fillStyle = PAL.hub;
       ctx.beginPath(); ctx.arc(0, 0, R - 8, 0, 7); ctx.fill();
-      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 3;
+      ctx.strokeStyle = PAL.spoke; ctx.lineWidth = 3;
       for (let i = 0; i < 6; i++) {
         const a = i * Math.PI / 3 + 0.3 + rot;
         ctx.beginPath(); ctx.moveTo(0, 0);
@@ -449,7 +480,7 @@
         ctx.translate(Math.sin((now - figShake) / 28) * 4 * (1 - (now - figShake) / 450), 0);
       ctx.fillStyle = 'rgba(0,0,0,.28)';
       ctx.beginPath(); ctx.ellipse(0, 3, 15, 4, 0, 0, 7); ctx.fill();
-      ctx.strokeStyle = ctx.fillStyle = '#5df2bb';
+      ctx.strokeStyle = ctx.fillStyle = PAL.man;
       ctx.lineWidth = 3.5; ctx.lineCap = 'round';
       ctx.beginPath();
       if (running) {
@@ -478,16 +509,16 @@
         const t = performance.now() - shake;
         if (t < 450) ctx.translate(Math.sin(t / 28) * 4 * (1 - t / 450), 0);
       }
-      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 3;
+      ctx.strokeStyle = PAL.ring; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.arc(0, -14, 5, 0, 7); ctx.stroke();
-      ctx.fillStyle = '#3a4450';
+      ctx.fillStyle = PAL.iron;
       const r = 6;
       ctx.beginPath();
       ctx.moveTo(-16, -8); ctx.lineTo(16, -8);
       ctx.lineTo(14, 34 - r); ctx.quadraticCurveTo(14, 34, 14 - r, 34);
       ctx.lineTo(-14 + r, 34); ctx.quadraticCurveTo(-14, 34, -14, 34 - r);
       ctx.lineTo(-16, -8); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#4d5a68'; ctx.fillRect(-16, -8, 32, 6);
+      ctx.fillStyle = PAL.ironCap; ctx.fillRect(-16, -8, 32, 6);
       ctx.restore();
     }
 
@@ -518,19 +549,19 @@
        and spreading as the falling rope feeds it */
     function drawTangle(x, y, k) {
       const n = Math.max(3, Math.ceil(3 + k * 9));
-      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2;
+      ctx.strokeStyle = PAL.rope; ctx.lineWidth = 2;
       for (let i = 0; i < n; i++) {
         ctx.beginPath();
         ctx.ellipse(x + Math.sin(i * 2.7) * 13, y - (i % 2) * 3 - i * 0.8,
           6 + (i * 3) % 10, 3.5 + (i % 3), i * 0.9, 0, 7);
         ctx.stroke();
       }
-      ctx.fillStyle = '#b89a6a';
+      ctx.fillStyle = PAL.rope;
       ctx.beginPath(); ctx.arc(x - 4, y - 3 - n, 3, 0, 7); ctx.fill();
     }
     function drawHalyard(now) {
       const g = halyardGeom();
-      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = PAL.rope; ctx.lineWidth = 2.5;
       if (!parts.flag.placed && ropeE >= g.L1 + g.L2) {
         /* the rope has paid itself off the wheel entirely — nothing
            holds it at the rim, so the whole strand slides down: its
@@ -550,7 +581,7 @@
           ctx.lineTo(runX + 4, pileTop);
           ctx.stroke();
           /* the falling end, marked so you can watch it descend */
-          ctx.fillStyle = '#b89a6a';
+          ctx.fillStyle = PAL.rope;
           ctx.beginPath(); ctx.arc(runX + 4, topY, 3.4, 0, 7); ctx.fill();
         }
         drawTangle(runX + 14, gy - 8, dropK);
@@ -592,7 +623,7 @@
         ctx.beginPath();
         ctx.ellipse(runX + 6, weightY() - 1, 4.5, 2.4, 0.45, 0, 7);
         ctx.stroke();
-        ctx.fillStyle = '#b89a6a';
+        ctx.fillStyle = PAL.rope;
         ctx.beginPath(); ctx.arc(runX, weightY() + 1, 2.6, 0, 7);
         ctx.fill();
       } else {
@@ -600,7 +631,7 @@
         ctx.lineTo(runX, weightY() - 14 + Math.sin(now / 700) * 4);
         ctx.stroke();
       }
-      ctx.fillStyle = '#b89a6a';
+      ctx.fillStyle = PAL.rope;
       ctx.beginPath(); ctx.arc(ex, ey, 4, 0, 7); ctx.fill();
     }
 
@@ -608,13 +639,13 @@
       /* a deeper shelf: its top edge is the world's ground line, its
          toe reaches the screen bottom — the parts sit high on it,
          clear of the iOS swipe-up bar */
-      ctx.fillStyle = 'rgba(22,33,28,.85)';
+      ctx.fillStyle = PAL.tray;
       ctx.fillRect(0, shelfY, W, H - shelfY);
       ctx.beginPath(); ctx.moveTo(0, shelfY); ctx.lineTo(W, shelfY);
-      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = PAL.horizon; ctx.lineWidth = 2; ctx.stroke();
       for (const id of ORDER) {
         const s = parts[id];
-        ctx.fillStyle = '#5f6e7c';
+        ctx.fillStyle = PAL.trayText;
         ctx.font = '600 11px Andika, system-ui, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText(LABEL[id], s.home.x, s.home.y + 36);
@@ -624,7 +655,7 @@
     function drawPart(id, s) {
       ctx.save(); ctx.translate(s.x, s.y);
       if (s.carried) {                             // "in hand"
-        ctx.strokeStyle = 'rgba(53,199,149,.8)'; ctx.lineWidth = 2.5;
+        ctx.strokeStyle = PAL.carry; ctx.lineWidth = 2.5;
         ctx.setLineDash([5, 6]);
         ctx.beginPath(); ctx.arc(0, 0, 32, 0, 7); ctx.stroke();
         ctx.setLineDash([]);
@@ -652,8 +683,8 @@
       const k = s.haloK || 0;
       if (k < 0.02) return;
       const g2 = ctx.createRadialGradient(a.x, a.y, 3, a.x, a.y, 42);
-      g2.addColorStop(0, 'rgba(255,255,255,' + (0.4 * k) + ')');
-      g2.addColorStop(1, 'rgba(255,255,255,0)');
+      g2.addColorStop(0, PAL.halo + (0.4 * k) + ')');
+      g2.addColorStop(1, PAL.halo + '0)');
       ctx.fillStyle = g2;
       ctx.beginPath(); ctx.arc(a.x, a.y, 42, 0, 7); ctx.fill();
     }
@@ -762,23 +793,23 @@
       windVis += ((sunK >= 1 ? 1 : 0) - windVis) * dt * 0.7;
 
       /* sky + ground */
-      ctx.fillStyle = '#0d141a';
+      ctx.fillStyle = PAL.sky;
       ctx.fillRect(0, 0, W, gy);
       drawSun(now, sunK);                  // ground masks its submerged rim
-      ctx.fillStyle = '#16211c';
+      ctx.fillStyle = PAL.ground;
       ctx.fillRect(0, gy, W, H - gy);
       ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy);
-      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = PAL.horizon; ctx.lineWidth = 2; ctx.stroke();
 
       /* the weight's latch peg, just under the rim */
-      ctx.strokeStyle = '#5a6f80'; ctx.lineWidth = 3;
+      ctx.strokeStyle = PAL.peg; ctx.lineWidth = 3;
       ctx.beginPath(); ctx.moveTo(runX - 8, latchY - 26);
       ctx.lineTo(runX + 8, latchY - 26); ctx.stroke();
 
       /* the pole, its top swallowed by the big wheel */
       ctx.beginPath(); ctx.moveTo(px, pTop + 12); ctx.lineTo(px, gy);
-      ctx.lineWidth = 7; ctx.strokeStyle = '#5a6f80'; ctx.stroke();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#7a8fa0'; ctx.stroke();
+      ctx.lineWidth = 7; ctx.strokeStyle = PAL.pole; ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = PAL.poleIn; ctx.stroke();
 
       /* the wheel turns by the cord that passes over it: arc length
          over radius — and stops turning once the rope has left it */
@@ -802,7 +833,7 @@
       /* the landing — a breath of dust where the weight came down */
       if (landT && now - landT < 600) {
         const lk = (now - landT) / 600;
-        ctx.strokeStyle = 'rgba(190,200,180,' + (0.35 * (1 - lk)) + ')';
+        ctx.strokeStyle = PAL.dust + (0.35 * (1 - lk)) + ')';
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.ellipse(runX, gy - 2, 14 + lk * 30, 4 + lk * 7, 0, 0, 7);

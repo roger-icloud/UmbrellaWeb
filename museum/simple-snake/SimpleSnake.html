@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Number Snake</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+
+<body>
+    <div class="container">
+        <h1>Number Snake</h1>
+        <div class="game-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+        <div class="joystick-container">
+            <div id="joystick" class="joystick">
+                <div class="joystick-background"></div>
+                <div class="joystick-knob"></div>
+            </div>
+        </div>
+        <div id="completionMessage" class="completion-message hidden">
+            🎉 Complete!
+        </div>
+        <button id="resetButton" class="reset-button">Reset Game</button>
+    </div>
+    <script src="game.js"></script>
+    <script src="joystick.js"></script>
+    <script src="keyboard.js"></script>
+    <script src="main.js"></script>
+</body>
+
+</html>

@@ -1,0 +1,82 @@
+/* palette.js — the site's two coats (Roger 2026-12-05).
+   One PAL object; a page reads PAL.sky, PAL.rope … instead of colour
+   literals, so a second scheme costs a swap block, not a rewrite.
+   DAYLIGHT is the house register (default); ?dark keeps the old
+   night for comparison. Flag and table colours come from
+   tableColour(t): true Cuisenaire rods in daylight — their black 7
+   and brown 8 only read on a pale ground — while dark keeps the
+   drifted rainbow it needs. Rods stop at ten, so 11 teal and
+   12 violet are house extras.
+   Include like nav.js:  <script src="palette.js?v=1"></script>
+   and bump ?v= on every change (Cloudflare caches ~10 min). */
+(function () {
+  'use strict';
+  const q = new URLSearchParams(location.search);
+  const DARK = q.has('dark') && !q.has('light');
+
+  const PAL = { mode: DARK ? 'dark' : 'light' };
+  Object.assign(PAL, {
+    page: '#101418', sky: '#0d141a', ground: '#16211c',
+    horizon: '#243528', pole: '#5a6f80', poleIn: '#7a8fa0',
+    peg: '#5a6f80', rim: '#6b7d8c', hub: '#46545f', spoke: '#8ea0ae',
+    ring: '#8ea0ae', iron: '#3a4450', ironCap: '#4d5a68',
+    rope: '#b89a6a', man: '#5df2bb', carry: 'rgba(53,199,149,.8)',
+    tray: 'rgba(22,33,28,.85)', trayText: '#5f6e7c',
+    halo: 'rgba(255,255,255,', breath: 'rgba(190,215,225,',
+    dust: 'rgba(190,200,180,', cloud: 'rgba(200,215,228,.16)',
+  });
+  if (!DARK) Object.assign(PAL, {
+    page: '#f2f2f0', sky: '#d8e7f2', ground: '#c4d6ae',
+    horizon: '#7f9b6f', pole: '#6e7a85', poleIn: '#4f5a64',
+    peg: '#7d8a94', rim: '#8b9aa6', hub: '#5f6e7a', spoke: '#cbd4da',
+    ring: '#7d8b96', iron: '#4c5661', ironCap: '#5f6c78',
+    rope: '#8f7346', man: '#34c759', carry: 'rgba(52,199,89,.85)',
+    tray: 'rgba(233,229,221,.92)', trayText: '#6e675a',
+    halo: 'rgba(60,72,82,', breath: 'rgba(120,150,170,',
+    dust: 'rgba(140,125,95,', cloud: 'rgba(255,255,255,.85)',
+  });
+
+  /* Cuisenaire rods, 1–10, plus house extras 11 teal / 12 violet.
+     Each entry: [cloth light, cloth dark, edge, numeral ink] — the
+     flag's gradient stops, outline and the numeral that can still be
+     read on it. */
+  const RODS = [
+    null,
+    ['hsl(0,0%,96%)',   'hsl(0,0%,80%)',   'hsl(0,0%,55%)',   'rgba(30,38,46,.95)'],
+    ['hsl(355,78%,50%)', 'hsl(355,70%,38%)', 'hsl(355,65%,26%)', '#ffffff'],
+    ['hsl(84,58%,50%)',  'hsl(84,55%,38%)',  'hsl(84,48%,26%)',  'rgba(30,38,46,.95)'],
+    ['hsl(330,62%,56%)', 'hsl(330,55%,42%)', 'hsl(330,50%,30%)', '#ffffff'],
+    ['hsl(48,95%,52%)',  'hsl(44,88%,40%)',  'hsl(40,75%,28%)',  'rgba(30,38,46,.95)'],
+    ['hsl(152,72%,26%)', 'hsl(152,68%,18%)', 'hsl(152,60%,12%)', '#ffffff'],
+    ['hsl(0,0%,17%)',    'hsl(0,0%,7%)',    'hsl(0,0%,0%)',    '#ffffff'],
+    ['hsl(27,52%,32%)',  'hsl(26,48%,23%)',  'hsl(25,45%,15%)',  '#ffffff'],
+    ['hsl(212,78%,38%)', 'hsl(212,72%,28%)', 'hsl(212,65%,19%)', '#ffffff'],
+    ['hsl(32,95%,50%)',  'hsl(28,90%,38%)',  'hsl(24,80%,27%)',  'rgba(30,38,46,.95)'],
+    ['hsl(178,60%,34%)', 'hsl(178,55%,25%)', 'hsl(178,50%,17%)', '#ffffff'],
+    ['hsl(268,52%,50%)', 'hsl(268,46%,37%)', 'hsl(268,42%,25%)', '#ffffff'],
+  ];
+  window.tableColour = function (t) {
+    const i = Math.max(1, Math.min(12, t | 0));
+    if (DARK) {
+      const h = (i * 31 + 200) % 360;
+      return {
+        a: 'hsl(' + h + ',62%,56%)', b: 'hsl(' + h + ',55%,42%)',
+        edge: 'hsl(' + h + ',45%,30%)', ink: 'rgba(255,255,255,.95)',
+      };
+    }
+    const r = RODS[i];
+    return { a: r[0], b: r[1], edge: r[2], ink: r[3] };
+  };
+
+  function paintChrome() {
+    document.documentElement.style.background = PAL.page;
+    if (document.body) document.body.style.background = PAL.page;
+    const mt = document.querySelector('meta[name=theme-color]');
+    if (mt) mt.content = PAL.page;
+  }
+  if (document.readyState === 'loading')
+    document.addEventListener('DOMContentLoaded', paintChrome);
+  else paintChrome();
+
+  window.PAL = PAL;
+})();

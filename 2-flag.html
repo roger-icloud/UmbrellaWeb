@@ -3,6 +3,7 @@
 
 <head>
   <script src="gate.js?v=3"></script>
+  <script src="palette.js?v=1"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -82,36 +83,9 @@
     const SUN_RAYS = 12;
     const SUN_RISE = 2600;   // ms, horizon to station
 
-    /* ---------- palette ----------
-       ?light — a daylight try-out (Roger 2026-12-05): the same scene
-       in SimpleSnake's pale register. Dark stays the default; the
-       param exists so the two can sit side by side for comparison.
-       The flag itself keeps its table colour in both — that's the
-       grammar, not the weather. */
-    const PAL = {
-      page: '#101418', sky: '#0d141a', ground: '#16211c',
-      horizon: '#243528', pole: '#5a6f80', poleIn: '#7a8fa0',
-      peg: '#5a6f80', rim: '#6b7d8c', hub: '#46545f', spoke: '#8ea0ae',
-      ring: '#8ea0ae', iron: '#3a4450', ironCap: '#4d5a68',
-      rope: '#b89a6a', man: '#5df2bb', carry: 'rgba(53,199,149,.8)',
-      tray: 'rgba(22,33,28,.85)', trayText: '#5f6e7c',
-      halo: 'rgba(255,255,255,', breath: 'rgba(190,215,225,',
-      dust: 'rgba(190,200,180,',
-    };
-    if (new URLSearchParams(location.search).has('light'))
-      Object.assign(PAL, {
-        page: '#f2f2f0', sky: '#d8e7f2', ground: '#c4d6ae',
-        horizon: '#7f9b6f', pole: '#6e7a85', poleIn: '#4f5a64',
-        peg: '#7d8a94', rim: '#8b9aa6', hub: '#5f6e7a', spoke: '#cbd4da',
-        ring: '#7d8b96', iron: '#4c5661', ironCap: '#5f6c78',
-        rope: '#8f7346', man: '#34c759', carry: 'rgba(52,199,89,.85)',
-        tray: 'rgba(233,229,221,.92)', trayText: '#6e675a',
-        halo: 'rgba(60,72,82,', breath: 'rgba(120,150,170,',
-        dust: 'rgba(140,125,95,',
-      });
-    document.body.style.background = PAL.page;
-    const metaTheme = document.querySelector('meta[name=theme-color]');
-    if (metaTheme) metaTheme.content = PAL.page;
+    /* palette.js supplies PAL (light default, ?dark for the old
+       night) and tableColour(t) — true Cuisenaire rods in daylight,
+       the drifted rainbow after dark */
 
     const cv = document.getElementById('c');
     const ctx = cv.getContext('2d');
@@ -357,7 +331,7 @@
 
     /* ---------- the flag (same cloth trick as flagpole-1) ---------- */
     const FLAG_T = parseInt(Q.get('t') || '2', 10);
-    const FLAG_HUE = (FLAG_T * 31 + 200) % 360;
+    const FLAG_COL = tableColour(FLAG_T);
     let flagTex = null, markTex = null;
     function flagTextures() {
       if (flagTex) return;
@@ -369,15 +343,15 @@
       c2.moveTo(FLAG_W - 1, 1); c2.lineTo(FLAG_W - 1, FLAG_H - 1);
       c2.lineTo(1, FLAG_H / 2); c2.closePath();
       const g = c2.createLinearGradient(FLAG_W, 0, 0, 0);
-      g.addColorStop(0, 'hsl(' + FLAG_HUE + ',62%,56%)');
-      g.addColorStop(1, 'hsl(' + FLAG_HUE + ',55%,42%)');
+      g.addColorStop(0, FLAG_COL.a);
+      g.addColorStop(1, FLAG_COL.b);
       c2.fillStyle = g; c2.fill();
-      c2.lineWidth = 2; c2.strokeStyle = 'hsl(' + FLAG_HUE + ',45%,30%)';
+      c2.lineWidth = 2; c2.strokeStyle = FLAG_COL.edge;
       c2.stroke();
       markTex = document.createElement('canvas');
       markTex.width = FLAG_W * S; markTex.height = FLAG_H * S;
       const c3 = markTex.getContext('2d'); c3.scale(S, S);
-      c3.fillStyle = 'rgba(255,255,255,.95)';
+      c3.fillStyle = FLAG_COL.ink;
       c3.font = '700 30px Andika, system-ui, sans-serif';
       c3.textAlign = 'center'; c3.textBaseline = 'middle';
       c3.fillText(String(FLAG_T), FLAG_W * 0.66, FLAG_H / 2);
@@ -410,8 +384,19 @@
     /* the wind face — 🌬️ mirrored so its breath aims at the flag.
        Tap for gusts; the face is the switch. */
     function drawFace(x, y, g) {
+      const vis = (0.6 + 0.4 * g) * windVis;
+      /* a cloudlet to float on — the 🌬️ is pale itself and gets
+         lost on a pale sky, so it drifts in on its own weather */
+      ctx.globalAlpha = vis;
+      ctx.fillStyle = PAL.cloud;
+      ctx.beginPath();
+      ctx.arc(x - 18, y + 6, 19, 0, 7);
+      ctx.arc(x + 2, y - 8, 24, 0, 7);
+      ctx.arc(x + 22, y + 6, 18, 0, 7);
+      ctx.arc(x + 2, y + 12, 22, 0, 7);
+      ctx.fill();
       ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1);
-      ctx.globalAlpha = (0.6 + 0.4 * g) * windVis;
+      ctx.globalAlpha = vis;
       ctx.font = '88px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('\u{1F32C}\u{FE0F}', 0, 0);    // 🌬️

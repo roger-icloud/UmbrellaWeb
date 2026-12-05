@@ -176,10 +176,10 @@
     '<path d="M22 5 l1.7-0.8 M22 5 l1.7 0.6" stroke="#e0a53a" stroke-width="1"/>' +
     '</svg>';
 
-  /* the pennant window: which flagpole page the overlay carries.
-     flagpole.html exists on main today; point at flagpole-1.html or a
-     dedicated strand view when the machine settles */
-  const PENNANT_URL = 'flagpole.html';
+  /* the pennant window: which page the overlay carries. Auditioning
+     the flag-overlay mock (bunting record + machine + piece sockets,
+     Roger 2026-12-05); flagpole.html is the page to return to */
+  const PENNANT_URL = 'flag-overlay.html';
 
   const panel = document.createElement('nav');
   panel.id = 'navPanel';

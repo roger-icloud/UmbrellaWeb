@@ -36,6 +36,19 @@
     { label: 'Settings', href: 'settings.html' },
   ];
 
+  /* palette-aware chrome (2026-12-05): pages that include palette.js
+     get light chips on the daylight scheme; unmigrated pages keep the
+     dark set — one nav, two coats, same rule as the scenes */
+  const lite = !!(window.PAL && PAL.mode === 'light');
+  const chip = lite ? 'rgba(255,255,255,.72)' : 'rgba(20, 28, 36, .65)';
+  const chipEdge = lite ? '#8a97a1' : '#3a4a58';
+  const panelBg = lite ? 'rgba(252,250,246,.97)' : 'rgba(14, 20, 26, .96)';
+  const panelEdge = lite ? '#c9c2b2' : '#2c3e50';
+  const panelText = lite ? '#33414d' : '#cfd8e0';
+  const panelSub = lite ? '#6d7a85' : '#9fb0bd';
+  const panelActive = lite ? 'rgba(0,0,0,.07)' : '#24303c';
+  const panelCur = lite ? '#1a7fb5' : '#4da3ff';
+
   const css = `
     /* top offset: env(safe-area-inset-top) clears notches when the browser
        reports them — but iPad's floating status bar overlaps content while
@@ -47,8 +60,8 @@
       right: 8px;
       width: 40px; height: 40px;
       border-radius: 10px;
-      border: 1px solid #3a4a58;
-      background: rgba(20, 28, 36, .65);
+      border: 1px solid ${chipEdge};
+      background: ${chip};
       z-index: 40;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
@@ -66,8 +79,8 @@
       right: 56px;
       width: 40px; height: 40px;
       border-radius: 10px;
-      border: 1px solid #3a4a58;
-      background: rgba(20, 28, 36, .65);
+      border: 1px solid ${chipEdge};
+      background: ${chip};
       z-index: 40;
       display: flex; align-items: center; justify-content: center;
       padding: 0; cursor: pointer;
@@ -87,7 +100,7 @@
       /* the pilot-assist rectangle (Roger 2026-11-27): starts at the
          icon's bounds, floats to a centred frame — geometry animated,
          so the border is real and visible throughout */
-      border: 2px solid #3a4a58;
+      border: 2px solid ${chipEdge};
       border-radius: 8px;
       box-sizing: border-box;
       transition: left 1.1s cubic-bezier(.4, 0, .2, 1),
@@ -113,8 +126,8 @@
       top: calc(env(safe-area-inset-top, 0px) + 70px);
       right: 8px;
       min-width: 170px;
-      background: rgba(14, 20, 26, .96);
-      border: 1px solid #2c3e50;
+      background: ${panelBg};
+      border: 1px solid ${panelEdge};
       border-radius: 12px;
       padding: 6px;
       z-index: 39;
@@ -124,17 +137,17 @@
     #navPanel a, #navPanel button, #navPanel .group {
       display: block; width: 100%;
       padding: 12px 14px;
-      color: #cfd8e0; font-size: 15px;
+      color: ${panelText}; font-size: 15px;
       text-align: left; text-decoration: none;
       background: none; border: none;
       border-radius: 8px; cursor: pointer;
       box-sizing: border-box;
       font-family: inherit;
     }
-    #navPanel a:active, #navPanel button:active { background: #24303c; }
-    #navPanel .sub { padding-left: 28px; font-size: 14px; color: #9fb0bd; }
-    #navPanel .sep { border-top: 1px solid #2c3e50; margin: 6px 4px; }
-    #navPanel .cur { color: #4da3ff; font-weight: 600; }
+    #navPanel a:active, #navPanel button:active { background: ${panelActive}; }
+    #navPanel .sub { padding-left: 28px; font-size: 14px; color: ${panelSub}; }
+    #navPanel .sep { border-top: 1px solid ${panelEdge}; margin: 6px 4px; }
+    #navPanel .cur { color: ${panelCur}; font-weight: 600; }
   `;
   const style = document.createElement('style');
   style.textContent = css;

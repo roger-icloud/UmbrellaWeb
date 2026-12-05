@@ -385,9 +385,10 @@
        Tap for gusts; the face is the switch. */
     function drawFace(x, y, g) {
       const vis = (0.6 + 0.4 * g) * windVis;
+      ctx.save();
+      ctx.globalAlpha = vis;
       /* a cloudlet to float on — the 🌬️ is pale itself and gets
          lost on a pale sky, so it drifts in on its own weather */
-      ctx.globalAlpha = vis;
       ctx.fillStyle = PAL.cloud;
       ctx.beginPath();
       ctx.arc(x - 18, y + 6, 19, 0, 7);
@@ -395,8 +396,7 @@
       ctx.arc(x + 22, y + 6, 18, 0, 7);
       ctx.arc(x + 2, y + 12, 22, 0, 7);
       ctx.fill();
-      ctx.save(); ctx.translate(x, y); ctx.scale(-1, 1);
-      ctx.globalAlpha = vis;
+      ctx.translate(x, y); ctx.scale(-1, 1);
       ctx.font = '88px system-ui, sans-serif';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('\u{1F32C}\u{FE0F}', 0, 0);    // 🌬️
@@ -714,6 +714,7 @@
     let last = 0, diagDone = false;
     function draw(now) {
       const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, W, H);
 
       /* ?flag — diagnostic: machine ready, hoisted, wind blowing;

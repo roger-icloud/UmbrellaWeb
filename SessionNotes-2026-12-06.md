@@ -169,3 +169,16 @@
   genuine rearrangement problem but may be laborious across a long
   mountain. Decoy numerals, duplicates, fewer questions per run, or a
   guided way to fetch the distant correct numeral are all unresolved.
+
+## 14:14 — Hansel and Gretel path-memory thread
+- Roger's idea: Hansel and Gretel marking their path first with
+  pebbles, then breadcrumbs eaten by birds — a path laid out,
+  temporarily visible, then vanishing so the return/reconstruction is
+  made with fewer clues. Approved as a strong memory/fading-clue
+  mechanic, with one caution: the birds introduce external agency, so
+  the loss must feel like part of the world's story rather than the
+  game arbitrarily removing help.
+- Roger's self-reading of the slalom: impatience to test the thing
+  just built — model plane, compiled code, skier launched at the
+  answer gates. The anticipation of the test is part of the reward,
+  not merely the correctness itself.

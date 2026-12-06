@@ -44,11 +44,13 @@
        quietly; a true line earns the drift at the bottom. The scroll
        itself is the score: the mountain you see is the mountain you
        earned. ?eq=1 audition: five out-of-sequence gates carry formal
-       equations; tap a bank numeral then tap a socket to place it.
-       The run is the marking. After a wrong answer, removing the bad
-       numeral lifts the skier out of the drift; placing the correct
-       numeral returns him to the path. Diagnostics: ?t=N ?dressed
-       ?plan[=wrong] ?run[=wrong] ?fill[=wrong] ?hold[=bad] */
+       equations. The amber-ringed question is the implicit target; tap
+       a bank numeral once and it flies there, then the camera glides
+       to the next empty question. The run is the marking. After a
+       wrong answer, removing the bad numeral lifts the skier out of
+       the drift; tapping the correct numeral returns him to the path.
+       Diagnostics: ?t=N ?dressed ?plan[=wrong] ?run[=wrong]
+       ?fill[=wrong] ?hold[=bad] */
 
     /* ---------- tunables ---------- */
     const SLOPE_LEN = 4;        // world height = SLOPE_LEN × screen H
@@ -287,7 +289,8 @@
     let down = null;           // {x,y,t}
     let run = null;            // run state
     let answers = [];          // tappable numerals in equation mode
-    let selectedAnswer = null; // bank numeral picked up by a tap
+    let activeIndex = 0;       // highlighted question — the implicit target
+    let flyingAnswers = [];    // tapped numerals travelling to their socket
     let returningAnswers = []; // numerals gliding back to the bank
     let recovery = null;       // skier walking back onto the corrected path
     let rescued = false;       // wrong numeral removed; skier out of the drift
@@ -313,8 +316,7 @@
         gs: gates.map(g => ({ v: g.v, x: Math.round(g.x),
                               y: Math.round(g.y - camY), m: !!g.member })),
         eq: EQ ? {
-          ready: routeReady(), failedIndex, rescued,
-          selected: selectedAnswer ? selectedAnswer.v : null,
+          ready: routeReady(), failedIndex, rescued, activeIndex,
           members: members.map(g => ({ v: g.v, mult: g.mult,
             filled: !!g.answer, answer: g.answer ? g.answer.v : null,
             correct: correctAnswer(g),
@@ -397,18 +399,13 @@
       ctx.strokeStyle = 'rgba(127,178,165,.25)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, H - BANK_H); ctx.lineTo(W, H - BANK_H); ctx.stroke();
       for (const a of answers) {
-        if (a.gate || returningAnswers.some(r => r.a === a)) continue;
+        if (a.gate || returningAnswers.some(r => r.a === a) ||
+            flyingAnswers.some(f => f.a === a)) continue;
         const home = bankHome(a);
-        const sel = selectedAnswer === a;
-        drawAnswerChip(a, home.x, home.y - (sel ? 8 : 0), sel ? 1.12 : 1, 1);
-        if (sel) {
-          const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
-          ctx.strokeStyle = 'rgba(224,165,58,' + (0.55 + 0.35 * pl) + ')';
-          ctx.lineWidth = 2.5;
-          ctx.beginPath(); ctx.roundRect(home.x - 25, home.y - 21, 50, 32, 10); ctx.stroke();
-        }
+        drawAnswerChip(a, home.x, home.y, 1, 1);
       }
       for (const r of returningAnswers) drawAnswerChip(r.a, r.x, r.y, 1, 1);
+      for (const f of flyingAnswers) drawAnswerChip(f.a, f.x, f.y, 1.12, 1);
     }
     function fillAnswers(wrong) {
       members.forEach(g => {
@@ -512,7 +509,6 @@
 
     /* ---------- run ---------- */
     function startRun() {
-      selectedAnswer = null;
       let oc, through;
       if (EQ) {
         plan = members.slice();
@@ -608,6 +604,7 @@
         bestY = Math.max(bestY, run.pos.y);
         failedIndex = run.wrongAt == null ? -1 : run.wrongAt;
         failedGate = failedIndex >= 0 ? members[failedIndex] : null;
+        activeIndex = failedIndex;
       }
       run.pose = ok ? 'buried' : 'sit';
       if (!ok) { run.lean = 0; run.heading = { x: 0, y: 1 }; }
@@ -650,6 +647,15 @@
         /* a question banner: formal equation above, answer socket below.
            The socket gives no verdict before the run — no green ticks here. */
         const pw = 78, ph = 38;
+        const isActive = members.indexOf(g) === activeIndex &&
+          (stage === 'plan' || (stage === 'hold' && !holdOK));
+        if (isActive) {
+          const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
+          ctx.strokeStyle = 'rgba(224,165,58,' + (0.45 + 0.4 * pl) + ')';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.roundRect(g.x - pw / 2 - 4, fy - 5 + wob * 0.5,
+                                         pw + 8, ph + 8, 8); ctx.stroke();
+        }
         ctx.fillStyle = g.bloom > 0 ? TCOL : '#22303c';
         ctx.globalAlpha = g.bloom > 0 ? 0.5 + 0.5 * g.bloom : 1;
         ctx.beginPath(); ctx.roundRect(g.x - pw / 2, fy - 1 + wob * 0.5, pw, ph, 5); ctx.fill();
@@ -886,14 +892,18 @@
       if (EQ) {
         const bankHit = hitBankAnswerAt(sx, sy);
         if (bankHit) {
-          selectedAnswer = selectedAnswer === bankHit ? null : bankHit;
-          dbgLast = (selectedAnswer ? 'picked ' : 'dropped ') + bankHit.v;
+          const target = activeGate();
+          if (!target || target.answer || !sendAnswerToGate(bankHit, target)) {
+            bankHit.wobble = 0.5;
+            dbgLast = 'no empty question for ' + bankHit.v;
+          }
           return;
         }
         const gateHit = hitGateForAnswer(sx, sy);
         if (gateHit) {
+          activeIndex = members.indexOf(gateHit);
           if (gateHit.answer) removeGateAnswer(gateHit);
-          else if (!placeSelectedAnswer(gateHit)) gateHit.wobble = 0.5;
+          else focusGate(gateHit);
           return;
         }
         return;
@@ -928,7 +938,8 @@
     function hitBankAnswerAt(sx, sy) {
       if (!canEditAnswers()) return null;
       for (const a of answers) {
-        if (a.gate || returningAnswers.some(r => r.a === a)) continue;
+        if (a.gate || returningAnswers.some(r => r.a === a) ||
+            flyingAnswers.some(f => f.a === a)) continue;
         const home = bankHome(a);
         if (Math.abs(sx - home.x) < 27 && Math.abs(sy - home.y) < 20)
           return a;
@@ -946,12 +957,40 @@
       const home = bankHome(a);
       returningAnswers.push({ a, x, y, tx: home.x, ty: home.y, t: 0 });
     }
+    function activeGate() {
+      return activeIndex >= 0 ? members[activeIndex] : null;
+    }
+    function focusGate(g) {
+      camTarget = Math.min(SLOPE_H - H, Math.max(0, g.y - H * 0.55));
+    }
+    function advanceActive() {
+      activeIndex = members.findIndex(g => !g.answer);
+      if (activeIndex >= 0) focusGate(members[activeIndex]);
+    }
+    function sendAnswerToGate(a, g) {
+      if (!a || !g || g.answer || flyingAnswers.some(f => f.g === g)) return false;
+      const home = bankHome(a);
+      flyingAnswers.push({ a, g, sx: home.x, sy: home.y,
+                           x: home.x, y: home.y, t: 0 });
+      dbgLast = 'sent ' + a.v + ' to ' + TABLE + '×' + g.mult;
+      return true;
+    }
+    function answerLanded(g) {
+      g.pop = 1;
+      if (stage === 'hold' && !holdOK && rescued &&
+          members.indexOf(g) === failedIndex && correctAnswer(g)) {
+        beginRecovery(g);      // stage two: now the path is repaired
+      } else if (stage === 'plan') {
+        advanceActive();
+      }
+    }
     function removeGateAnswer(g) {
       const a = g.answer;
       if (!a) return false;
       const wasCorrect = a.v === g.v;
       const pos = answerSocket(g);
       g.answer = null; a.gate = null;
+      activeIndex = members.indexOf(g);
       sendAnswerHome(a, pos.x, pos.y - camY);
       g.pop = 1;
       if (stage === 'hold' && !holdOK && !wasCorrect &&
@@ -966,17 +1005,6 @@
                       vx: (Math.random() - .5) * 55, vy: -20 - Math.random() * 45,
                       a: 0.65, r: 2.5 + Math.random() * 5 });
       }
-      return true;
-    }
-    function placeSelectedAnswer(g) {
-      if (!selectedAnswer || g.answer) return false;
-      const a = selectedAnswer;
-      selectedAnswer = null;
-      g.answer = a; a.gate = g;
-      g.pop = 1;
-      if (stage === 'hold' && !holdOK && rescued &&
-          members.indexOf(g) === failedIndex && correctAnswer(g))
-        beginRecovery(g);      // stage two: now the path is repaired
       return true;
     }
 
@@ -1170,6 +1198,20 @@
           const e = Math.min(1, r.t), ee = e * e * (3 - 2 * e);
           r.x = r.x + (r.tx - r.x) * ee; r.y = r.y + (r.ty - r.y) * ee;
           if (e >= 1) returningAnswers.splice(returningAnswers.indexOf(r), 1);
+        }
+        for (let fi = flyingAnswers.length - 1; fi >= 0; fi--) {
+          const f = flyingAnswers[fi];
+          f.t += dt / 0.48;
+          const e = Math.min(1, f.t), ee = e * e * (3 - 2 * e);
+          const target = answerSocket(f.g);
+          const tx = target.x, ty = target.y - camY;
+          f.x = f.sx + (tx - f.sx) * ee;
+          f.y = f.sy + (ty - f.sy) * ee;
+          if (e >= 1) {
+            flyingAnswers.splice(fi, 1);
+            f.a.gate = f.g; f.g.answer = f.a;
+            answerLanded(f.g);
+          }
         }
         for (const g of gates) {
           if (g.bloom > 0) g.bloom = Math.max(0, g.bloom - dt / 1.4);

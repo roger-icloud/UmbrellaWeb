@@ -208,3 +208,25 @@
   walk-back; the equation typography is small; five gates spread over
   the whole mountain still require scrolling, though much less labour
   than the twelve-gate drag version.
+
+## 14:56 — active-question skier: five taps, no required scrolling
+- Roger's feedback: tap was not yet significantly better than drag.
+  His simplification: highlight the current question and advance the
+  screen when it is answered, so filling five questions takes five
+  taps and no user scrolling. Agreed cost: more quiz-like because the
+  machine chooses the order, though the skier's run remains the
+  embodied marking and the child may tap another question to choose it.
+- Implemented: the amber-ringed gate is the implicit target; tapping a
+  bank numeral sends it visibly flying there. After it lands, the
+  camera glides to the next empty question. Tapping another question
+  makes it active. Correction is reduced to two taps: tap the bad
+  placed numeral away, then tap the correct bank numeral.
+- Verified through CDP: one tap fills gate 1 and advances the active
+  gate/camera; seeded wrong run reaches the drift; tapping the bad
+  socket rescues; one correct bank tap starts recovery; no console
+  exceptions.
+- Roger also logged two adjacent ideas: snooker — question on object
+  ball, answer to cue ball, correct combination animates a pot, wrong
+  combination could rattle in the jaws; and a two-leg ski run so five
+  questions per leg can test more of the table without returning to
+  the cumbersome twelve-gate form.

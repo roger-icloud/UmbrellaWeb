@@ -171,70 +171,78 @@
       };
     }
 
-    let flight = null;
-    function launchPennant(t, xf) {
-      const br = bunt.getBoundingClientRect();
-      const pr = frame.getBoundingClientRect();
+    let beam = null;
+    function launchPennant(t) {
       const dst = slotTop(t);
-      flight = {
-        t, k: 0,
-        x0: pr.left + xf * pr.width, y0: pr.top + 10,      // exits the machine
-        x1: br.left + dst.x, y1: br.top + dst.y,           // the slot's cord point
-        PW: dst.PW, PH: dst.PH,
-        cx: 0, cy: 0,
-      };
-      /* arc it: rise above the card's mid-point before descending
-         into the slot */
-      flight.cx = (flight.x0 + flight.x1) / 2;
-      flight.cy = Math.min(flight.y0, flight.y1) - 60;
-      requestAnimationFrame(flyFrame);
+      beam = { t, k: 0, x: dst.x, y: dst.y, PW: dst.PW, PH: dst.PH };
+      requestAnimationFrame(beamFrame);
     }
 
-    function flyFrame(now) {
-      if (!flight) return;
-      flight.k += 1 / 75;                    // ~1.25s at 60fps
-      const k = Math.min(1, flight.k), u = 1 - k;
-      /* quadratic bezier: machine exit → high arc → bunting slot */
-      const x = u * u * flight.x0 + 2 * u * k * flight.cx + k * k * flight.x1;
-      const y = u * u * flight.y0 + 2 * u * k * flight.cy + k * k * flight.y1;
+    /* rematerialisation — glitter converges on the slot while the
+       pennant fades into it (the teleport's arrival half) */
+    function beamFrame(now) {
+      if (!beam) return;
+      beam.k += 1 / 70;                      // ~1.15s at 60fps
+      const k = Math.min(1, beam.k);
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       fcv.width = innerWidth * dpr; fcv.height = innerHeight * dpr;
       const c = fcv.getContext('2d');
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, innerWidth, innerHeight);
-      /* the pennant, tilted along its direction of travel — flag in
-         flight, not yet bunting */
-      const vx = -2 * u * flight.x0 + 2 * (1 - 2 * k) * flight.cx + 2 * k * flight.x1;
-      const vy = -2 * u * flight.y0 + 2 * (1 - 2 * k) * flight.cy + 2 * k * flight.y1;
-      const col = flagCol(flight.t);
-      c.save(); c.translate(x, y);
-      c.rotate(Math.atan2(vy, vx) - Math.PI / 2);
-      const PW = flight.PW * 0.9, PH = flight.PH * 0.9;
+      const br = bunt.getBoundingClientRect();
+      const cx = br.left + beam.x, cy = br.top + beam.y + beam.PH * 0.42;
+      /* the glitter cloud, converging — Star Trek: the sparkles
+         gather the shape, they don't carry it */
+      for (let i = 0; i < 34; i++) {
+        const s1 = Math.sin(i * 12.9898) * 43758.545;
+        const s2 = Math.sin(i * 78.233) * 12543.786;
+        const rx = s1 - Math.floor(s1), ry = s2 - Math.floor(s2);
+        const m = Math.max(0.15, 1 - k * 1.1);      // closing distance
+        const x = cx + (rx - 0.5) * beam.PW * 2.8 * m;
+        const y = cy + (ry - 0.5) * beam.PH * 2.4 * m - (1 - m) * 8;
+        const tw = Math.sin(now / 80 + i * 2.7);
+        const a = Math.max(0, tw) * (1 - k * 0.55);
+        if (a <= 0.03) continue;
+        c.globalAlpha = a;
+        c.fillStyle = i % 3 ? '#e8c565' : '#fff';
+        const r = 2 + rx * 1.8;
+        c.beginPath();
+        c.moveTo(x, y - r); c.lineTo(x + r * .4, y - r * .4);
+        c.lineTo(x + r, y); c.lineTo(x + r * .4, y + r * .4);
+        c.lineTo(x, y + r); c.lineTo(x - r * .4, y + r * .4);
+        c.lineTo(x - r, y); c.lineTo(x - r * .4, y - r * .4);
+        c.closePath(); c.fill();
+      }
+      /* the pennant forming — point down like its bunting siblings */
+      const col = flagCol(beam.t);
+      c.globalAlpha = k * k;
       c.beginPath();
-      c.moveTo(-PW / 2, 0); c.lineTo(PW / 2, 0); c.lineTo(0, PH);
+      c.moveTo(cx - beam.PW / 2, br.top + beam.y);
+      c.lineTo(cx + beam.PW / 2, br.top + beam.y);
+      c.lineTo(cx, br.top + beam.y + beam.PH);
       c.closePath();
       c.fillStyle = col.a; c.fill();
-      c.strokeStyle = col.edge; c.lineWidth = 1.5; c.stroke();
+      c.strokeStyle = col.edge; c.lineWidth = 1.6; c.stroke();
       c.fillStyle = col.ink;
-      c.font = '700 ' + Math.round(PW * 0.52) + 'px Andika, sans-serif';
+      c.font = '700 ' + Math.round(beam.PW * 0.52) + 'px Andika, sans-serif';
       c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(String(flight.t), 0, PH * 0.42);
-      c.restore();
+      c.fillText(String(beam.t), cx, br.top + beam.y + beam.PH * 0.42);
+      c.globalAlpha = 1;
       if (k >= 1) {
-        const t = flight.t;
-        flight = null;
+        const t = beam.t;
+        beam = null;
         earned.add(t);                       // the ledger entry lands
         drawBunting();
         c.clearRect(0, 0, innerWidth, innerHeight);
         return;
       }
-      requestAnimationFrame(flyFrame);
+      requestAnimationFrame(beamFrame);
     }
 
     window.addEventListener('message', e => {
       const d = e.data || {};
-      if (d.type !== 'flag-flown' || !(d.t >= 1 && d.t <= 12) || flight) return;
-      launchPennant(d.t, typeof d.x === 'number' ? d.x : 0.62);
+      if (d.type !== 'flag-flown' || !(d.t >= 1 && d.t <= 12) || beam) return;
+      launchPennant(d.t);
     });
   </script>
 </body>

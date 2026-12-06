@@ -161,11 +161,12 @@
     let touchX = 0;
     let flutterT = 0;
     let diagDone = false;
-    /* the departure — the parked flag is claimed by the top fan's
-       gust and carried up out of the machine toward the achievement
-       bunting in the parent overlay (Roger 2026-12-06) */
-    let flyT = 0;             // parked grace while the gust builds
-    let fly = null;           // {k, x0, y0} the flight in progress
+    /* the departure — once the flag has parked at the summit it
+       dematerialises in glitter and teleports to the achievement
+       bunting in the parent overlay (Roger 2026-12-06: Star-Trek
+       teleport — the fan-blown handoff read as disjointed) */
+    let beamT = 0;            // parked grace before the shimmer starts
+    let beam = null;          // {k, x, y} the dematerialisation
     let flown = false;        // handed to the parent — don't redraw
     const Q = new URLSearchParams(location.search);
     const running = () =>
@@ -453,10 +454,8 @@
       ctx.closePath();
       ctx.fillStyle = PAL.btn; ctx.fill();
       ctx.strokeStyle = PAL.btnEdge; ctx.lineWidth = 1.5; ctx.stroke();
-      /* the man — standing; amber dot says "goes" while he waits,
-         green says the machine is in motion */
-      ctx.fillStyle = parts.fanHoist.on ? PAL.man : '#e0a53a';
-      ctx.beginPath(); ctx.arc(0, -46, 2.6, 0, 7); ctx.fill();
+      /* the man — standing, plain: the plate alone says "button"
+         (Roger 2026-12-06 — the status dot earned nothing) */
       ctx.strokeStyle = ctx.fillStyle = PAL.man;
       ctx.lineWidth = 3.5; ctx.lineCap = 'round';
       ctx.beginPath();
@@ -507,6 +506,33 @@
       ctx.stroke(); ctx.setLineDash([]);
     }
 
+    /* glitter motes for the teleport — seeded per-mote so the cloud
+       is stable, twinkling and drifting upward as the cloth goes */
+    function drawSparkles(cx, cy, k, now) {
+      ctx.save();
+      for (let i = 0; i < 26; i++) {
+        const s1 = Math.sin(i * 12.9898) * 43758.545;
+        const s2 = Math.sin(i * 78.233) * 12543.786;
+        const rx = s1 - Math.floor(s1), ry = s2 - Math.floor(s2);
+        const ph = (k * 1.4 + rx) % 1;               // the mote's life
+        const x = cx + (rx - 0.5) * FLAG_W * 1.7;
+        const y = cy + (ry - 0.5) * FLAG_H * 2.0 - ph * 34;
+        const tw = Math.sin(now / 90 + i * 2.4);     // the twinkle
+        const a = Math.min(1, 0.35 + (1 - k) * 0.65) * Math.max(0, tw);
+        if (a <= 0.03) continue;
+        ctx.globalAlpha = a;
+        ctx.fillStyle = i % 3 ? '#e8c565' : '#fff';
+        const r = 2.2 + rx * 1.8;                    // four-point star
+        ctx.beginPath();
+        ctx.moveTo(x, y - r); ctx.lineTo(x + r * .4, y - r * .4);
+        ctx.lineTo(x + r, y); ctx.lineTo(x + r * .4, y + r * .4);
+        ctx.lineTo(x, y + r); ctx.lineTo(x - r * .4, y + r * .4);
+        ctx.lineTo(x - r, y); ctx.lineTo(x - r * .4, y - r * .4);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
     /* ---------- frame ---------- */
     let last = 0;
     function draw(now) {
@@ -550,26 +576,21 @@
         ? dt / 1.2 : -dt / 0.8);
       markK = Math.max(0, Math.min(1, markK));
 
-      /* departure: flag parked + top fan blowing → after a short
-         grace the gust lifts it free and up out of the frame; as it
-         clears the top edge the parent overlay is told, so it can
-         fly the pennant on into the achievement bunting */
-      if (parked && !fly && !flown &&
-          parts.fanTop.placed && parts.fanTop.on) {
-        flyT += dt;
-        if (flyT > 0.9) fly = { k: 0, x0: f0.x, y0: f0.y, x: f0.x, y: f0.y };
-      } else if (!fly) flyT = 0;
-      if (fly && !flown) {
-        fly.k += dt / 1.5;
-        const k2 = fly.k;
-        fly.x = fly.x0 - k2 * k2 * W * 0.18;
-        fly.y = fly.y0 - k2 * H * 1.1 + Math.sin(k2 * 9) * 6 * k2;
-        if (fly.y < -60) {
+      /* departure: the flag parks at the summit, holds a beat, then
+         shimmers away; when the last mote has gone the parent overlay
+         is told, so the pennant can materialise in its bunting slot */
+      if (parked && !beam && !flown) {
+        beamT += dt;
+        if (beamT > 1.2) beam = { k: 0, x: f0.x, y: f0.y };
+      }
+      if (beam && !flown) {
+        beam.k += dt / 1.3;
+        if (beam.k >= 1) {
           flown = true;
           if (window.parent !== window) {
             try {
               window.parent.postMessage(
-                { type: 'flag-flown', t: FLAG_T, x: fly.x / W }, '*');
+                { type: 'flag-flown', t: FLAG_T }, '*');
             } catch (e) {}
           }
         }
@@ -617,10 +638,15 @@
           f.run === 'up' && f.y < pTop + 60, now);
       }
 
-      /* the flag, if hung and hoisting — or departing */
+      /* the flag, if hung and hoisting — or dematerialising */
       if (parts.flag.placed && !flown) {
-        if (fly) drawFlag(fly.x, fly.y, now);
-        else { const f = flagPos(); drawFlag(f.x, f.y, now); }
+        if (beam) {
+          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - beam.k * 1.15);
+          drawFlag(beam.x, beam.y, now);
+          ctx.restore();
+          drawSparkles(beam.x - FLAG_W * 0.5, beam.y - FLAG_H * 0.4,
+            beam.k, now);
+        } else { const f = flagPos(); drawFlag(f.x, f.y, now); }
       }
 
       /* anchors waiting */

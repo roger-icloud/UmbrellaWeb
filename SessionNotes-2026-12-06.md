@@ -353,3 +353,33 @@
   table's colour lets a mixed mountain carry coloured neighbourhoods
   (×3 banners, ×7 banners), numerals bank colour-coded to match. A
   tilted banner also reads damage better than a tilted stick.
+
+## 19:15 — banners, fallen markers, repair return, two-tier celebration built
+- Roger asked for the discussed skier work the same evening, plus a
+  shallower incline (less vertical scrolling) and more irregular pole
+  placement. Wreckage/debris on the sides explicitly omitted — Roger's
+  own second thoughts: "I just got carried away".
+- Built in `skier.html`:
+  - Equation gates are now banners slung between two poles, cloth in
+    the table's colour, sagging slightly; equation above, answer
+    socket below. The banner is wider than the old panel, so the
+    equation finally has a natural home.
+  - A wrong answer knocks the banner over: it leans into the snow
+    (dimmed) until repaired. Fallen state survives window resizes.
+  - After a repaired round reaches the finish, the skier travels back
+    up the mountain and rights each fallen banner in turn (bottom-most
+    first), then celebrates quietly beside the last one — the physical
+    repair closing the loop after the mathematical correction.
+  - Two-tier celebration: first-time clean run = decaying jumps with
+    both arms and poles up; any round that needed correction = quiet
+    single-pole salute, standing still. Amplitude carries the message.
+  - Slope compressed (SLOPE_LEN 4→3) and gate placement irregular:
+    sides sometimes repeat, sway amplitude varies more, small vertical
+    jitter — the line is less predictable.
+- Verified by CDP harness: full swap-correction cascade — two banners
+  fall, both righted by the repair journey, final pose quiet, zero
+  console exceptions; clean run earns celebrate pose; screenshots
+  confirm the fallen banner reads clearly beside the drift.
+- Design note: celebration after repair happens beside the last
+  righted banner, not back at the finish — simpler, and arguably
+  honest: he stands by his repaired work.

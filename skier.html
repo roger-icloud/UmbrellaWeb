@@ -50,17 +50,25 @@
        to the next empty question. The run is the marking. After a
        wrong answer, removing the bad numeral lifts the skier out of
        the drift; tapping the correct numeral returns him to the path.
-       Diagnostics: ?t=N ?dressed ?plan[=wrong] ?run[=wrong]
-       ?fill[=wrong] ?hold[=bad] */
+       Questions are banners slung between two poles in the table's
+       colour; a wrong answer knocks the banner over — the mountain
+       remembers. After a repaired round reaches the finish the skier
+       travels back up and rights each fallen banner, earning the quiet
+       single-pole salute; a first-time clean run earns jumping with
+       both arms waving. Diagnostics: ?t=N ?dressed ?plan[=wrong]
+       ?run[=wrong] ?fill[=wrong] ?hold[=bad] */
 
     /* ---------- tunables ---------- */
-    const SLOPE_LEN = 4;        // world height = SLOPE_LEN × screen H
+    const SLOPE_LEN = 3;        // world height = SLOPE_LEN × screen H
     const N_DISTRACT = 9;       // non-member gates on the hill
     const START_Y = 0.55;       // skier waits here (× H, world coords)
     const FIRST_GATE = 0.95;    // first member gate (× H)
     const RUNOUT = 380;         // flat at the bottom for the finish
-    const GATE_DX = 27;         // half-gap between a gate's poles
-    const POLE_H = 42;          // pole height
+    const GATE_DX = 27;         // half-gap between a numeral gate's poles
+    const POLE_H = 42;          // numeral pole height
+    const EQ_DX = 46;           // half-span of an equation banner's poles
+    const EQ_PH = 62;           // equation banner pole height
+    const CLOTH_H = 46;         // banner cloth: equation row + answer socket
     const ZIG = 0.20;           // slalom sway half-amplitude (× W)
     const SKI_SPEED = 250;      // px/s along the plan
     const LOOKAHEAD = 52;       // steering lookahead along the path
@@ -104,6 +112,7 @@
       const rnd = mulberry(7919 + TABLE);   // reseeded → identical layout on rebuild
       const priorAnswers = new Map(members.filter(g => g.answer)
         .map(g => [g.v, g.answer]));
+      const priorFallen = new Set(members.filter(g => g.fallen).map(g => g.v));
       gates = []; trees = []; members.length = 0;
       const y0 = (EQ ? 0.72 : FIRST_GATE) * H, y1 = SLOPE_H - RUNOUT - 60;
       let mults = [];
@@ -119,13 +128,20 @@
       } else {
         for (let i = 1; i <= 12; i++) mults.push(i);
       }
+      let prevSide = 1;
       mults.forEach((mult, ix) => {
-        const y = y0 + (y1 - y0) * ix / Math.max(1, mults.length - 1);
-        const side = ix % 2 ? 1 : -1;
-        const x = W / 2 + side * ZIG * W * (0.7 + 0.55 * rnd());
-        const g = { x: Math.min(W - 60, Math.max(60, x)), y,
+        const spacing = (y1 - y0) / Math.max(1, mults.length - 1);
+        const y = y0 + (y1 - y0) * ix / Math.max(1, mults.length - 1) +
+                  (ix ? (rnd() - 0.5) * spacing * 0.24 : 0);
+        let side = ix % 2 ? 1 : -1;
+        if (rnd() < 0.3) side = prevSide;      // sometimes the line holds its side
+        prevSide = side;
+        const x = W / 2 + side * ZIG * W * (0.45 + 0.95 * rnd());
+        const g = { x: Math.min(W - 70, Math.max(70, x)), y,
                     v: TABLE * mult, mult, member: true,
-                    bloom: 0, wobble: 0, pop: 0, answer: null };
+                    bloom: 0, wobble: 0, pop: 0, answer: null,
+                    fallen: priorFallen.has(TABLE * mult),
+                    fallenT: priorFallen.has(TABLE * mult) ? 1 : 0 };
         members.push(g); gates.push(g);
       });
       if (EQ) {
@@ -229,6 +245,12 @@
         ctx.strokeStyle = '#6e7d88'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(-17, shY - 10); ctx.lineTo(-25, shY - 35); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(17, shY - 10); ctx.lineTo(25, shY - 35); ctx.stroke();
+      } else if (o.pose === 'quiet') {
+        /* the muted salute: one arm and pole raised, the other resting */
+        ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-14, shY + 15); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(17, shY - 10); ctx.stroke();
+        ctx.strokeStyle = '#6e7d88'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(17, shY - 10); ctx.lineTo(25, shY - 35); ctx.stroke();
       } else {
         ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-14, shY + 15); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(14, shY + 15); ctx.stroke();
@@ -287,7 +309,7 @@
     }
 
     /* ---------- state ---------- */
-    let stage = 'dress';       // dress | enter | plan | run | hold
+    let stage = 'dress';       // dress|enter|plan|run|hold|recover|repair
     let worn = { hat: false, goggles: false, skis: false };
     let carried = null;        // {k,x,y} item being dragged
     let refuse = { zone: null, until: 0 };
@@ -304,6 +326,9 @@
     let recovery = null;       // skier walking back onto the corrected path
     let rescued = false;       // wrong numeral removed; skier out of the drift
     let failedIndex = -1, failedGate = null;
+    let everFailed = false;    // a failure happened since the last success
+    let repair = null;         // journey back up to right fallen banners
+    let repairTargets = [];
     let holdT = 0, holdOK = false;
     let skierRefuse = 0;       // tapped before a route exists — shake
     let bestY = 0;             // deepest correct point so far (world y)
@@ -328,14 +353,16 @@
           ready: routeReady(), failedIndex, rescued, activeIndex,
           members: members.map(g => ({ v: g.v, mult: g.mult,
             filled: !!g.answer, answer: g.answer ? g.answer.v : null,
-            correct: correctAnswer(g),
-            socket: { x: Math.round(g.x), y: Math.round(g.y - camY - 17) } })),
+            correct: correctAnswer(g), fallen: !!g.fallen,
+            socket: { x: Math.round(answerSocket(g).x),
+                      y: Math.round(answerSocket(g).y - camY) } })),
           answers: answers.map(a => ({ v: a.v, gate: a.gate ? a.gate.v : null,
             home: bankHome(a) }))
         } : null,
         run: run ? { x: Math.round(run.pos.x), y: Math.round(run.pos.y),
                      d: Math.round(run.d), spd: Math.round(run.speed),
-                     end: run.end, through: run.through.length } : null });
+                     pose: run.pose, end: run.end,
+                     through: run.through.length } : null });
     }
 
     const startPt = () => ({ x: W / 2, y: START_Y * H });
@@ -374,7 +401,7 @@
                y: H - BANK_H + 24 + row * 34 };
     }
     function answerSocket(g) {
-      return { x: g.x, y: g.y - 17 };   // world coordinates
+      return { x: g.x, y: g.y - EQ_PH + 34 };   // socket centre in the cloth
     }
     function correctAnswer(g) {
       return !!(g.answer && g.answer.v === g.v);
@@ -621,29 +648,62 @@
       camTarget = Math.min(SLOPE_H - H, Math.max(0, r.pos.y - H * 0.38));
     }
     function finish(ok) {
-      stage = 'hold'; holdOK = ok; holdT = 0; rescued = false;
-      if (ok) {
-        bestY = 0; failedIndex = -1; failedGate = null;
-      } else {
+      rescued = false;
+      stage = 'hold'; holdOK = ok; holdT = 0;
+      gates.forEach(g => g.passed = false);
+      if (!ok) {
+        everFailed = true;
         bestY = Math.max(bestY, run.pos.y);
         failedIndex = run.wrongAt == null ? -1 : run.wrongAt;
         failedGate = failedIndex >= 0 ? members[failedIndex] : null;
         activeIndex = failedIndex;
         rescued = !!(failedGate && !failedGate.answer);  // no bad numeral to remove
-      }
-      run.pose = ok ? 'celebrate' : 'sit';
-      if (ok) {
-        run.lean = 0;
-        for (let i = 0; i < 14; i++)
-          spray.push({ x: run.pos.x + (Math.random() - .5) * 24,
-                       y: run.pos.y + (Math.random() - .5) * 8,
-                       vx: (Math.random() - .5) * 100,
-                       vy: -15 - Math.random() * 45,
-                       a: 0.55, r: 2 + Math.random() * 4 });
-      } else {
+        if (EQ && failedGate) failedGate.fallen = true;  // the mountain remembers
+        run.pose = 'sit';
         run.lean = 0; run.heading = { x: 0, y: 1 };
+        return;
       }
-      gates.forEach(g => g.passed = false);
+      bestY = 0; failedIndex = -1; failedGate = null;
+      if (EQ && members.some(g => g.fallen)) { beginRepair(); return; }
+      /* a first-time clean run earns jumping and arm-waving; a round
+         that needed correction earns the quiet single-pole salute —
+         amplitude reads at any scale, so no small gestures needed */
+      run.pose = everFailed ? 'quiet' : 'celebrate';
+      run.lean = 0;
+      everFailed = false;
+      for (let i = 0; i < 14; i++)
+        spray.push({ x: run.pos.x + (Math.random() - .5) * 24,
+                     y: run.pos.y + (Math.random() - .5) * 8,
+                     vx: (Math.random() - .5) * 100,
+                     vy: -15 - Math.random() * 45,
+                     a: 0.55, r: 2 + Math.random() * 4 });
+    }
+
+    /* after a repaired round reaches the finish, the skier travels
+       back up the mountain and rights each fallen banner in turn —
+       the physical repair closing the loop after the mathematical one */
+    function beginRepair() {
+      repairTargets = members.filter(g => g.fallen)
+        .slice().sort((a, b) => b.y - a.y);   // nearest the finish first
+      repair = { x: run.pos.x, y: run.pos.y, sx: run.pos.x, sy: run.pos.y,
+                 tx: run.pos.x, ty: run.pos.y, t: 0, idx: -1,
+                 mode: 'leg', fixT: 0 };
+      stage = 'repair';
+      nextRepairLeg();
+    }
+    function nextRepairLeg() {
+      repair.idx++;
+      if (repair.idx >= repairTargets.length) { endRepair(); return; }
+      const g = repairTargets[repair.idx];
+      repair.sx = repair.x; repair.sy = repair.y;
+      repair.tx = g.x; repair.ty = g.y - 4;
+      repair.t = 0; repair.mode = 'leg';
+    }
+    function endRepair() {
+      repair = null; repairTargets = [];
+      stage = 'hold'; holdOK = true; holdT = 0;
+      run.pose = 'quiet';   // celebrated beside the last repaired banner
+      everFailed = false;
     }
 
     function beginRecovery(g) {
@@ -666,10 +726,77 @@
     }
 
     /* ---------- drawing ---------- */
+    /* an equation banner: the formal question IS the cloth slung
+       between two poles, in the table's colour — one day a mixed
+       mountain can carry neighbourhoods of different colours. A wrong
+       answer knocks the banner over: it leans into the snow until the
+       skier returns to right it. The socket gives no verdict before
+       the run — no green ticks here. */
+    function drawEqBanner(g, y, wob) {
+      const tilt = (g.fallenT || 0) * 0.62;
+      ctx.save();
+      ctx.translate(g.x + wob, y);
+      ctx.rotate(tilt);
+      ctx.strokeStyle = '#7fb2a5'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-EQ_DX, 0); ctx.lineTo(-EQ_DX, -EQ_PH); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(EQ_DX, 0); ctx.lineTo(EQ_DX, -EQ_PH); ctx.stroke();
+      const top = -EQ_PH, sag = 3.5;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const isActive = members.indexOf(g) === activeIndex &&
+        (stage === 'plan' || (stage === 'hold' && !holdOK));
+      if (isActive) {
+        const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
+        ctx.strokeStyle = 'rgba(224,165,58,' + (0.45 + 0.4 * pl) + ')';
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.roundRect(-EQ_DX - 6, top - 5, EQ_DX * 2 + 12, CLOTH_H + 13, 8);
+        ctx.stroke();
+      }
+      // the cloth, sagging slightly between its poles
+      ctx.globalAlpha = g.fallenT > 0 ? 1 - 0.4 * g.fallenT : 1;
+      ctx.fillStyle = TCOL;
+      ctx.beginPath();
+      ctx.moveTo(-EQ_DX, top);
+      ctx.quadraticCurveTo(0, top + sag * 2, EQ_DX, top);
+      ctx.lineTo(EQ_DX, top + CLOTH_H);
+      ctx.quadraticCurveTo(0, top + CLOTH_H + sag * 2, -EQ_DX, top + CLOTH_H);
+      ctx.closePath(); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = '#0d141a';
+      ctx.font = '700 12px Andika, monospace';
+      ctx.fillText(TABLE + '×' + g.mult, 0, top + 13 + sag);
+      // answer socket — dashed amber invitation until filled
+      const sy = top + 34 + sag;
+      ctx.fillStyle = g.answer ? '#dde7f2' : 'rgba(16,20,24,.4)';
+      ctx.beginPath(); ctx.roundRect(-18, sy - 9, 36, 18, 5); ctx.fill();
+      if (!g.answer) {
+        ctx.strokeStyle = 'rgba(16,20,24,.75)'; ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.beginPath(); ctx.roundRect(-18, sy - 9, 36, 18, 5); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (g.answer) {
+        ctx.fillStyle = '#101418';
+        ctx.font = '700 14px Andika, monospace';
+        ctx.fillText(g.answer.v, 0, sy + 1);
+      }
+      if (g.pop > 0) {
+        ctx.strokeStyle = 'rgba(224,165,58,' + g.pop + ')';
+        ctx.lineWidth = 2.5;
+        const ex = g.pop * 12;
+        ctx.strokeRect(-EQ_DX - 4 - ex, top - 3 - ex * 0.5,
+                       EQ_DX * 2 + 8 + ex * 2, CLOTH_H + 8 + ex);
+      }
+      ctx.restore();
+      ctx.fillStyle = SNOW;
+      ctx.beginPath(); ctx.ellipse(g.x - EQ_DX, y, 6, 2.5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(g.x + EQ_DX, y, 6, 2.5, 0, 0, 7); ctx.fill();
+    }
     function drawGate(g) {
       const y = g.y - camY;                 // screen space, not world
       if (y < -60 || y > H + 60) return;
       const wob = g.wobble > 0 ? Math.sin(g.wobble * 30) * g.wobble * 5 : 0;
+      if (EQ && g.member) { drawEqBanner(g, y, wob); return; }
       ctx.strokeStyle = '#7fb2a5'; ctx.lineWidth = 3; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(g.x - GATE_DX + wob, y);
       ctx.lineTo(g.x - GATE_DX + wob, y - POLE_H); ctx.stroke();
@@ -678,47 +805,7 @@
       const inPlan = !EQ && plan.indexOf(g) >= 0;
       const fy = y - POLE_H;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (EQ && g.member) {
-        /* a question banner: formal equation above, answer socket below.
-           The socket gives no verdict before the run — no green ticks here. */
-        const pw = 78, ph = 38;
-        const isActive = members.indexOf(g) === activeIndex &&
-          (stage === 'plan' || (stage === 'hold' && !holdOK));
-        if (isActive) {
-          const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
-          ctx.strokeStyle = 'rgba(224,165,58,' + (0.45 + 0.4 * pl) + ')';
-          ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.roundRect(g.x - pw / 2 - 4, fy - 5 + wob * 0.5,
-                                         pw + 8, ph + 8, 8); ctx.stroke();
-        }
-        ctx.fillStyle = g.bloom > 0 ? TCOL : '#22303c';
-        ctx.globalAlpha = g.bloom > 0 ? 0.5 + 0.5 * g.bloom : 1;
-        ctx.beginPath(); ctx.roundRect(g.x - pw / 2, fy - 1 + wob * 0.5, pw, ph, 5); ctx.fill();
-        ctx.globalAlpha = 1;
-        ctx.fillStyle = g.bloom > 0 ? '#0d141a' : '#cfd8e4';
-        ctx.font = '700 11px Andika, monospace';
-        ctx.fillText(TABLE + '×' + g.mult, g.x, fy + 8 + wob * 0.5);
-        ctx.fillStyle = g.answer ? '#dde7f2' : 'rgba(34,48,60,.35)';
-        ctx.beginPath(); ctx.roundRect(g.x - 18, fy + 15 + wob * 0.5, 36, 18, 5); ctx.fill();
-        if (!g.answer) {
-          ctx.strokeStyle = 'rgba(224,165,58,.65)'; ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 3]);
-          ctx.beginPath(); ctx.roundRect(g.x - 18, fy + 15 + wob * 0.5, 36, 18, 5); ctx.stroke();
-          ctx.setLineDash([]);
-        }
-        if (g.answer) {
-          ctx.fillStyle = '#101418';
-          ctx.font = '700 14px Andika, monospace';
-          ctx.fillText(g.answer.v, g.x, fy + 25 + wob * 0.5);
-        }
-        if (g.pop > 0) {
-          ctx.strokeStyle = 'rgba(224,165,58,' + g.pop + ')';
-          ctx.lineWidth = 2.5;
-          const ex = g.pop * 12;
-          ctx.strokeRect(g.x - pw / 2 - 4 - ex, fy - 3 - ex * 0.5 + wob * 0.5,
-                         pw + 8 + ex * 2, ph + 6 + ex);
-        }
-      } else {
+      {
         // flag panel with the numeral — green once tapped into the plan
         ctx.fillStyle = inPlan ? '#35c795' : (g.bloom > 0 ? TCOL : '#22303c');
         ctx.globalAlpha = !inPlan && g.bloom > 0 ? 0.5 + 0.5 * g.bloom : 1;
@@ -1256,6 +1343,8 @@
           if (g.bloom > 0) g.bloom = Math.max(0, g.bloom - dt / 1.4);
           if (g.wobble > 0) g.wobble = Math.max(0, g.wobble - dt);
           if (g.pop > 0) g.pop = Math.max(0, g.pop - dt / 0.45);
+          if (g.fallen && (g.fallenT || 0) < 1)
+            g.fallenT = Math.min(1, (g.fallenT || 0) + dt / 0.5);
         }
         for (const p of spray) { p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 0.9; }
         spray = spray.filter(p => p.a > 0);
@@ -1322,6 +1411,33 @@
             }
             drawAnswerBank();
             drawChip();
+          } else if (stage === 'repair' && repair) {
+            if (repair.mode === 'leg') {
+              const dist = Math.hypot(repair.tx - repair.sx,
+                                      repair.ty - repair.sy);
+              repair.t += dt / Math.max(0.45, dist / 230);
+              const e = Math.min(1, repair.t), ee = e * e * (3 - 2 * e);
+              repair.x = repair.sx + (repair.tx - repair.sx) * ee;
+              repair.y = repair.sy + (repair.ty - repair.sy) * ee;
+              if (e >= 1) {
+                repair.mode = 'fix'; repair.fixT = 0;
+                repairTargets[repair.idx].fallen = false;   // he is lifting it now
+              }
+            } else {
+              repair.fixT += dt;
+              const g = repairTargets[repair.idx];
+              g.fallenT = Math.max(0, 1 - repair.fixT / 0.8);
+              if (repair.fixT >= 1.05) { g.fallenT = 0; nextRepairLeg(); }
+            }
+            if (repair) {
+              run.pos.x = repair.x; run.pos.y = repair.y;
+              camTarget = Math.min(SLOPE_H - H,
+                Math.max(0, repair.y - H * 0.48));
+            }
+            drawSkier(run.pos.x, run.pos.y - camY, 1,
+              { pose: stage === 'repair' ? 'ski' : 'quiet',
+                hat: true, goggles: true, skis: true, lean: 0 });
+            drawChip();
           } else if (stage === 'recover' && recovery) {
             recovery.t += dt / 0.9;
             const e = Math.min(1, recovery.t), ee = e * e * (3 - 2 * e);
@@ -1342,9 +1458,15 @@
               }
             }
             if (run) {
-              const skiA = run.pose === 'celebrate' ? 0
+              const celeb = run.pose === 'celebrate' || run.pose === 'quiet';
+              const skiA = celeb ? 0
                 : Math.atan2(run.heading.y, run.heading.x) + (run.braking ? 1.15 : 0);
-              drawSkier(run.pos.x, run.pos.y - camY, 1,
+              /* first-time success jumps, decaying as the excitement settles —
+                 the quiet salute stands still; amplitude is the message */
+              const hop = (stage === 'hold' && run.pose === 'celebrate')
+                ? Math.abs(Math.sin(holdT * 5.2)) *
+                  Math.max(0, 1 - holdT / 2.4) * 20 : 0;
+              drawSkier(run.pos.x, run.pos.y - camY - hop, 1,
                 { pose: run.pose || 'ski', hat: true, goggles: true, skis: true,
                   lean: run.lean, skiA });
             }

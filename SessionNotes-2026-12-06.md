@@ -383,3 +383,38 @@
 - Design note: celebration after repair happens beside the last
   righted banner, not back at the finish — simpler, and arguably
   honest: he stands by his repaired work.
+
+## 19:41 — uninterrupted runs: the staged grammar Roger actually pictured
+- Roger's feedback on the first build: he had pictured the run as
+  UNINTERRUPTED — the only visible sign of error is the fallen marker.
+  Repair is a separate process: replacing incorrect with correct IS
+  the repair that rights the marker. Then a second complete run.
+  The skier travelling up to right banners himself (the first build)
+  conflated the two — removed after one evening's audition.
+- Celebration ladder, per Roger: flawed run — no celebration (he
+  offered "maybe a snowdrift end"; implemented as a plain stop-and-
+  stand instead, because the fallen banners are information enough
+  and a drift reads as blame — flagged for his verdict). Corrected
+  clear run — muted celebration. First-time clear run — pull out all
+  the stops, and this is the run that should bloom the meadow.
+- Equations now multiplicand-first: 3×7, 1×7 — the table is the
+  constant second operand, so the banner colour properly belongs to
+  it. Roger's reasoning, agreed.
+- Wordless staging problem (Roger openly unsure, asked for
+  suggestions): implemented as the visible return — when the last
+  correction lands, the skier poles back up the mountain to the start
+  and the GO pennant pulses only on arrival. The journey is the
+  staging.
+- Implemented: the run never stops mid-course; banners fall as he
+  passes wrong gates; correction targets lock onto the first untrue
+  gate (harvest trap from the morning stays fixed); each true numeral
+  rights its own marker the moment it lands; all-correct triggers the
+  ascent automatically; second run is a fresh complete run.
+- Deleted machinery: mid-run drift stops, the rescue/recovery glide,
+  the repair journey. The flow is simpler and closer to the winter
+  sport it dresses as.
+- Verified end-to-end by harness: banner falls mid-run, flawed finish
+  plain, removals and replacements right both markers, ascent, second
+  run finishes quiet; first-time clean run still jumps. No console
+  exceptions. Harness caution: taps during the camera's glide can miss
+  — wait for the settle; children are slower than the harness anyway.

@@ -47,16 +47,19 @@
        earned. ?eq=1 audition: five out-of-sequence gates carry formal
        equations. The amber-ringed question is the implicit target; tap
        a bank numeral once and it flies there, then the camera glides
-       to the next empty question. The run is the marking. After a
-       wrong answer, removing the bad numeral lifts the skier out of
-       the drift; tapping the correct numeral returns him to the path.
+       to the next empty question. The run is the marking.
        Questions are banners slung between two poles in the table's
-       colour; a wrong answer knocks the banner over — the mountain
-       remembers. After a repaired round reaches the finish the skier
-       travels back up and rights each fallen banner, earning the quiet
-       single-pole salute; a first-time clean run earns jumping with
-       both arms waving. Diagnostics: ?t=N ?dressed ?plan[=wrong]
-       ?run[=wrong] ?fill[=wrong] ?hold[=bad] */
+       colour, equations written multiplicand-first (3×7 — the table
+       is the constant). The run is uninterrupted: a wrong numeral
+       knocks its banner over as the skier passes, and that is the
+       only verdict. Repair is a separate act afterwards — replacing
+       an incorrect numeral with the correct one rights its marker.
+       When every banner stands, the skier poles back up to the start
+       and a fresh run waits. A flawed run earns no celebration; a
+       repaired clear run the quiet single-pole salute; a first-time
+       clear run, jumping with both arms waving.
+       Diagnostics: ?t=N ?dressed ?plan[=wrong] ?run[=wrong]
+       ?fill[=wrong] ?hold[=bad] */
 
     /* ---------- tunables ---------- */
     const SLOPE_LEN = 3;        // world height = SLOPE_LEN × screen H
@@ -309,7 +312,7 @@
     }
 
     /* ---------- state ---------- */
-    let stage = 'dress';       // dress|enter|plan|run|hold|recover|repair
+    let stage = 'dress';       // dress|enter|plan|run|hold|ascend
     let worn = { hat: false, goggles: false, skis: false };
     let carried = null;        // {k,x,y} item being dragged
     let refuse = { zone: null, until: 0 };
@@ -323,12 +326,8 @@
     let activeIndex = 0;       // highlighted question — the implicit target
     let flyingAnswers = [];    // tapped numerals travelling to their socket
     let returningAnswers = []; // numerals gliding back to the bank
-    let recovery = null;       // skier walking back onto the corrected path
-    let rescued = false;       // wrong numeral removed; skier out of the drift
-    let failedIndex = -1, failedGate = null;
     let everFailed = false;    // a failure happened since the last success
-    let repair = null;         // journey back up to right fallen banners
-    let repairTargets = [];
+    let ascent = null;         // poling back up to the start for a fresh run
     let holdT = 0, holdOK = false;
     let skierRefuse = 0;       // tapped before a route exists — shake
     let bestY = 0;             // deepest correct point so far (world y)
@@ -350,7 +349,7 @@
         gs: gates.map(g => ({ v: g.v, x: Math.round(g.x),
                               y: Math.round(g.y - camY), m: !!g.member })),
         eq: EQ ? {
-          ready: routeReady(), failedIndex, rescued, activeIndex,
+          ready: routeReady(), activeIndex,
           members: members.map(g => ({ v: g.v, mult: g.mult,
             filled: !!g.answer, answer: g.answer ? g.answer.v : null,
             correct: correctAnswer(g), fallen: !!g.fallen,
@@ -495,30 +494,16 @@
       return { pts, end: 'snow', through };
     }
 
-    /* equation mode: the course is fixed in table order, but each
-       gate admits the skier only when its placed numeral completes
-       its equation. A wrong numeral puts him in a near drift — close
-       enough that the question pole and the consequence share one view. */
-    function eqCourse(startIdx, firstTest) {
-      const pts = [startIdx === 0 ? startPt()
-        : { x: members[startIdx].x, y: members[startIdx].y }];
+    /* equation mode: the run is UNINTERRUPTED — the skier skis the
+       whole course whatever the answers say. The only verdict is the
+       banners: a wrong numeral knocks its banner over as he passes.
+       Repair is a separate act afterwards, not a mid-run rescue. */
+    function eqCourse() {
+      const pts = [startPt()];
       const through = [];
-      let wrongAt = -1;
-      for (let i = firstTest; i < members.length; i++) {
-        const g = members[i];
-        pts.push({ x: g.x, y: g.y });
-        through.push(g);
-        if (!correctAnswer(g)) { wrongAt = i; break; }
-      }
-      if (wrongAt === -1) {
-        pts.push(finishPt());
-        return { pts, end: 'finish', through, wrongAt };
-      }
-      const last = members[wrongAt];
-      const dir = last.x < W / 2 ? -1 : 1;
-      pts.push({ x: Math.min(W - 44, Math.max(44, last.x + dir * 86)),
-                 y: last.y + 96 });
-      return { pts, end: 'snow', through, wrongAt };
+      for (const g of members) { pts.push({ x: g.x, y: g.y }); through.push(g); }
+      pts.push(finishPt());
+      return { pts, end: 'finish', through, wrongAt: -1 };
     }
 
     /* ---------- path following ---------- */
@@ -557,7 +542,7 @@
       let oc, through;
       if (EQ) {
         plan = members.slice();
-        oc = eqCourse(0, 0);
+        oc = eqCourse();
         through = oc.through;
       } else {
         oc = planOutcome();
@@ -641,32 +626,42 @@
       // gate passes — only the gates the line actually visits
       for (const g of r.through) {
         const gd = project(r.pts, g);
-        if (!g.passed && r.d > gd - 6) { g.passed = true; g.bloom = 1; }
+        if (!g.passed && r.d > gd - 6) {
+          g.passed = true; g.bloom = 1;
+          /* the only visible sign of error: the banner falls as he passes */
+          if (EQ && g.member && !correctAnswer(g)) { g.fallen = true; r.hadWrong = true; }
+        }
       }
       if (r.braking && r.speed <= 2) { finish(true); return; }
       if (r.d >= total - 4 && r.end !== 'finish') finish(false);
       camTarget = Math.min(SLOPE_H - H, Math.max(0, r.pos.y - H * 0.38));
     }
     function finish(ok) {
-      rescued = false;
       stage = 'hold'; holdOK = ok; holdT = 0;
       gates.forEach(g => g.passed = false);
-      if (!ok) {
+      if (!ok) {   // a lost line in the tap-plan game: quiet snow, as ever
         everFailed = true;
         bestY = Math.max(bestY, run.pos.y);
-        failedIndex = run.wrongAt == null ? -1 : run.wrongAt;
-        failedGate = failedIndex >= 0 ? members[failedIndex] : null;
-        activeIndex = failedIndex;
-        rescued = !!(failedGate && !failedGate.answer);  // no bad numeral to remove
-        if (EQ && failedGate) failedGate.fallen = true;  // the mountain remembers
         run.pose = 'sit';
         run.lean = 0; run.heading = { x: 0, y: 1 };
         return;
       }
-      bestY = 0; failedIndex = -1; failedGate = null;
-      if (EQ && members.some(g => g.fallen)) { beginRepair(); return; }
+      bestY = 0;
+      const flawed = EQ && members.some(g => !correctAnswer(g));
+      if (flawed) {
+        /* no celebration for a flawed run — but no drift either. He
+           stops and stands; the fallen banners are information enough.
+           holdOK stays false: now it is repair time, and replacing an
+           incorrect numeral with the correct one rights its marker */
+        everFailed = true;
+        holdOK = false;
+        run.pose = 'ski'; run.lean = 0; run.heading = { x: 0, y: 1 };
+        activeIndex = members.findIndex(g => !correctAnswer(g));
+        focusGate(members[activeIndex]);
+        return;
+      }
       /* a first-time clean run earns jumping and arm-waving; a round
-         that needed correction earns the quiet single-pole salute —
+         that needed repair earns the quiet single-pole salute —
          amplitude reads at any scale, so no small gestures needed */
       run.pose = everFailed ? 'quiet' : 'celebrate';
       run.lean = 0;
@@ -679,50 +674,13 @@
                      a: 0.55, r: 2 + Math.random() * 4 });
     }
 
-    /* after a repaired round reaches the finish, the skier travels
-       back up the mountain and rights each fallen banner in turn —
-       the physical repair closing the loop after the mathematical one */
-    function beginRepair() {
-      repairTargets = members.filter(g => g.fallen)
-        .slice().sort((a, b) => b.y - a.y);   // nearest the finish first
-      repair = { x: run.pos.x, y: run.pos.y, sx: run.pos.x, sy: run.pos.y,
-                 tx: run.pos.x, ty: run.pos.y, t: 0, idx: -1,
-                 mode: 'leg', fixT: 0 };
-      stage = 'repair';
-      nextRepairLeg();
-    }
-    function nextRepairLeg() {
-      repair.idx++;
-      if (repair.idx >= repairTargets.length) { endRepair(); return; }
-      const g = repairTargets[repair.idx];
-      repair.sx = repair.x; repair.sy = repair.y;
-      repair.tx = g.x; repair.ty = g.y - 4;
-      repair.t = 0; repair.mode = 'leg';
-    }
-    function endRepair() {
-      repair = null; repairTargets = [];
-      stage = 'hold'; holdOK = true; holdT = 0;
-      run.pose = 'quiet';   // celebrated beside the last repaired banner
-      everFailed = false;
-    }
-
-    function beginRecovery(g) {
-      recovery = { sx: run.pos.x, sy: run.pos.y,
-                   tx: g.x, ty: g.y, t: 0, x: run.pos.x, y: run.pos.y };
-      stage = 'recover';
-    }
-    function startRecoveryRun() {
-      const idx = failedIndex;
-      const oc = eqCourse(idx, idx + 1);
-      run = {
-        pts: oc.pts, L: segLens(oc.pts), end: oc.end,
-        through: oc.through, wrongAt: oc.wrongAt,
-        pos: { x: members[idx].x, y: members[idx].y }, d: 0, speed: 0,
-        heading: { x: 0, y: 1 }, lean: 0, done: false,
-        stall: 0, lastD: 0, lost: false, drift: 0
-      };
-      recovery = null;
-      stage = 'run';
+    /* repair complete, banners all standing: the skier poles visibly
+       back up to the start — the journey itself is the staging that
+       says a fresh run is coming. The GO pennant pulses on arrival. */
+    function beginAscent() {
+      ascent = { sx: run.pos.x, sy: run.pos.y,
+                 x: run.pos.x, y: run.pos.y, t: 0 };
+      stage = 'ascend';
     }
 
     /* ---------- drawing ---------- */
@@ -764,7 +722,7 @@
       ctx.globalAlpha = 1;
       ctx.fillStyle = '#0d141a';
       ctx.font = '700 12px Andika, monospace';
-      ctx.fillText(TABLE + '×' + g.mult, 0, top + 13 + sag);
+      ctx.fillText(g.mult + '×' + TABLE, 0, top + 13 + sag);   // 3×7 — the table is the constant
       // answer socket — dashed amber invitation until filled
       const sy = top + 34 + sag;
       ctx.fillStyle = g.answer ? '#dde7f2' : 'rgba(16,20,24,.4)';
@@ -1023,12 +981,12 @@
         }
         const gateHit = hitGateForAnswer(sx, sy);
         if (gateHit) {
-          const ix = members.indexOf(gateHit);
           const correcting = stage === 'hold' && !holdOK;
-          if (!correcting) activeIndex = ix;
           if (gateHit.answer) removeGateAnswer(gateHit);
-          else if (!correcting) focusGate(gateHit);
-          else if (ix !== failedIndex) gateHit.wobble = 0.5;
+          else if (!correcting) {
+            activeIndex = members.indexOf(gateHit);
+            focusGate(gateHit);
+          } else gateHit.wobble = 0.5;   // not the target — a quiet no
           return;
         }
         return;
@@ -1102,34 +1060,27 @@
     }
     function answerLanded(g) {
       g.pop = 1;
-      if (stage === 'hold' && !holdOK && rescued &&
-          members.indexOf(g) === failedIndex && correctAnswer(g)) {
-        beginRecovery(g);      // stage two: now the path is repaired
-      } else if (stage === 'plan') {
-        advanceActive();
+      if (stage === 'plan') { advanceActive(); return; }
+      if (stage === 'hold' && !holdOK) {
+        /* replacing the incorrect with the correct IS the repair:
+           the marker rights itself the moment its numeral is true */
+        if (correctAnswer(g) && g.fallen) g.fallen = false;
+        activeIndex = members.findIndex(x => !correctAnswer(x));
+        if (activeIndex < 0) beginAscent();   // all stand — back to the top
+        else focusGate(members[activeIndex]);
       }
     }
     function removeGateAnswer(g) {
       const a = g.answer;
       if (!a) return false;
-      const wasCorrect = a.v === g.v;
       const pos = answerSocket(g);
       g.answer = null; a.gate = null;
-      activeIndex = stage === 'plan' ? members.indexOf(g) : failedIndex;
+      /* in planning the emptied question becomes the target; while
+         correcting, the target stays locked on the first untrue gate
+         so a harvested numeral can't fly straight back where it was */
+      if (stage === 'plan') activeIndex = members.indexOf(g);
       sendAnswerHome(a, pos.x, pos.y - camY);
       g.pop = 1;
-      if (stage === 'hold' && !holdOK && !wasCorrect &&
-          members.indexOf(g) === failedIndex && run) {
-        /* stage one of repair: the bad numeral leaves, and the skier
-           gets out of the drift — but he is not back on the path yet */
-        rescued = true;
-        run.pose = 'ski'; run.lean = 0;
-        for (let i = 0; i < 14; i++)
-          poof.push({ x: run.pos.x + (Math.random() - .5) * 32,
-                      y: run.pos.y + (Math.random() - .5) * 8,
-                      vx: (Math.random() - .5) * 55, vy: -20 - Math.random() * 45,
-                      a: 0.65, r: 2.5 + Math.random() * 5 });
-      }
       return true;
     }
 
@@ -1345,6 +1296,8 @@
           if (g.pop > 0) g.pop = Math.max(0, g.pop - dt / 0.45);
           if (g.fallen && (g.fallenT || 0) < 1)
             g.fallenT = Math.min(1, (g.fallenT || 0) + dt / 0.5);
+          if (!g.fallen && g.fallenT > 0)
+            g.fallenT = Math.max(0, g.fallenT - dt / 0.8);   // righting itself
         }
         for (const p of spray) { p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 0.9; }
         spray = spray.filter(p => p.a > 0);
@@ -1411,43 +1364,21 @@
             }
             drawAnswerBank();
             drawChip();
-          } else if (stage === 'repair' && repair) {
-            if (repair.mode === 'leg') {
-              const dist = Math.hypot(repair.tx - repair.sx,
-                                      repair.ty - repair.sy);
-              repair.t += dt / Math.max(0.45, dist / 230);
-              const e = Math.min(1, repair.t), ee = e * e * (3 - 2 * e);
-              repair.x = repair.sx + (repair.tx - repair.sx) * ee;
-              repair.y = repair.sy + (repair.ty - repair.sy) * ee;
-              if (e >= 1) {
-                repair.mode = 'fix'; repair.fixT = 0;
-                repairTargets[repair.idx].fallen = false;   // he is lifting it now
-              }
-            } else {
-              repair.fixT += dt;
-              const g = repairTargets[repair.idx];
-              g.fallenT = Math.max(0, 1 - repair.fixT / 0.8);
-              if (repair.fixT >= 1.05) { g.fallenT = 0; nextRepairLeg(); }
-            }
-            if (repair) {
-              run.pos.x = repair.x; run.pos.y = repair.y;
-              camTarget = Math.min(SLOPE_H - H,
-                Math.max(0, repair.y - H * 0.48));
-            }
-            drawSkier(run.pos.x, run.pos.y - camY, 1,
-              { pose: stage === 'repair' ? 'ski' : 'quiet',
-                hat: true, goggles: true, skis: true, lean: 0 });
-            drawChip();
-          } else if (stage === 'recover' && recovery) {
-            recovery.t += dt / 0.9;
-            const e = Math.min(1, recovery.t), ee = e * e * (3 - 2 * e);
-            recovery.x = recovery.sx + (recovery.tx - recovery.sx) * ee;
-            recovery.y = recovery.sy + (recovery.ty - recovery.sy) * ee;
+          } else if (stage === 'ascend' && ascent) {
+            const s = startPt();
+            const dist = Math.hypot(s.x - ascent.sx, s.y - ascent.sy);
+            ascent.t += dt / Math.max(0.6, dist / 200);
+            const e = Math.min(1, ascent.t), ee = e * e * (3 - 2 * e);
+            ascent.x = ascent.sx + (s.x - ascent.sx) * ee;
+            ascent.y = ascent.sy + (s.y - ascent.sy) * ee;
+            if (run) { run.pos.x = ascent.x; run.pos.y = ascent.y; }
             camTarget = Math.min(SLOPE_H - H,
-              Math.max(0, recovery.y - H * 0.48));
-            drawSkier(recovery.x, recovery.y - camY, 1,
+              Math.max(0, ascent.y - H * 0.48));
+            drawSkier(ascent.x, ascent.y - camY, 1,
               { pose: 'ski', hat: true, goggles: true, skis: true, lean: 0 });
-            if (recovery.t >= 1) startRecoveryRun();
+            if (ascent.t >= 1) {
+              ascent = null; stage = 'plan'; camTarget = 0;
+            }
             drawChip();
           } else if (stage === 'run' || stage === 'hold') {
             if (stage === 'run') stepRun(dt);

@@ -276,3 +276,25 @@
 - Small remaining question: the finish rise may still carry some of
   the old snowdrift association simply because the shape is unchanged;
   it may need a clearer finish-line language later.
+
+## 15:35 — watering aim, longer braking, second-error repair
+- Roger reported that the watering can's water missed the flowerpot,
+  that the skier could brake for longer along the snow strip, and —
+  importantly — that correcting a second slalom error did not set the
+  skier moving again.
+- Watering: the can is closer and droplets now have leftward velocity,
+  so the stream arcs into the pot rather than falling beside it. Full
+  flower sequence still passes.
+- Braking: the finish brake now begins earlier and decelerates more
+  gently, using most of the visible snow strip rather than a short stop.
+- Second-error deadlock reproduced with the first two answers swapped.
+  Two interacting causes: harvesting the needed numeral from another
+  gate stole the active target, and a failure caused by an empty socket
+  had no wrong numeral whose removal could raise the rescued flag.
+- Fix: while correcting a failed run, the failed gate stays the
+  implicit target even if numerals elsewhere are removed; if the failed
+  socket is already empty, it is treated as past stage one, so placing
+  the correct numeral starts recovery directly.
+- Verified swapped-answer cascade: first failure corrected by freeing
+  the right numeral from the second gate; second empty-socket failure
+  corrected; recovery run resumed with no console exceptions.

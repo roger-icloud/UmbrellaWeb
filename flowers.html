@@ -102,7 +102,7 @@
     }
     function waterPos() {
       const s = u();
-      return { x: W * 0.87, y: H - 105 * s, s };
+      return { x: W * 0.80, y: H - 105 * s, s };
     }
     function petalHome(i) {
       const s = u();
@@ -512,14 +512,15 @@
           while (watering.drips >= 1) {
             watering.drips--;
             droplets.push({ x: wp.x - 49 * u() + (Math.random() - .5) * 8 * u(),
-                            y: wp.y - 20 * u(), vy: 80 + Math.random() * 50,
-                            tx: pot.x + (Math.random() - .5) * 32 * u() });
+                            y: wp.y - 20 * u(), vy: 65 + Math.random() * 35,
+                            vx: -285 - Math.random() * 45,
+                            tx: pot.x + (Math.random() - .5) * 28 * u() });
           }
           if (watering.t >= WATER_S) { watering = null; phase = 2.5; }
         }
         for (const d of droplets) {
           d.y += d.vy * dt; d.vy += 220 * dt;
-          d.x += (d.tx - d.x) * Math.min(1, 2.5 * dt);
+          d.x += d.vx * dt + (d.tx - d.x) * Math.min(1, 0.55 * dt);
         }
         const pot = potPos();
         droplets = droplets.filter(d => d.y < pot.y - 8 * u());

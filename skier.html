@@ -421,13 +421,22 @@
         const a = answers.find(x => x.v === g.v);
         if (a) { a.gate = g; g.answer = a; }
       });
-      if (wrong) {   // diagnostic: first gate gets a spare wrong numeral
-        const victim = members[0], right = victim.answer;
-        const spare = answers.find(x => !x.gate);
+      const wrongOut = victim => {
+        const right = victim.answer;
+        const spare = answers.find(x => !x.gate &&
+          !members.some(g => g.v === x.v));
         if (right && spare) {
           right.gate = null;
           spare.gate = victim; victim.answer = spare;
         }
+      };
+      if (wrong === 'swap' && members.length > 1) {  // diagnostic: correct numerals swapped
+        const a0 = members[0].answer, a1 = members[1].answer;
+        members[0].answer = a1; a1.gate = members[0];
+        members[1].answer = a0; a0.gate = members[1];
+      } else {
+        if (wrong) wrongOut(members[0]);          // diagnostic: first gate wrong
+        if (wrong === 'wrong2') wrongOut(members[1]);  // diagnostic: second too
       }
     }
 
@@ -440,7 +449,7 @@
 
     /* how the tapped plan ends. The run is faithful: the skier skis
        through plan[0..wrongAt] — the wrong gate included — then veers
-       off-piste; a perfect twelve earn the drift. {pts, end, through} */
+       off-piste; a perfect twelve earn the finish. {pts, end, through} */
     function planOutcome() {
       let wrongAt = -1;
       for (let i = 0; i < plan.length; i++)
@@ -562,10 +571,10 @@
          circle — a slower orbit shrinks until it decays */
       const cap = dl > 90 ? Math.max(110, SKI_SPEED - (dl - 90) * 2.2)
                           : SKI_SPEED;
-      if (r.end === 'finish' && total - r.d < 150) r.braking = true;
+      if (r.end === 'finish' && total - r.d < 260) r.braking = true;
       if (r.braking) {
         r.brakeT = (r.brakeT || 0) + dt;
-        r.speed = Math.max(0, r.speed - dt * 330);
+        r.speed = Math.max(0, r.speed - dt * 160);
       } else {
         r.speed = r.lost || (nearEnd && r.end === 'snow')
                 ? Math.max(0, r.speed - dt * 260)
@@ -620,6 +629,7 @@
         failedIndex = run.wrongAt == null ? -1 : run.wrongAt;
         failedGate = failedIndex >= 0 ? members[failedIndex] : null;
         activeIndex = failedIndex;
+        rescued = !!(failedGate && !failedGate.answer);  // no bad numeral to remove
       }
       run.pose = ok ? 'celebrate' : 'sit';
       if (ok) {
@@ -926,9 +936,12 @@
         }
         const gateHit = hitGateForAnswer(sx, sy);
         if (gateHit) {
-          activeIndex = members.indexOf(gateHit);
+          const ix = members.indexOf(gateHit);
+          const correcting = stage === 'hold' && !holdOK;
+          if (!correcting) activeIndex = ix;
           if (gateHit.answer) removeGateAnswer(gateHit);
-          else focusGate(gateHit);
+          else if (!correcting) focusGate(gateHit);
+          else if (ix !== failedIndex) gateHit.wobble = 0.5;
           return;
         }
         return;
@@ -1015,7 +1028,7 @@
       const wasCorrect = a.v === g.v;
       const pos = answerSocket(g);
       g.answer = null; a.gate = null;
-      activeIndex = members.indexOf(g);
+      activeIndex = stage === 'plan' ? members.indexOf(g) : failedIndex;
       sendAnswerHome(a, pos.x, pos.y - camY);
       g.pop = 1;
       if (stage === 'hold' && !holdOK && !wasCorrect &&
@@ -1176,7 +1189,8 @@
           if (Q.has('run')) setTimeout(startRun, 400);
         }
         if (EQ && (Q.has('fill') || Q.has('run'))) {
-          fillAnswers(Q.get('fill') === 'wrong' || Q.get('run') === 'wrong');
+          const wm = Q.get('fill') || Q.get('run');
+          fillAnswers(wm === 'wrong2' ? 'wrong2' : wm === 'swap' ? 'swap' : wm === 'wrong');
           if (Q.has('run')) setTimeout(startRun, 400);
         }
         if (Q.has('hold')) {           // jump straight to an end pose

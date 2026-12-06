@@ -104,7 +104,11 @@
         cord: { x: px, y: pBot },                    // the lower pulley
         flag: { x: cordX, y: (pTop + pBot) / 2 },    // the rising run
         windmill: { x: px, y: pBot },
-        fanHoist: { x: px - W * 0.20, y: gy - 46 },  // blows at the mill
+        fanHoist: { x: px - W * 0.20, y: pBot + 4 }, // in line with the
+                                                     // pinwheel (Roger
+                                                     // 2026-12-06) — its
+                                                     // stand reaches the
+                                                     // ground line
         fanTop: { x: px + W * 0.19, y: pTop + 10 },  // blows at the flag
       };
     }
@@ -133,7 +137,7 @@
          then the five parts left to right (Roger 2026-12-06) */
       const n = ORDER.length + 1, gap = Math.min(120, (W - 60) / n);
       figX = W / 2 + (0 - (n - 1) / 2) * gap;
-      figY = H - TRAY_H / 2 + 14;
+      figY = H - TRAY_H / 2 + 22;   // his FEET line — plate hangs below
       ORDER.forEach((id, i) => {
         const p = parts[id];
         p.home = { x: W / 2 + ((i + 1) - (n - 1) / 2) * gap, y: H - TRAY_H / 2 };
@@ -157,6 +161,12 @@
     let touchX = 0;
     let flutterT = 0;
     let diagDone = false;
+    /* the departure — the parked flag is claimed by the top fan's
+       gust and carried up out of the machine toward the achievement
+       bunting in the parent overlay (Roger 2026-12-06) */
+    let flyT = 0;             // parked grace while the gust builds
+    let fly = null;           // {k, x0, y0} the flight in progress
+    let flown = false;        // handed to the parent — don't redraw
     const Q = new URLSearchParams(location.search);
     const running = () =>
       parts.cord.placed && parts.windmill.placed && parts.fanHoist.placed;
@@ -171,7 +181,7 @@
       const p = pt(e);
       /* the green man: a tap sets the machine in motion (and back) —
          he never leaves his tray spot */
-      if (Math.hypot(p.x - figX, p.y - figY + 18) < 30) {
+      if (Math.hypot(p.x - figX, p.y - (figY - 23)) < 30) {
         parts.fanHoist.on = !parts.fanHoist.on; return;
       }
       /* a placed fan IS its switch — tap to toggle the wind */
@@ -429,22 +439,24 @@
        control, never a placeable part. Immobile by Roger's word —
        he stands; the machine does the moving. */
     function drawFigure() {
-      ctx.save(); ctx.translate(figX, figY - 14);
+      /* figY is his feet line; the plate hangs around him with more
+         room above the head than below the feet (Roger 2026-12-06) */
+      ctx.save(); ctx.translate(figX, figY);
       /* the plate that marks him a button, not a piece */
       ctx.beginPath();
-      const bw = 40, bh = 58, r = 10;
-      ctx.moveTo(-bw / 2 + r, -bh / 2);
-      ctx.arcTo(bw / 2, -bh / 2, bw / 2, bh / 2, r);
-      ctx.arcTo(bw / 2, bh / 2, -bw / 2, bh / 2, r);
-      ctx.arcTo(-bw / 2, bh / 2, -bw / 2, -bh / 2, r);
-      ctx.arcTo(-bw / 2, -bh / 2, bw / 2, -bh / 2, r);
+      const bw = 40, r = 10, top = -52, bot = 6;
+      ctx.moveTo(-bw / 2 + r, top);
+      ctx.arcTo(bw / 2, top, bw / 2, bot, r);
+      ctx.arcTo(bw / 2, bot, -bw / 2, bot, r);
+      ctx.arcTo(-bw / 2, bot, -bw / 2, top, r);
+      ctx.arcTo(-bw / 2, top, bw / 2, top, r);
       ctx.closePath();
       ctx.fillStyle = PAL.btn; ctx.fill();
       ctx.strokeStyle = PAL.btnEdge; ctx.lineWidth = 1.5; ctx.stroke();
       /* the man — standing; amber dot says "goes" while he waits,
          green says the machine is in motion */
       ctx.fillStyle = parts.fanHoist.on ? PAL.man : '#e0a53a';
-      ctx.beginPath(); ctx.arc(0, -bh / 2 + 6, 2.6, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(0, -46, 2.6, 0, 7); ctx.fill();
       ctx.strokeStyle = ctx.fillStyle = PAL.man;
       ctx.lineWidth = 3.5; ctx.lineCap = 'round';
       ctx.beginPath();
@@ -514,7 +526,14 @@
       if (parts.fanHoist.placed && parts.fanHoist.on) parts.fanHoist.spin += 9 * dt;
       if (parts.fanTop.placed && parts.fanTop.on) parts.fanTop.spin += 7.2 * dt;
       if (running() && parts.fanHoist.on && parts.flag.placed && loopK !== null) {
-        loopK = (loopK + (pBot - pTop) / RISE_SECS * dt / loopLen()) % 1;
+        /* the flag stops at the top (Roger 2026-12-06): the drive
+           clicks itself off on arrival — pull again and the halyard
+           carries it over the summit and down the far run */
+        const cap = ((pBot - pTop) - 2) / loopLen();
+        const step = (pBot - pTop) / RISE_SECS * dt / loopLen();
+        if (loopK < cap && loopK + step >= cap) {
+          loopK = cap; parts.fanHoist.on = false;
+        } else loopK = (loopK + step) % 1;
         millA += HOIST_SPIN * dt;
       } else if (parts.fanHoist.placed && parts.fanHoist.on &&
                  parts.windmill.placed) {
@@ -530,6 +549,31 @@
       markK += (ORDER.every(id => parts[id].placed) && parked
         ? dt / 1.2 : -dt / 0.8);
       markK = Math.max(0, Math.min(1, markK));
+
+      /* departure: flag parked + top fan blowing → after a short
+         grace the gust lifts it free and up out of the frame; as it
+         clears the top edge the parent overlay is told, so it can
+         fly the pennant on into the achievement bunting */
+      if (parked && !fly && !flown &&
+          parts.fanTop.placed && parts.fanTop.on) {
+        flyT += dt;
+        if (flyT > 0.9) fly = { k: 0, x0: f0.x, y0: f0.y, x: f0.x, y: f0.y };
+      } else if (!fly) flyT = 0;
+      if (fly && !flown) {
+        fly.k += dt / 1.5;
+        const k2 = fly.k;
+        fly.x = fly.x0 - k2 * k2 * W * 0.18;
+        fly.y = fly.y0 - k2 * H * 1.1 + Math.sin(k2 * 9) * 6 * k2;
+        if (fly.y < -60) {
+          flown = true;
+          if (window.parent !== window) {
+            try {
+              window.parent.postMessage(
+                { type: 'flag-flown', t: FLAG_T, x: fly.x / W }, '*');
+            } catch (e) {}
+          }
+        }
+      }
 
       /* sky + ground */
       ctx.fillStyle = PAL.sky;
@@ -556,6 +600,10 @@
       /* fans on their feet */
       if (parts.fanHoist.placed) {
         const a = anchorOf('fanHoist');
+        /* its post — the anchor rides at pinwheel height, so the
+           stand continues down to the ground line */
+        ctx.beginPath(); ctx.moveTo(a.x, a.y + 26); ctx.lineTo(a.x, gy);
+        ctx.strokeStyle = PAL.peg; ctx.lineWidth = 3; ctx.stroke();
         drawFan(a.x, a.y, parts.fanHoist.spin, true, parts.fanHoist.on);
         drawWind(a.x + 18, a.y - 10, px - 6, pBot - 10,
           parts.fanHoist.on && parts.windmill.placed, now);
@@ -569,10 +617,10 @@
           f.run === 'up' && f.y < pTop + 60, now);
       }
 
-      /* the flag, if hung and hoisting */
-      if (parts.flag.placed) {
-        const f = flagPos();
-        drawFlag(f.x, f.y, now);
+      /* the flag, if hung and hoisting — or departing */
+      if (parts.flag.placed && !flown) {
+        if (fly) drawFlag(fly.x, fly.y, now);
+        else { const f = flagPos(); drawFlag(f.x, f.y, now); }
       }
 
       /* anchors waiting */

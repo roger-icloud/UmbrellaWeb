@@ -71,3 +71,18 @@
 - Overlay: `#flight` canvas (fixed, pointer-events none, z-10) is the
   delivery layer above the card; `earned` Set = live ledger (seeded
   by ?won, grown by deliveries).
+
+## Flag migration — CONCLUDED (commit after the fixes)
+- Teleport departure replaces the fan-blown handoff (Roger: "a bit
+  disjointed, can't see an easy way of smoothing"). Flag parks at
+  summit → ~1.2s beat → shimmers away in rising glitter motes
+  (seeded per-mote, twinkling 4-point stars) → postMessage →
+  overlay materialises the pennant in its bunting slot amid
+  converging sparkles, ledger ghost fills. No fanTop dependency
+  needed for departure anymore.
+- Man's status dot removed — plate alone says "button".
+- The flag-pole overlay round is done: bunting ledger + working
+  daylight machine + man-as-GO + summit stop + glitter delivery.
+  Next session's candidates: wire ?won→machine (which FLAG_T,
+  which parts pre-placed), wreck-recovery semantics, one-engine
+  flagpole.js extraction, the awarded-piece fanfare handoff.

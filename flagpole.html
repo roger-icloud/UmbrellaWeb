@@ -53,9 +53,8 @@
 
     /* ---------- tunables ---------- */
     const POLE_X = 0.62;       // pole across the screen
-    const POLE_TOP = 0.12;     // top pulley height (fraction of H)
-    const POLE_BOT = 0.80;     // lower pulley height
-    const GROUND = 0.92;
+    const POLE_TOP = 0.12;     // pulley heights (fraction of the ground
+    const POLE_BOT = 0.80;     // space above the tray)
     const PULLEY_R = 16;       // pulley radius, css px
     const CORD_R = PULLEY_R + 1;  // halyard loop radius — tight on the rims
     const FLAG_W = 104, FLAG_H = 68;
@@ -68,6 +67,7 @@
     const FLUTTER = 11;        // flag wave amplitude at the top fan
     const ANCHOR_PULSE = 1.6;  // s per anchor glow cycle
     const RETURN_MS = 600;     // a rejected part glides home
+    const BEAM_SECS = 1.3;     // source sparkle/fade — matched by the overlay
 
     const cv = document.getElementById('c');
     const ctx = cv.getContext('2d');
@@ -128,9 +128,10 @@
 
     function layout() {
       px = W * POLE_X;
-      pTop = H * POLE_TOP;
-      pBot = H * POLE_BOT;
-      gy = H * GROUND;
+      gy = H - TRAY_H;   // ground meets the tray top — the machine
+                         // never disappears behind the parts shelf
+      pTop = gy * POLE_TOP;
+      pBot = gy * POLE_BOT;
       cordX = px - CORD_R;
       /* tray slots: the green man holds slot zero as the machine's
          permanent GO button — a control, never a placeable part —
@@ -577,14 +578,24 @@
       markK = Math.max(0, Math.min(1, markK));
 
       /* departure: the flag parks at the summit, holds a beat, then
-         shimmers away; when the last mote has gone the parent overlay
-         is told, so the pennant can materialise in its bunting slot */
+         shimmers away. The parent overlay is told as the shimmer STARTS,
+         so the bunting sparkle and materialising pennant co-exist with
+         the source flag's own twinkle and fade — one transport, seen at
+         both ends (Roger 2026-12-06, "beam me up Scotty"). */
       if (parked && !beam && !flown) {
         beamT += dt;
-        if (beamT > 1.2) beam = { k: 0, x: f0.x, y: f0.y };
+        if (beamT > 1.2) {
+          beam = { k: 0, x: f0.x, y: f0.y };
+          if (window.parent !== window) {
+            try {
+              window.parent.postMessage(
+                { type: 'flag-beam-start', t: FLAG_T, dur: BEAM_SECS }, '*');
+            } catch (e) {}
+          }
+        }
       }
       if (beam && !flown) {
-        beam.k += dt / 1.3;
+        beam.k += dt / BEAM_SECS;
         if (beam.k >= 1) {
           flown = true;
           if (window.parent !== window) {

@@ -65,14 +65,16 @@
             their rod colours; unearned tables are ghost outlines,
             so the whole journey shows at a glance;
          2. the flagpole machine itself, live in an iframe — its
-            completed flag is claimed by the top fan's gust and flown
-            up into its bunting slot (postMessage handoff).
+            completed flag shimmers away there while the same pennant
+            materialises in its bunting slot here (postMessage handoff).
        The sockets-row idea is parked (Roger 2026-12-06): the machine's
        own tray is the build area and the awarded-pieces handoff point.
-       ?won=2,5,10 — which tables to audition as earned. */
+       ?won=2,5 — which tables to audition as earned. Keep 10 out of
+       the default: the machine's own default flag is 10, so its target
+       slot must start empty for the transport to read. */
 
     const Q = new URLSearchParams(location.search);
-    const WON = new Set((Q.get('won') || '2,5,10')
+    const WON = new Set((Q.get('won') || '2,5')
       .split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 12));
     const earned = new Set(WON);   // the ledger — ?won seeds it,
                                    // delivered flags join it live
@@ -149,11 +151,11 @@
     draw();
 
     /* ---------- the delivery flight ----------
-       flagpole.html posts 'flag-flown' as its flag clears the top
-       edge (claimed by the top fan's gust — wind-blown, not teleported,
-       Roger 2026-12-06). The overlay continues the same pennant on a
-       rising arc into its bunting slot, where it fills the ghost —
-       the ledger updating itself. */
+       flagpole.html posts 'flag-beam-start' as its parked flag begins
+       to shimmer away. The overlay starts the arrival sparkle at the
+       same moment, so source and destination co-exist while the flag
+       fades there and materialises here — the ledger updating itself
+       (Roger 2026-12-06, "beam me up Scotty"). */
     const bunt = document.getElementById('bunting');
     const frame = document.getElementById('pole');
     const fcv = document.getElementById('flight');
@@ -172,9 +174,10 @@
     }
 
     let beam = null;
-    function launchPennant(t) {
+    function launchPennant(t, dur) {
       const dst = slotTop(t);
-      beam = { t, k: 0, x: dst.x, y: dst.y, PW: dst.PW, PH: dst.PH };
+      beam = { t, k: 0, t0: null, dur: dur || 1.3,
+        x: dst.x, y: dst.y, PW: dst.PW, PH: dst.PH };
       requestAnimationFrame(beamFrame);
     }
 
@@ -182,8 +185,9 @@
        pennant fades into it (the teleport's arrival half) */
     function beamFrame(now) {
       if (!beam) return;
-      beam.k += 1 / 70;                      // ~1.15s at 60fps
-      const k = Math.min(1, beam.k);
+      if (beam.t0 === null) beam.t0 = now;
+      beam.k = Math.min(1, (now - beam.t0) / 1000 / beam.dur);
+      const k = beam.k;
       const dpr = Math.min(window.devicePixelRatio || 1, 3);
       fcv.width = innerWidth * dpr; fcv.height = innerHeight * dpr;
       const c = fcv.getContext('2d');
@@ -241,8 +245,9 @@
 
     window.addEventListener('message', e => {
       const d = e.data || {};
-      if (d.type !== 'flag-flown' || !(d.t >= 1 && d.t <= 12) || beam) return;
-      launchPennant(d.t);
+      const beamMsg = d.type === 'flag-beam-start' || d.type === 'flag-flown';
+      if (!beamMsg || !(d.t >= 1 && d.t <= 12) || beam || earned.has(d.t)) return;
+      launchPennant(d.t, d.dur);
     });
   </script>
 </body>

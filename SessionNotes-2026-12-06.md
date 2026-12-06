@@ -86,3 +86,20 @@
   Next session's candidates: wire ?won→machine (which FLAG_T,
   which parts pre-placed), wreck-recovery semantics, one-engine
   flagpole.js extraction, the awarded-piece fanfare handoff.
+
+## 12:48 — review fixes: ground line + beam transport
+- Tray overlap: the ground line is now the tray's top edge, and the
+  pulley heights are fractions of the machine space above the tray —
+  pole and fan stand land on the line instead of disappearing beneath
+  the shelf.
+- Beam transport, Roger's "beam me up Scotty" idea: `flagpole` posts
+  `flag-beam-start` as the summit shimmer begins, so the bunting slot
+  sparkles and materialises its pennant while the pole flag twinkles
+  and fades — both ends of one transport visible together. The later
+  `flag-flown` message remains as completion/fallback.
+- Mock ledger default changed to `?won=2,5` (10 no longer pre-earned):
+  the machine's default FLAG_T is 10, so its target slot must begin
+  empty for the transfer to read.
+- Verified by headless Chrome stills at 0.8/1.45/1.9/2.5/3.3s:
+  co-existing source and destination sparkles, destination formed as
+  the source faded; extracted scripts pass `node --check`.

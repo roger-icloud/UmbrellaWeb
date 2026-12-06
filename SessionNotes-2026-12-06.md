@@ -129,3 +129,43 @@
   active planting keeps pulleys/windmill while seeded record flags are
   plain poles, so the exact constituents of a planted record need a
   design decision.
+
+## 14:12 — flowers, machinery, trains, and the skier equations
+- Preservation before any radical reward redesign: tag
+  `archive/visible-flagpole-transport-2026-12-06` points at `5e4c18d`.
+- Roger's developmental concern: not all seven-year-olds meet machines
+  at the same level, so machinery should not be the price of entry.
+  Flowers/pots/compost/water need no extra mechanical literacy; the
+  flagpoles can be kept for fractions or long division later. Roger
+  also came clean about loving the original Incredible Machine — the
+  machinery is not abandoned, but recast as encouragement to think
+  about the mechanical world rather than pure entertainment.
+- Train thought, not yet flesh: parcels/questions/answers may be the
+  same grammar in different clothes, but route choice adds a planning
+  layer. First response: keep matching and ordering as separate
+  phases; a train routed to collect answers in ascending/descending
+  order is about sequence, not merely correctness.
+- Skier formal-equation audition built behind `?eq=1`: member gates
+  carry equations such as `7×3` with empty answer sockets; the twelve
+  table numerals live in a bottom bank and drag onto sockets. Once
+  every socket is filled, the skier/GO pennant becomes active. The
+  run is the marking: a wrong assignment sends him into a nearby
+  snowdrift, close enough that question and consequence share a view.
+- Correction grammar first pass: the wrong numeral stays visibly
+  attached; dragging another numeral onto the socket swaps/returns
+  objects rather than erasing them. When the correct numeral lands on
+  the failed gate, the gate pops, the skier visibly returns to the
+  path, and the run resumes from that gate. Failure no longer resets
+  itself in equation mode; it waits for repair. Pointer and raw-touch
+  drag paths both handled.
+- Verified statically (`node --check` on the extracted script) and by
+  CDP-driven Chrome: a correct drag lands in the first socket; the
+  seeded wrong run reaches `hold` at failed gate 0; dragging the
+  correct 7 from the second gate onto the first starts `recover`; a
+  fully correct run reaches the bottom drift.
+- Open design reservations: the bank currently contains exactly the
+  twelve correct numerals, so one wrong placement necessarily displaces
+  the right numeral onto another wrong gate. That makes correction a
+  genuine rearrangement problem but may be laborious across a long
+  mountain. Decoy numerals, duplicates, fewer questions per run, or a
+  guided way to fetch the distant correct numeral are all unresolved.

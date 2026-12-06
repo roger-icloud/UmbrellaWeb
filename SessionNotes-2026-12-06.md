@@ -298,3 +298,29 @@
 - Verified swapped-answer cascade: first failure corrected by freeing
   the right numeral from the second gate; second empty-socket failure
   corrected; recovery run resumed with no console exceptions.
+
+## 18:42 — buds in the meadow, the ski run as ripener (Roger sleeping on it)
+- Roger confirmed the slalom correction now works and that decoy
+  numerals make a big difference; more thorough checking tomorrow.
+- Petal colour: each petal should carry the colour of the table whose
+  work earned it. The audition's mixed palette is only a stand-in.
+- Roger is struggling with the growing metaphor versus manual petal
+  assembly. Discussed option: nature grows stem/leaves/receptacle, the
+  child attaches petals, the bud visibly becomes the centre. Roger
+  fairly notes the botanical looseness and is sleeping on it.
+- Roger's newer possibility, logged verbatim in substance: a flower
+  sprouts in the meadow for each achievement; a number of flowers of a
+  colour make the child eligible for a ski run; a successful run turns
+  all flowers of that colour from buds to blooms. Uncompleted groups
+  of different colours can accumulate at once — no monotonous
+  single-table grind. Less building, more honest botany, and a more
+  emphatic completion.
+- Devin's assessment (offered, not settled): stronger than petal
+  assembly. Botany becomes truthful; the ski run earns its keep as the
+  test whose success ripens a colour group; parallel groups allow
+  ranging across tables. Costs: manual flower assembly disappears (but
+  it was the source of the trouble) and the flowerpot/compost/water
+  machinery probably retires. Two sharp edges: buds must not feel like
+  withheld achievements (they are sleeping, not unearned — the run
+  wakes rather than judges); mass blooming risks the beam problem, so
+  bloom as a visible wave across the meadow, flower by flower.

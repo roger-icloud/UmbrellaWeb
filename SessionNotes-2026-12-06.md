@@ -257,3 +257,22 @@
   flowers are necessarily small; petals are simply present as audition
   stand-ins rather than earned by real activities; the meadow is empty
   and plain until a record accumulates.
+
+## 15:18 — skier finishing flourish
+- Roger called the flowers audition delightful and, while looking at
+  the slalom, questioned the successful ending: hitting a snowdrift is
+  a poor reward. His alternative: a braking turn with loose snow, then
+  hands — and perhaps ski-poles — in the air as a victory salute.
+- Implemented for successful runs in both slalom modes: the course end
+  is now a finish rather than a drift; the skier brakes in the last
+  stretch, turns his skis across the line, throws loose snow sideways,
+  stops, and raises both arms with poles. The bottom mound is now
+  treated visually as a finish rise or stopping place, not a burial
+  drift.
+- Verified statically and through a complete correct equation run:
+  braking began near the finish, speed decayed to rest, hold showed
+  the salute, then the game returned to planning. A diagnostic still
+  confirms the horizontal skis and raised poles read clearly.
+- Small remaining question: the finish rise may still carry some of
+  the old snowdrift association simply because the shape is unchanged;
+  it may need a clearer finish-line language later.

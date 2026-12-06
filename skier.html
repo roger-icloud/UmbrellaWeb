@@ -41,7 +41,8 @@
        than the screen — drag the snow to look down the mountain.
        test: tap the skier; he runs the tapped line faithfully — the
        run never cheats. A wrong plan ends off-piste in deep snow,
-       quietly; a true line earns the drift at the bottom. The scroll
+       quietly; a true line earns a controlled braking stop and salute.
+       The scroll
        itself is the score: the mountain you see is the mountain you
        earned. ?eq=1 audition: five out-of-sequence gates carry formal
        equations. The amber-ringed question is the implicit target; tap
@@ -57,13 +58,13 @@
     const N_DISTRACT = 9;       // non-member gates on the hill
     const START_Y = 0.55;       // skier waits here (× H, world coords)
     const FIRST_GATE = 0.95;    // first member gate (× H)
-    const RUNOUT = 380;         // flat at the bottom for the drift
+    const RUNOUT = 380;         // flat at the bottom for the finish
     const GATE_DX = 27;         // half-gap between a gate's poles
     const POLE_H = 42;          // pole height
     const ZIG = 0.20;           // slalom sway half-amplitude (× W)
     const SKI_SPEED = 250;      // px/s along the plan
     const LOOKAHEAD = 52;       // steering lookahead along the path
-    const HOLD_OK = 2.8;        // linger in the drift (s)
+    const HOLD_OK = 2.8;        // linger on the salute (s)
     const HOLD_BAD = 1.9;       // sit in deep snow (s)
     const TRAY_H = 96;          // dressing shelf
     const BANK_H = 86;          // numeral bank in equation mode
@@ -167,7 +168,7 @@
     /* ---------- the skier ---------- */
     /* local space: origin at the feet, ~64 px tall at s=1 */
     function drawSkier(x, y, s, o) {
-      // o: {lean, pose:'stand'|'ski'|'sit'|'buried', hat,goggles,skis}
+      // o: {lean, pose:'stand'|'ski'|'sit'|'buried'|'celebrate', hat,goggles,skis}
       ctx.save();
       ctx.translate(x, y); ctx.scale(s, s);
       const lean = (o.lean || 0);
@@ -220,10 +221,18 @@
       // torso
       ctx.strokeStyle = '#3a7ca5'; ctx.lineWidth = 13; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(0, hipY); ctx.lineTo(0, shY); ctx.stroke();
-      // arms out a touch
+      // arms out a touch — or both hands and poles up once the run is earned
       ctx.lineWidth = 5.5;
-      ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-14, shY + 15); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(14, shY + 15); ctx.stroke();
+      if (o.pose === 'celebrate') {
+        ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-17, shY - 10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(17, shY - 10); ctx.stroke();
+        ctx.strokeStyle = '#6e7d88'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-17, shY - 10); ctx.lineTo(-25, shY - 35); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(17, shY - 10); ctx.lineTo(25, shY - 35); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-14, shY + 15); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(14, shY + 15); ctx.stroke();
+      }
       // head
       ctx.fillStyle = '#e8ccab';
       ctx.beginPath(); ctx.arc(0, shY - 13, 8.5, 0, 7); ctx.fill();
@@ -330,7 +339,7 @@
     }
 
     const startPt = () => ({ x: W / 2, y: START_Y * H });
-    const driftPt = () => ({ x: W / 2, y: SLOPE_H - 150 });
+    const finishPt = () => ({ x: W / 2, y: SLOPE_H - 150 });
 
     /* ---------- equation-mode numerals ---------- */
     function initAnswers() {
@@ -440,8 +449,8 @@
       const pts = [startPt()];
       for (let i = 0; i < through; i++) pts.push({ x: plan[i].x, y: plan[i].y });
       if (wrongAt === -1 && plan.length === 12) {
-        pts.push(driftPt());
-        return { pts, end: 'drift', through };
+        pts.push(finishPt());
+        return { pts, end: 'finish', through };
       }
       const last = plan[through - 1];
       const dir = last.x < W / 2 ? -1 : 1;
@@ -466,8 +475,8 @@
         if (!correctAnswer(g)) { wrongAt = i; break; }
       }
       if (wrongAt === -1) {
-        pts.push(driftPt());
-        return { pts, end: 'drift', through, wrongAt };
+        pts.push(finishPt());
+        return { pts, end: 'finish', through, wrongAt };
       }
       const last = members[wrongAt];
       const dir = last.x < W / 2 ? -1 : 1;
@@ -553,9 +562,15 @@
          circle — a slower orbit shrinks until it decays */
       const cap = dl > 90 ? Math.max(110, SKI_SPEED - (dl - 90) * 2.2)
                           : SKI_SPEED;
-      r.speed = r.lost || (nearEnd && r.end === 'snow')
-              ? Math.max(0, r.speed - dt * 260)
-              : Math.min(cap, r.speed + dt * 300);
+      if (r.end === 'finish' && total - r.d < 150) r.braking = true;
+      if (r.braking) {
+        r.brakeT = (r.brakeT || 0) + dt;
+        r.speed = Math.max(0, r.speed - dt * 330);
+      } else {
+        r.speed = r.lost || (nearEnd && r.end === 'snow')
+                ? Math.max(0, r.speed - dt * 260)
+                : Math.min(cap, r.speed + dt * 300);
+      }
       const want = { x: dx / dl, y: dy / dl };
       const turn = 6 * dt;
       if (!r.lost) {
@@ -572,28 +587,28 @@
       if (r.d > r.lastD + 6) { r.lastD = r.d; r.stall = 0; }
       else { r.stall += dt; if (r.stall > 5 && r.speed > 30) r.lost = true; }
       if (r.lost && r.speed <= 2) { finish(false); return; }
-      // carve spray
-      if (r.speed > 60 && Math.random() < 0.5)
+      // carve spray — a braking stop throws loose snow sideways
+      if (r.braking && r.speed > 20) {
+        const px = -r.heading.y, py = r.heading.x;
+        const side = r.brakeT % 0.24 < 0.12 ? 1 : -1;
+        for (let i = 0; i < 2; i++)
+          spray.push({ x: r.pos.x - r.heading.x * 10 + px * side * 8,
+                       y: r.pos.y + py * side * 8,
+                       vx: px * side * (45 + Math.random() * 70) + (Math.random() - .5) * 25,
+                       vy: py * side * (45 + Math.random() * 70) - 25 - Math.random() * 30,
+                       a: 0.75, r: 2.5 + Math.random() * 4.5 });
+      } else if (r.speed > 60 && Math.random() < 0.5) {
         spray.push({ x: r.pos.x - r.heading.x * 12, y: r.pos.y,
                      vx: -r.lean * 30 + (Math.random() - .5) * 20,
                      vy: -20 - Math.random() * 30, a: 0.55, r: 2 + Math.random() * 3 });
+      }
       // gate passes — only the gates the line actually visits
       for (const g of r.through) {
         const gd = project(r.pts, g);
         if (!g.passed && r.d > gd - 6) { g.passed = true; g.bloom = 1; }
       }
-      if (r.d >= total - 4) {
-        if (r.end === 'drift') {
-          for (let i = 0; i < 26; i++)
-            poof.push({ x: r.pos.x + (Math.random() - .5) * 40,
-                        y: r.pos.y + (Math.random() - .5) * 10,
-                        vx: (Math.random() - .5) * 90, vy: -30 - Math.random() * 70,
-                        a: 0.9, r: 3 + Math.random() * 7 });
-          finish(true);
-        } else if (r.speed <= 2 || r.d >= total - 4) {
-          finish(false);
-        }
-      }
+      if (r.braking && r.speed <= 2) { finish(true); return; }
+      if (r.d >= total - 4 && r.end !== 'finish') finish(false);
       camTarget = Math.min(SLOPE_H - H, Math.max(0, r.pos.y - H * 0.38));
     }
     function finish(ok) {
@@ -606,8 +621,18 @@
         failedGate = failedIndex >= 0 ? members[failedIndex] : null;
         activeIndex = failedIndex;
       }
-      run.pose = ok ? 'buried' : 'sit';
-      if (!ok) { run.lean = 0; run.heading = { x: 0, y: 1 }; }
+      run.pose = ok ? 'celebrate' : 'sit';
+      if (ok) {
+        run.lean = 0;
+        for (let i = 0; i < 14; i++)
+          spray.push({ x: run.pos.x + (Math.random() - .5) * 24,
+                       y: run.pos.y + (Math.random() - .5) * 8,
+                       vx: (Math.random() - .5) * 100,
+                       vy: -15 - Math.random() * 45,
+                       a: 0.55, r: 2 + Math.random() * 4 });
+      } else {
+        run.lean = 0; run.heading = { x: 0, y: 1 };
+      }
       gates.forEach(g => g.passed = false);
     }
 
@@ -748,7 +773,7 @@
         ctx.lineTo(t.x - 6 * t.s, y - 12 * t.s); ctx.lineTo(t.x + 6 * t.s, y - 12 * t.s);
         ctx.fill();
       }
-      // drift mound at the bottom
+      // finish rise at the bottom — a place to stop, not a snowdrift penalty
       const dy = SLOPE_H - camY;
       if (dy > -80 && dy < H + 80) {
         ctx.fillStyle = '#eef4fa';
@@ -1163,11 +1188,11 @@
           const L = segLens(oc.pts), total = L[L.length - 1];
           run = { pts: oc.pts, L, end: oc.end,
                   through: plan.slice(0, oc.through),
-                  pos: ok ? driftPt()
+                  pos: ok ? finishPt()
                           : { x: oc.pts[oc.pts.length - 1].x,
                               y: oc.pts[oc.pts.length - 1].y },
                   d: total, speed: 0, heading: { x: 0, y: 1 },
-                  lean: 0, pose: ok ? 'buried' : 'sit' };
+                  lean: 0, pose: ok ? 'celebrate' : 'sit' };
           holdOK = ok; stage = 'hold'; holdT = -9e9;   // frozen for the shot
           camY = camTarget = Math.min(SLOPE_H - H,
             Math.max(0, run.pos.y - H * 0.38));
@@ -1302,9 +1327,13 @@
                 plan = []; stage = 'plan'; camTarget = 0; run = null;
               }
             }
-            if (run) drawSkier(run.pos.x, run.pos.y - camY, 1,
-              { pose: run.pose || 'ski', hat: true, goggles: true, skis: true,
-                lean: run.lean, skiA: Math.atan2(run.heading.y, run.heading.x) });
+            if (run) {
+              const skiA = run.pose === 'celebrate' ? 0
+                : Math.atan2(run.heading.y, run.heading.x) + (run.braking ? 1.15 : 0);
+              drawSkier(run.pos.x, run.pos.y - camY, 1,
+                { pose: run.pose || 'ski', hat: true, goggles: true, skis: true,
+                  lean: run.lean, skiA });
+            }
             drawAnswerBank();
             drawChip();
           }

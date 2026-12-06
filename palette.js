@@ -24,6 +24,8 @@
     tray: 'rgba(22,33,28,.85)', trayText: '#5f6e7c',
     halo: 'rgba(255,255,255,', breath: 'rgba(190,215,225,',
     dust: 'rgba(190,200,180,', cloud: 'rgba(200,215,228,.16)',
+    blade: '#7fb2a5', anchor: 'rgba(53,199,149,',
+    btn: 'rgba(20,28,36,.5)', btnEdge: '#3a4a58',
   });
   if (!DARK) Object.assign(PAL, {
     page: '#f2f2f0', sky: '#d8e7f2', ground: '#c4d6ae',
@@ -34,6 +36,8 @@
     tray: 'rgba(233,229,221,.92)', trayText: '#6e675a',
     halo: 'rgba(60,72,82,', breath: 'rgba(120,150,170,',
     dust: 'rgba(140,125,95,', cloud: 'rgba(255,255,255,.85)',
+    blade: '#4f9382', anchor: 'rgba(47,174,85,',
+    btn: 'rgba(255,255,255,.6)', btnEdge: '#c9c2b2',
   });
 
   /* Cuisenaire rods, 1–10, plus house extras 11 teal / 12 violet.

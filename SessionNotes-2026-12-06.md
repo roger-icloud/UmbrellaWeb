@@ -51,3 +51,23 @@
   lines) and `SessionArchive/2026-12-06-achieved-purpose.md` (Sunday,
   merged history + live tail). For continued sessions, export AND
   check the history file — or export before continuing.
+
+## Later — iPad review fixes + the departure (commit after 8c25ea1)
+- Green man reframed on his button plate — `figY` is now his feet
+  line; plate gives headroom above, feet near the bottom edge.
+- `fanHoist` anchor raised to pinwheel height (`pBot + 4`), support
+  post drawn down to the ground line.
+- Flag STOPS AT THE TOP: loop caps at the summit and the drive clicks
+  itself off; pulling again carries it over the top and down the far
+  run (halyard honesty preserved).
+- THE DEPARTURE — Roger's "master plan" first pass: parked flag +
+  top fan on → ~0.9s grace → gust lifts the flag up out of the frame;
+  `postMessage({type:'flag-flown', t, x})` to the parent; the overlay
+  flies the same pennant (rod colour + numeral, tip along velocity)
+  on a bezier arc into its bunting slot and fills the ghost — the
+  ledger updating itself. Chosen over teleport: it uses the machine's
+  own grammar and gives fanTop a real job. Wind-blown was Roger's
+  leaning too.
+- Overlay: `#flight` canvas (fixed, pointer-events none, z-10) is the
+  delivery layer above the card; `earned` Set = live ledger (seeded
+  by ?won, grown by deliveries).

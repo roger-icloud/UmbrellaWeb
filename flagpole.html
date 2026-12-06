@@ -67,7 +67,9 @@
     const FLUTTER = 11;        // flag wave amplitude at the top fan
     const ANCHOR_PULSE = 1.6;  // s per anchor glow cycle
     const RETURN_MS = 600;     // a rejected part glides home
-    const BEAM_SECS = 1.3;     // source sparkle/fade — matched by the overlay
+    const TRANSPORT_PAUSE = 2; // admiration beat before the pole travels
+    const TRANSPORT_SECS = 3;  // visible journey into the middle distance
+    const TRANSPORT_SCALE = 1 / 3;
 
     const cv = document.getElementById('c');
     const ctx = cv.getContext('2d');
@@ -162,14 +164,18 @@
     let touchX = 0;
     let flutterT = 0;
     let diagDone = false;
-    /* the departure — once the flag has parked at the summit it
-       dematerialises in glitter and teleports to the achievement
-       bunting in the parent overlay (Roger 2026-12-06: Star-Trek
-       teleport — the fan-blown handoff read as disjointed) */
-    let beamT = 0;            // parked grace before the shimmer starts
-    let beam = null;          // {k, x, y} the dematerialisation
-    let flown = false;        // handed to the parent — don't redraw
+    /* visible transport — in the overlay's record mode the parked
+       machine holds an admiration beat, then the flagpole assembly
+       travels into a middle-distance field. Nothing vanishes:
+       shrinking while moving away is the perspective cue (Roger
+       2026-12-06). */
+    let parkedT = 0;          // summit grace before the journey starts
+    let transport = null;     // {k} while travelling
+    let transported = false;  // planted in the record field
     const Q = new URLSearchParams(location.search);
+    const RECORD = Q.has('record');
+    const WON = new Set((Q.get('won') || (RECORD ? '2,5' : ''))
+      .split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 12));
     const running = () =>
       parts.cord.placed && parts.windmill.placed && parts.fanHoist.placed;
 
@@ -181,6 +187,7 @@
     }
     cv.addEventListener('pointerdown', e => {
       const p = pt(e);
+      if (transport || transported) return;   // the machine has become a record
       /* the green man: a tap sets the machine in motion (and back) —
          he never leaves his tray spot */
       if (Math.hypot(p.x - figX, p.y - (figY - 23)) < 30) {
@@ -402,7 +409,8 @@
     function drawFlag(x, y, now) {
       /* clipped to the cord, streaming LEFT — away from the top fan
          (Roger: flags blow away from the fan, not into it) */
-      const powered = parts.fanTop.placed && parts.fanTop.on;
+      const powered = !!((parts.fanTop.placed && parts.fanTop.on) ||
+        transport || transported);     // the travelling pennant keeps fluttering
       const amp = powered ? FLUTTER : 2;
       const ph0 = powered ? now / 150 : now / 900;
       flagTextures();
@@ -507,31 +515,96 @@
       ctx.stroke(); ctx.setLineDash([]);
     }
 
-    /* glitter motes for the teleport — seeded per-mote so the cloud
-       is stable, twinkling and drifting upward as the cloth goes */
-    function drawSparkles(cx, cy, k, now) {
+    /* ---------- the middle-distance record field ----------
+       A growing cluster of small poles in the upper-left distance.
+       The active machine travels to FLAG_T's own empty slot, so the
+       record grows by visible transport rather than duplication. */
+    function fieldSlot(t) {
+      const col = (t - 1) % 4, row = Math.floor((t - 1) / 4);
+      return {
+        x: W * (0.07 + col * 0.11 + row * 0.05),
+        y: gy * (0.30 + row * 0.09 + col * 0.012),
+        row,
+      };
+    }
+
+    function drawDistanceGround() {
+      if (!RECORD) return;
+      const g = ctx.createLinearGradient(0, 0, W * 0.55, 0);
+      g.addColorStop(0, 'rgba(196,214,174,.55)');
+      g.addColorStop(0.75, 'rgba(196,214,174,.28)');
+      g.addColorStop(1, 'rgba(196,214,174,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, gy * 0.25);
+      ctx.bezierCurveTo(W * 0.10, gy * 0.19,
+        W * 0.24, gy * 0.34, W * 0.39, gy * 0.30);
+      ctx.bezierCurveTo(W * 0.50, gy * 0.34,
+        W * 0.48, gy * 0.52, W * 0.38, gy * 0.55);
+      ctx.bezierCurveTo(W * 0.24, gy * 0.62,
+        W * 0.10, gy * 0.54, 0, gy * 0.58);
+      ctx.closePath(); ctx.fill();
+    }
+
+    function fieldScale(row) {
+      return TRANSPORT_SCALE * (0.82 + row * 0.09);
+    }
+
+    function drawRecordFlag(x, y, t, scale, now) {
+      const col = tableColour(t);
+      const top = y - (gy - (pTop - 26)) * scale;
+      const fw = FLAG_W * scale, fh = FLAG_H * scale;
       ctx.save();
-      for (let i = 0; i < 26; i++) {
-        const s1 = Math.sin(i * 12.9898) * 43758.545;
-        const s2 = Math.sin(i * 78.233) * 12543.786;
-        const rx = s1 - Math.floor(s1), ry = s2 - Math.floor(s2);
-        const ph = (k * 1.4 + rx) % 1;               // the mote's life
-        const x = cx + (rx - 0.5) * FLAG_W * 1.7;
-        const y = cy + (ry - 0.5) * FLAG_H * 2.0 - ph * 34;
-        const tw = Math.sin(now / 90 + i * 2.4);     // the twinkle
-        const a = Math.min(1, 0.35 + (1 - k) * 0.65) * Math.max(0, tw);
-        if (a <= 0.03) continue;
-        ctx.globalAlpha = a;
-        ctx.fillStyle = i % 3 ? '#e8c565' : '#fff';
-        const r = 2.2 + rx * 1.8;                    // four-point star
-        ctx.beginPath();
-        ctx.moveTo(x, y - r); ctx.lineTo(x + r * .4, y - r * .4);
-        ctx.lineTo(x + r, y); ctx.lineTo(x + r * .4, y + r * .4);
-        ctx.lineTo(x, y + r); ctx.lineTo(x - r * .4, y + r * .4);
-        ctx.lineTo(x - r, y); ctx.lineTo(x - r * .4, y - r * .4);
-        ctx.closePath(); ctx.fill();
-      }
+      /* a small ground patch anchors the distant pole */
+      ctx.beginPath(); ctx.ellipse(x, y + 2, 13 * scale + 5, 4, 0, 0, 7);
+      ctx.fillStyle = 'rgba(40,70,50,.16)'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, top);
+      ctx.lineWidth = Math.max(1.5, 7 * scale);
+      ctx.strokeStyle = PAL.pole; ctx.stroke();
+      const flutter = Math.sin(now / 260 + t) * fh * 0.06;
+      ctx.beginPath();
+      ctx.moveTo(x, top); ctx.lineTo(x, top + fh);
+      ctx.lineTo(x - fw, top + fh / 2 + flutter); ctx.closePath();
+      ctx.fillStyle = col.a; ctx.fill();
+      ctx.strokeStyle = col.edge; ctx.lineWidth = Math.max(1, 1.6 * scale);
+      ctx.stroke();
+      ctx.fillStyle = col.ink;
+      ctx.font = '700 ' + Math.round(fh * 0.5) + 'px Andika, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(t), x - fw * 0.28, top + fh * 0.52);
       ctx.restore();
+    }
+
+    function drawField(now) {
+      if (!RECORD) return;
+      const empty = fieldSlot(FLAG_T);
+      ctx.beginPath();
+      ctx.ellipse(empty.x, empty.y + 2, 18, 5, 0, 0, 7);
+      ctx.fillStyle = 'rgba(40,70,50,.12)'; ctx.fill();
+      for (const t of WON) {
+        if (t === FLAG_T) continue;       // this slot waits for the traveller
+        const s = fieldSlot(t);
+        drawRecordFlag(s.x, s.y, t, fieldScale(s.row), now);
+      }
+    }
+
+    function transportPose() {
+      if (!RECORD || (!transport && !transported)) return null;
+      const k = transported ? 1 : transport.k;
+      const e = k * k * (3 - 2 * k);
+      const dst = fieldSlot(FLAG_T);
+      const endScale = fieldScale(dst.row);
+      return {
+        s: 1 - (1 - endScale) * e,
+        x: px + (dst.x - px) * e,
+        y: gy + (dst.y - gy) * e,
+      };
+    }
+
+    function applyTransport(p) {
+      ctx.translate(p.x, p.y);
+      ctx.scale(p.s, p.s);
+      ctx.translate(-px, -gy);
     }
 
     /* ---------- frame ---------- */
@@ -577,33 +650,18 @@
         ? dt / 1.2 : -dt / 0.8);
       markK = Math.max(0, Math.min(1, markK));
 
-      /* departure: the flag parks at the summit, holds a beat, then
-         shimmers away. The parent overlay is told as the shimmer STARTS,
-         so the bunting sparkle and materialising pennant co-exist with
-         the source flag's own twinkle and fade — one transport, seen at
-         both ends (Roger 2026-12-06, "beam me up Scotty"). */
-      if (parked && !beam && !flown) {
-        beamT += dt;
-        if (beamT > 1.2) {
-          beam = { k: 0, x: f0.x, y: f0.y };
-          if (window.parent !== window) {
-            try {
-              window.parent.postMessage(
-                { type: 'flag-beam-start', t: FLAG_T, dur: BEAM_SECS }, '*');
-            } catch (e) {}
-          }
-        }
+      /* visible departure: hold the completed flag at the summit, then
+         carry the flagpole assembly into the record field. The motion itself
+         is the handoff — no sparkle, copy, or disappearance. */
+      if (RECORD && parked && !transport && !transported) {
+        parkedT += dt;
+        if (parkedT > TRANSPORT_PAUSE) transport = { k: 0 };
       }
-      if (beam && !flown) {
-        beam.k += dt / BEAM_SECS;
-        if (beam.k >= 1) {
-          flown = true;
-          if (window.parent !== window) {
-            try {
-              window.parent.postMessage(
-                { type: 'flag-flown', t: FLAG_T }, '*');
-            } catch (e) {}
-          }
+      if (transport) {
+        transport.k += dt / TRANSPORT_SECS;
+        if (transport.k >= 1) {
+          transported = true;
+          transport = null;
         }
       }
 
@@ -614,6 +672,25 @@
       ctx.fillRect(0, gy, W, H - gy);
       ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy);
       ctx.strokeStyle = PAL.horizon; ctx.lineWidth = 2; ctx.stroke();
+
+      /* the record field sits behind the working machine */
+      drawDistanceGround();
+      drawField(now);
+
+      /* once the pole leaves, a small socket — not a ghost pole —
+         marks where it stood */
+      const pose = transportPose();
+      if (pose) {
+        ctx.beginPath(); ctx.ellipse(px, gy - 2, 16, 5, 0, 0, 7);
+        ctx.fillStyle = 'rgba(35,45,40,.34)'; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(px, gy - 3, 10, 3, 0, 0, 7);
+        ctx.fillStyle = PAL.iron; ctx.fill();
+      }
+
+      /* pole, cord, pulleys, windmill and flag travel as one visible
+         flagpole assembly; the loose fans stay behind as machine parts */
+      ctx.save();
+      if (pose) applyTransport(pose);
 
       /* the pole */
       ctx.beginPath(); ctx.moveTo(px, pTop - 26); ctx.lineTo(px, gy);
@@ -629,7 +706,15 @@
       if (parts.windmill.placed && !parts.windmill.dragging)
         drawWindmill(px, pBot - 4, millA, 1.1);
 
-      /* fans on their feet */
+      /* the flag rides with the assembly, still fluttering */
+      if (parts.flag.placed) {
+        const f = flagPos();
+        drawFlag(f.x, f.y, now);
+      }
+      ctx.restore();
+
+      /* the fans are machine parts, not part of the flagpole record:
+         they remain in the foreground container when the pole travels */
       if (parts.fanHoist.placed) {
         const a = anchorOf('fanHoist');
         /* its post — the anchor rides at pinwheel height, so the
@@ -638,26 +723,15 @@
         ctx.strokeStyle = PAL.peg; ctx.lineWidth = 3; ctx.stroke();
         drawFan(a.x, a.y, parts.fanHoist.spin, true, parts.fanHoist.on);
         drawWind(a.x + 18, a.y - 10, px - 6, pBot - 10,
-          parts.fanHoist.on && parts.windmill.placed, now);
+          !pose && parts.fanHoist.on && parts.windmill.placed, now);
       }
       if (parts.fanTop.placed) {
         const a = anchorOf('fanTop');
         drawFan(a.x, a.y, parts.fanTop.spin, false, parts.fanTop.on);
         const f = flagPos();
         drawWind(a.x - 18, a.y - 8, f.x - FLAG_W * 0.6, f.y - 8,
-          parts.fanTop.on && parts.flag.placed &&
+          !pose && parts.fanTop.on && parts.flag.placed &&
           f.run === 'up' && f.y < pTop + 60, now);
-      }
-
-      /* the flag, if hung and hoisting — or dematerialising */
-      if (parts.flag.placed && !flown) {
-        if (beam) {
-          ctx.save(); ctx.globalAlpha = Math.max(0, 1 - beam.k * 1.15);
-          drawFlag(beam.x, beam.y, now);
-          ctx.restore();
-          drawSparkles(beam.x - FLAG_W * 0.5, beam.y - FLAG_H * 0.4,
-            beam.k, now);
-        } else { const f = flagPos(); drawFlag(f.x, f.y, now); }
       }
 
       /* anchors waiting */

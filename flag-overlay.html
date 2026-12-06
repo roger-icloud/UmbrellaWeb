@@ -3,14 +3,13 @@
 
 <head>
   <script src="gate.js?v=3"></script>
-  <script src="palette.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <meta charset="utf-8">
   <meta name="viewport"
-    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <meta name="theme-color" content="#f2f2f0">
   <title>Flag overlay — mock (Any Number of Times)</title>
-  <meta name="description" content="Mock: the flag overlay as earned-flag record plus the flagpole machine.">
+  <meta name="description" content="Mock: the flag overlay as a quiet record-and-parts container.">
   <style>
     html, body {
       margin: 0; padding: 0; height: 100%; overflow: hidden;
@@ -26,23 +25,14 @@
     }
     #card {
       width: min(96vw, 1100px); height: min(92vh, 940px);
-      background: #fbf8f2; border: 2px solid #b9b09c;
+      position: relative; overflow: hidden; box-sizing: border-box;
+      background: #d8e7f2; border: 2px solid #b9b09c;
       border-radius: 14px;
       box-shadow: 0 18px 50px rgba(10, 14, 18, .35);
-      display: flex; flex-direction: column;
-      overflow: hidden; box-sizing: border-box;
     }
-    #bunting { display: block; width: 100%; flex: 0 0 auto; }
     #pole {
-      flex: 1 1 auto; border: none; width: 100%;
-      border-top: 1px solid #ddd5c2;
-      background: #d8e7f2;
-    }
-    /* the delivery layer — the machine's flag crossing the card
-       boundary on its way into the bunting */
-    #flight {
-      position: fixed; inset: 0; width: 100%; height: 100%;
-      pointer-events: none; z-index: 10;
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      border: none; background: transparent;
     }
   </style>
   <link rel="stylesheet" href="fonts/andika.css">
@@ -51,204 +41,29 @@
 <body>
   <div id="scrim">
     <div id="card">
-      <canvas id="bunting"></canvas>
-      <iframe id="pole" src="flagpole.html" title="flagpole"></iframe>
+      <iframe id="pole" title="flagpole record machine"></iframe>
     </div>
   </div>
-  <canvas id="flight"></canvas>
 
   <script>
     'use strict';
     /* flag-overlay — a MOCK (Roger 2026-12-05), not the product.
-       Auditions the flag overlay's double duty:
-         1. a record of earned flags — bunting: earned tables fly
-            their rod colours; unearned tables are ghost outlines,
-            so the whole journey shows at a glance;
-         2. the flagpole machine itself, live in an iframe — its
-            completed flag shimmers away there while the same pennant
-            materialises in its bunting slot here (postMessage handoff).
-       The sockets-row idea is parked (Roger 2026-12-06): the machine's
-       own tray is the build area and the awarded-pieces handoff point.
-       ?won=2,5 — which tables to audition as earned. Keep 10 out of
-       the default: the machine's own default flag is 10, so its target
-       slot must start empty for the transport to read. */
+       The overlay is the quiet container for the record and new machine
+       parts: a reference point available when wanted, not something that
+       interferes with the main activities (Roger 2026-12-06).
+       This audition puts the record field and machine in one continuous
+       scene: the completed flagpole assembly visibly travels into the
+       upper-left middle distance rather than beaming or duplicating.
+       ?won=2,5 seeds the existing record; ?t=10 chooses the active flag;
+       ?flag=1 is the pre-built diagnostic. */
 
     const Q = new URLSearchParams(location.search);
-    const WON = new Set((Q.get('won') || '2,5')
-      .split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 12));
-    const earned = new Set(WON);   // the ledger — ?won seeds it,
-                                   // delivered flags join it live
-
-    /* palette.js ought to be there — but the mock must still draw if
-       the include is blocked, so keep literal fallbacks in reach */
-    const ropeCol = (window.PAL && PAL.rope) || '#8f7346';
-    const flagCol = window.tableColour || (t => ({
-      a: 'hsl(0,0%,85%)', b: 'hsl(0,0%,75%)',
-      edge: 'hsl(0,0%,40%)', ink: '#333',
-    }));
-
-    function fit(cv) {
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      const r = cv.getBoundingClientRect();
-      cv.width = Math.max(1, r.width * dpr);
-      cv.height = Math.max(1, r.height * dpr);
-      const c = cv.getContext('2d');
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      return { c, w: r.width, h: r.height };
-    }
-
-    /* ---------- the bunting — twelve pennants on a sagging line ---------- */
-    function drawBunting() {
-      const cv = document.getElementById('bunting');
-      cv.style.height = '128px';
-      const { c, w, h } = fit(cv);
-      const n = 12, pad = 26;
-      const x0 = pad, x1 = w - pad;
-      const sag = 14;
-      const cordY = t => 14 + sag * (1 - Math.pow(2 * t - 1, 2));
-      /* the line itself — a slack cord, sagging in the middle */
-      c.strokeStyle = ropeCol; c.lineWidth = 1.8;
-      c.beginPath();
-      for (let i = 0; i <= 24; i++) {
-        const t = i / 24;
-        const x = x0 + (x1 - x0) * t;
-        if (i) c.lineTo(x, cordY(t)); else c.moveTo(x, cordY(t));
-      }
-      c.stroke();
-      /* pennants hang from the line, point down — earned ones in
-         their rod colours carrying the numeral; unearned are ghosts.
-         They may overlap like real bunting — width is what makes
-         two-digit numerals legible (Roger 2026-12-05) */
-      const pitch = (x1 - x0) / n;
-      const PW = Math.min(52, pitch * 1.18), PH = PW * 1.3;
-      for (let i = 0; i < n; i++) {
-        const t = (i + 0.5) / n;
-        const x = x0 + (x1 - x0) * t, y = cordY(t);
-        const col = flagCol(i + 1);
-        c.beginPath();
-        c.moveTo(x - PW / 2, y + 3); c.lineTo(x + PW / 2, y + 3);
-        c.lineTo(x, y + 3 + PH); c.closePath();
-        if (earned.has(i + 1)) {
-          c.fillStyle = col.a; c.fill();
-          c.strokeStyle = col.edge; c.lineWidth = 1.6; c.stroke();
-          c.fillStyle = col.ink;
-          c.font = '700 ' + Math.round(PW * 0.52) + 'px Andika, sans-serif';
-          c.textAlign = 'center'; c.textBaseline = 'middle';
-          c.fillText(String(i + 1), x, y + 3 + PH * 0.42);
-        } else {
-          c.fillStyle = 'rgba(60,70,80,.05)'; c.fill();
-          c.strokeStyle = 'rgba(60,70,80,.35)'; c.lineWidth = 1.2;
-          c.setLineDash([3, 4]); c.stroke(); c.setLineDash([]);
-        }
-      }
-    }
-
-    function draw() {
-      try { drawBunting(); } catch (e) {}
-    }
-    window.addEventListener('resize', draw);
-    if (document.fonts) document.fonts.ready.then(draw);
-    draw();
-
-    /* ---------- the delivery flight ----------
-       flagpole.html posts 'flag-beam-start' as its parked flag begins
-       to shimmer away. The overlay starts the arrival sparkle at the
-       same moment, so source and destination co-exist while the flag
-       fades there and materialises here — the ledger updating itself
-       (Roger 2026-12-06, "beam me up Scotty"). */
-    const bunt = document.getElementById('bunting');
-    const frame = document.getElementById('pole');
-    const fcv = document.getElementById('flight');
-
-    function slotTop(t) {
-      /* where pennant t hangs — same maths as drawBunting */
-      const w = bunt.getBoundingClientRect().width;
-      const n = 12, pad = 26, x0 = pad, x1 = w - pad;
-      const tt = (t - 0.5) / n;
-      const pitch = (x1 - x0) / n;
-      return {
-        x: x0 + (x1 - x0) * tt,
-        y: 14 + 14 * (1 - Math.pow(2 * tt - 1, 2)) + 3,
-        PW: Math.min(52, pitch * 1.18), PH: Math.min(52, pitch * 1.18) * 1.3,
-      };
-    }
-
-    let beam = null;
-    function launchPennant(t, dur) {
-      const dst = slotTop(t);
-      beam = { t, k: 0, t0: null, dur: dur || 1.3,
-        x: dst.x, y: dst.y, PW: dst.PW, PH: dst.PH };
-      requestAnimationFrame(beamFrame);
-    }
-
-    /* rematerialisation — glitter converges on the slot while the
-       pennant fades into it (the teleport's arrival half) */
-    function beamFrame(now) {
-      if (!beam) return;
-      if (beam.t0 === null) beam.t0 = now;
-      beam.k = Math.min(1, (now - beam.t0) / 1000 / beam.dur);
-      const k = beam.k;
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
-      fcv.width = innerWidth * dpr; fcv.height = innerHeight * dpr;
-      const c = fcv.getContext('2d');
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
-      c.clearRect(0, 0, innerWidth, innerHeight);
-      const br = bunt.getBoundingClientRect();
-      const cx = br.left + beam.x, cy = br.top + beam.y + beam.PH * 0.42;
-      /* the glitter cloud, converging — Star Trek: the sparkles
-         gather the shape, they don't carry it */
-      for (let i = 0; i < 34; i++) {
-        const s1 = Math.sin(i * 12.9898) * 43758.545;
-        const s2 = Math.sin(i * 78.233) * 12543.786;
-        const rx = s1 - Math.floor(s1), ry = s2 - Math.floor(s2);
-        const m = Math.max(0.15, 1 - k * 1.1);      // closing distance
-        const x = cx + (rx - 0.5) * beam.PW * 2.8 * m;
-        const y = cy + (ry - 0.5) * beam.PH * 2.4 * m - (1 - m) * 8;
-        const tw = Math.sin(now / 80 + i * 2.7);
-        const a = Math.max(0, tw) * (1 - k * 0.55);
-        if (a <= 0.03) continue;
-        c.globalAlpha = a;
-        c.fillStyle = i % 3 ? '#e8c565' : '#fff';
-        const r = 2 + rx * 1.8;
-        c.beginPath();
-        c.moveTo(x, y - r); c.lineTo(x + r * .4, y - r * .4);
-        c.lineTo(x + r, y); c.lineTo(x + r * .4, y + r * .4);
-        c.lineTo(x, y + r); c.lineTo(x - r * .4, y + r * .4);
-        c.lineTo(x - r, y); c.lineTo(x - r * .4, y - r * .4);
-        c.closePath(); c.fill();
-      }
-      /* the pennant forming — point down like its bunting siblings */
-      const col = flagCol(beam.t);
-      c.globalAlpha = k * k;
-      c.beginPath();
-      c.moveTo(cx - beam.PW / 2, br.top + beam.y);
-      c.lineTo(cx + beam.PW / 2, br.top + beam.y);
-      c.lineTo(cx, br.top + beam.y + beam.PH);
-      c.closePath();
-      c.fillStyle = col.a; c.fill();
-      c.strokeStyle = col.edge; c.lineWidth = 1.6; c.stroke();
-      c.fillStyle = col.ink;
-      c.font = '700 ' + Math.round(beam.PW * 0.52) + 'px Andika, sans-serif';
-      c.textAlign = 'center'; c.textBaseline = 'middle';
-      c.fillText(String(beam.t), cx, br.top + beam.y + beam.PH * 0.42);
-      c.globalAlpha = 1;
-      if (k >= 1) {
-        const t = beam.t;
-        beam = null;
-        earned.add(t);                       // the ledger entry lands
-        drawBunting();
-        c.clearRect(0, 0, innerWidth, innerHeight);
-        return;
-      }
-      requestAnimationFrame(beamFrame);
-    }
-
-    window.addEventListener('message', e => {
-      const d = e.data || {};
-      const beamMsg = d.type === 'flag-beam-start' || d.type === 'flag-flown';
-      if (!beamMsg || !(d.t >= 1 && d.t <= 12) || beam || earned.has(d.t)) return;
-      launchPennant(d.t, d.dur);
-    });
+    const src = new URL('flagpole.html', location.href);
+    src.searchParams.set('record', '1');
+    src.searchParams.set('won', Q.get('won') || '2,5');
+    if (Q.get('t')) src.searchParams.set('t', Q.get('t'));
+    if (Q.has('flag')) src.searchParams.set('flag', '1');
+    document.getElementById('pole').src = src;
   </script>
 </body>
 

@@ -103,3 +103,29 @@
 - Verified by headless Chrome stills at 0.8/1.45/1.9/2.5/3.3s:
   co-existing source and destination sparkles, destination formed as
   the source faded; extracted scripts pass `node --check`.
+
+## 13:17 — visible-transport audition (Roger: "lets give it a whirl")
+- Roger judged the beam/matter-transference handoff unclear for a
+  six-year-old. Replacement direction: a growing field of flags on
+  poles in the upper-left middle distance, with visible transport
+  instead of disappearance. Overlay role clarified: a quiet container
+  for the record and new machine parts — a reference point available
+  to look at, not something interfering with the main activities.
+- `flag-overlay` is now only the container frame around one continuous
+  flagpole scene; bunting and beam-handoff code removed. It passes
+  `record=1` plus `won` into `flagpole`.
+- Record mode seeds a middle-distance meadow of small flagpoles
+  (`?won=2,5` by default) and leaves a bare ground patch at the active
+  table's empty slot.
+- Transport first pass: after a 2s summit pause, pole/cord/pulleys/
+  windmill/fluttering flag travel visibly for about 3s, shrinking into
+  the field (about one third at the front row). A small socket remains
+  at the original base. The two fans stay in the foreground as machine
+  parts rather than shrinking into floating clutter. Input is locked
+  once transport starts in this audition.
+- Verified by headless Chrome stills in desktop and portrait sizes;
+  extracted scripts pass `node --check`. Open for Roger's review:
+  meadow shape is still first-pass; miniature numerals are small; the
+  active planting keeps pulleys/windmill while seeded record flags are
+  plain poles, so the exact constituents of a planted record need a
+  design decision.

@@ -324,3 +324,32 @@
   withheld achievements (they are sleeping, not unearned — the run
   wakes rather than judges); mass blooming risks the beam problem, so
   bloom as a visible wave across the meadow, flower by flower.
+
+## 18:56 — mass blooming, rain, fallen markers, two-tier celebration, banners
+- Roger asked whether the beam concern means opposition to sudden
+  complete success. Clarified: no — the concern is invisible cause,
+  not suddenness. Blooming is what buds naturally do, so even a
+  simultaneous mass bloom is honest botany; the wave was only an
+  emphasis/anticipation suggestion. Choice is open.
+- Roger toyed with rain or clouds over less successful blooms and saw
+  the difficulties himself. Agreed fatal flaw: rain helps real plants
+  grow, so weather-as-punishment inverts the metaphor and smuggles in
+  penalty aesthetics. Unbloomed buds are contrast enough.
+- Roger's idea: mistakes knock over the gate markers; after the run
+  the skier returns to repair them. Devin: this gives the mountain a
+  memory — the course records what happened. Corrected run finishes
+  modestly (stop, no salute); righting fallen markers closes the loop
+  physically after the numeral correction closed it mathematically.
+  Caution: repair must not be compulsory labour — a fallen marker left
+  standing is already honest information, not unfinished homework.
+- Roger: a clean repaired run deserves muted celebration; a real
+  first-time success earns jumping and arm-waving. Agreed — the
+  contrast does the teaching and dodges the small-scale gesture
+  problem: amplitude reads at any size, thumbs-up doesn't.
+- Roger liked the original slalom banners with two supports each —
+  a natural home for the equation — and wonders whether colour there
+  can pave the way for a multi-table test later. Devin agrees: the
+  equation IS the banner slung between two poles; banner cloth in the
+  table's colour lets a mixed mountain carry coloured neighbourhoods
+  (×3 banners, ×7 banners), numerals bank colour-coded to match. A
+  tilted banner also reads damage better than a tilted stick.

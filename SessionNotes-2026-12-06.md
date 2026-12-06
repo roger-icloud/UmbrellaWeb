@@ -182,3 +182,29 @@
   just built — model plane, compiled code, skier launched at the
   answer gates. The anticipation of the test is part of the reward,
   not merely the correctness itself.
+
+## 14:35 — skier equations, second audition (Roger: "Prototype away")
+- Roger judged dragging answers across the mountain tedious and
+  laborious — a backward step for keyboardless, mouseless learning —
+  but saw no obvious alternative. Agreed diagnosis: the drag itself
+  was less the problem than the scale (twelve gates, long mountain,
+  exact twelve-numeral bank).
+- Second audition now in `?eq=1`: five question gates only, in
+  deliberately out-of-sequence multiplicand order; ten bank numerals
+  comprise the five correct answers plus spare table numerals and
+  near-miss decoys.
+- Dragging removed. Tap a bank numeral to pick it up (it lifts and
+  pulses amber), tap an empty socket to place it. Tap a placed numeral
+  to remove it; it glides back to the bank. No swapping gestures.
+- Correction is now Roger's two-stage grammar: removing the wrong
+  numeral lifts the skier out of the drift but leaves him off the
+  path; placing the correct numeral visibly returns him to the path
+  and resumes the run.
+- Verified statically and through CDP taps: tap-select/tap-place works;
+  seeded wrong run reaches hold; tapping the bad numeral sets the
+  rescued state; tapping the correct bank numeral then the empty socket
+  starts recovery; a correct five-gate run reaches the bottom drift.
+- Still open: the skier can overlap the question banner during the
+  walk-back; the equation typography is small; five gates spread over
+  the whole mountain still require scrolling, though much less labour
+  than the twelve-gate drag version.

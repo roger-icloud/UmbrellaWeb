@@ -43,11 +43,12 @@
        run never cheats. A wrong plan ends off-piste in deep snow,
        quietly; a true line earns the drift at the bottom. The scroll
        itself is the score: the mountain you see is the mountain you
-       earned. ?eq=1 audition: gates carry formal equations, numerals
-       drag from the bank into their sockets, the run is the marking,
-       and correcting the failed gate brings the skier back onto the
-       path. Diagnostics: ?t=N ?dressed ?plan[=wrong] ?run[=wrong]
-       ?fill[=wrong] ?hold[=bad] (jumps to a frozen end pose) */
+       earned. ?eq=1 audition: five out-of-sequence gates carry formal
+       equations; tap a bank numeral then tap a socket to place it.
+       The run is the marking. After a wrong answer, removing the bad
+       numeral lifts the skier out of the drift; placing the correct
+       numeral returns him to the path. Diagnostics: ?t=N ?dressed
+       ?plan[=wrong] ?run[=wrong] ?fill[=wrong] ?hold[=bad] */
 
     /* ---------- tunables ---------- */
     const SLOPE_LEN = 4;        // world height = SLOPE_LEN × screen H
@@ -102,15 +103,28 @@
         .map(g => [g.v, g.answer]));
       gates = []; trees = []; members.length = 0;
       const y0 = (EQ ? 0.72 : FIRST_GATE) * H, y1 = SLOPE_H - RUNOUT - 60;
-      for (let i = 1; i <= 12; i++) {
-        const y = y0 + (y1 - y0) * (i - 1) / 11;
-        const side = i % 2 ? -1 : 1;
+      let mults = [];
+      if (EQ) {
+        const pool = [];
+        for (let i = 1; i <= 12; i++) pool.push(i);
+        const srnd = mulberry(1319 + TABLE);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(srnd() * (i + 1));
+          const v = pool[i]; pool[i] = pool[j]; pool[j] = v;
+        }
+        mults = pool.slice(0, 5);       // five questions, deliberately out of sequence
+      } else {
+        for (let i = 1; i <= 12; i++) mults.push(i);
+      }
+      mults.forEach((mult, ix) => {
+        const y = y0 + (y1 - y0) * ix / Math.max(1, mults.length - 1);
+        const side = ix % 2 ? 1 : -1;
         const x = W / 2 + side * ZIG * W * (0.7 + 0.55 * rnd());
         const g = { x: Math.min(W - 60, Math.max(60, x)), y,
-                    v: TABLE * i, mult: i, member: true,
+                    v: TABLE * mult, mult, member: true,
                     bloom: 0, wobble: 0, pop: 0, answer: null };
         members.push(g); gates.push(g);
-      }
+      });
       if (EQ) {
         if (!answers.length) initAnswers();
         for (const g of members) {
@@ -272,10 +286,11 @@
     let pan = null;            // {y0, cam0, moved}
     let down = null;           // {x,y,t}
     let run = null;            // run state
-    let answers = [];          // draggable numerals in equation mode
-    let carriedAnswer = null;  // {a,x,y,fromGate} screen-space drag
+    let answers = [];          // tappable numerals in equation mode
+    let selectedAnswer = null; // bank numeral picked up by a tap
     let returningAnswers = []; // numerals gliding back to the bank
     let recovery = null;       // skier walking back onto the corrected path
+    let rescued = false;       // wrong numeral removed; skier out of the drift
     let failedIndex = -1, failedGate = null;
     let holdT = 0, holdOK = false;
     let skierRefuse = 0;       // tapped before a route exists — shake
@@ -298,7 +313,8 @@
         gs: gates.map(g => ({ v: g.v, x: Math.round(g.x),
                               y: Math.round(g.y - camY), m: !!g.member })),
         eq: EQ ? {
-          ready: routeReady(), failedIndex,
+          ready: routeReady(), failedIndex, rescued,
+          selected: selectedAnswer ? selectedAnswer.v : null,
           members: members.map(g => ({ v: g.v, mult: g.mult,
             filled: !!g.answer, answer: g.answer ? g.answer.v : null,
             correct: correctAnswer(g),
@@ -316,8 +332,24 @@
 
     /* ---------- equation-mode numerals ---------- */
     function initAnswers() {
-      const vals = members.map(g => g.v);
+      const correct = members.map(g => g.v);
+      const vals = correct.slice();
       const rnd = mulberry(4177 + TABLE);
+      const unasked = [];
+      for (let i = 1; i <= 12; i++)
+        if (!members.some(g => g.mult === i)) unasked.push(TABLE * i);
+      for (let i = unasked.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        const v = unasked[i]; unasked[i] = unasked[j]; unasked[j] = v;
+      }
+      while (vals.length < 8 && unasked.length) vals.push(unasked.shift());
+      let guard = 0;
+      while (vals.length < 10 && guard++ < 200) {
+        const base = correct[Math.floor(rnd() * correct.length)];
+        const d = (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(rnd() * 3));
+        const v = base + d;
+        if (v >= 2 && v <= 150 && !vals.includes(v)) vals.push(v);
+      }
       for (let i = vals.length - 1; i > 0; i--) {
         const j = Math.floor(rnd() * (i + 1));
         const v = vals[i]; vals[i] = vals[j]; vals[j] = v;
@@ -325,9 +357,9 @@
       answers = vals.map((v, i) => ({ v, slot: i, gate: null }));
     }
     function bankHome(a) {
-      const col = a.slot % 6, row = Math.floor(a.slot / 6);
-      const step = Math.min(58, W / 6.5);
-      return { x: W / 2 + (col - 2.5) * step,
+      const col = a.slot % 5, row = Math.floor(a.slot / 5);
+      const step = Math.min(64, W / 5.5);
+      return { x: W / 2 + (col - 2) * step,
                y: H - BANK_H + 24 + row * 34 };
     }
     function answerSocket(g) {
@@ -365,23 +397,31 @@
       ctx.strokeStyle = 'rgba(127,178,165,.25)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, H - BANK_H); ctx.lineTo(W, H - BANK_H); ctx.stroke();
       for (const a of answers) {
-        if (a.gate || (carriedAnswer && carriedAnswer.a === a) ||
-            returningAnswers.some(r => r.a === a)) continue;
+        if (a.gate || returningAnswers.some(r => r.a === a)) continue;
         const home = bankHome(a);
-        drawAnswerChip(a, home.x, home.y, 1, 1);
+        const sel = selectedAnswer === a;
+        drawAnswerChip(a, home.x, home.y - (sel ? 8 : 0), sel ? 1.12 : 1, 1);
+        if (sel) {
+          const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
+          ctx.strokeStyle = 'rgba(224,165,58,' + (0.55 + 0.35 * pl) + ')';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.roundRect(home.x - 25, home.y - 21, 50, 32, 10); ctx.stroke();
+        }
       }
       for (const r of returningAnswers) drawAnswerChip(r.a, r.x, r.y, 1, 1);
-      if (carriedAnswer) drawAnswerChip(carriedAnswer.a, carriedAnswer.x, carriedAnswer.y, 1.12, 1);
     }
     function fillAnswers(wrong) {
-      members.forEach((g, i) => {
-        const a = answers.find(x => x.v === TABLE * (i + 1));
+      members.forEach(g => {
+        const a = answers.find(x => x.v === g.v);
         if (a) { a.gate = g; g.answer = a; }
       });
-      if (wrong) {   // diagnostic: a near, inspectable swap
-        const a = members[0].answer, b = members[1].answer;
-        members[0].answer = b; b.gate = members[0];
-        members[1].answer = a; a.gate = members[1];
+      if (wrong) {   // diagnostic: first gate gets a spare wrong numeral
+        const victim = members[0], right = victim.answer;
+        const spare = answers.find(x => !x.gate);
+        if (right && spare) {
+          right.gate = null;
+          spare.gate = victim; victim.answer = spare;
+        }
       }
     }
 
@@ -472,6 +512,7 @@
 
     /* ---------- run ---------- */
     function startRun() {
+      selectedAnswer = null;
       let oc, through;
       if (EQ) {
         plan = members.slice();
@@ -560,7 +601,7 @@
       camTarget = Math.min(SLOPE_H - H, Math.max(0, r.pos.y - H * 0.38));
     }
     function finish(ok) {
-      stage = 'hold'; holdOK = ok; holdT = 0;
+      stage = 'hold'; holdOK = ok; holdT = 0; rescued = false;
       if (ok) {
         bestY = 0; failedIndex = -1; failedGate = null;
       } else {
@@ -832,17 +873,31 @@
       const r = cv.getBoundingClientRect();
       const sx = cx - r.left, sy = cy - r.top;
       tapFx.push({ x: sx, y: sy + camY, t: 1 });   // a ripple wherever heard
-      if (stage !== 'plan') return;
+      if (!(stage === 'plan' || (EQ && stage === 'hold' && !holdOK))) return;
       const s = startPt();
       /* launch: tap the skier at the top, or the GO pennant that
          appears at the screen's edge whenever a route exists — the
          skier himself may be scrolled out of sight (Roger 2026-11-27) */
       const go = { x: W - 46, y: H - (EQ ? BANK_H + 46 : 46) };
       const nearSkier = Math.hypot(sx - s.x, sy - (s.y - camY)) < 62;
-      if (routeReady() && (nearSkier ||
+      if (stage === 'plan' && routeReady() && (nearSkier ||
           Math.hypot(sx - go.x, sy - go.y) < 48)) { startRun(); return; }
-      if (nearSkier) skierRefuse = 0.6;   // tapped too soon — "not yet"
-      if (EQ) return;                     // equations are dragged, not tapped
+      if (stage === 'plan' && nearSkier) skierRefuse = 0.6;   // tapped too soon — "not yet"
+      if (EQ) {
+        const bankHit = hitBankAnswerAt(sx, sy);
+        if (bankHit) {
+          selectedAnswer = selectedAnswer === bankHit ? null : bankHit;
+          dbgLast = (selectedAnswer ? 'picked ' : 'dropped ') + bankHit.v;
+          return;
+        }
+        const gateHit = hitGateForAnswer(sx, sy);
+        if (gateHit) {
+          if (gateHit.answer) removeGateAnswer(gateHit);
+          else if (!placeSelectedAnswer(gateHit)) gateHit.wobble = 0.5;
+          return;
+        }
+        return;
+      }
       let bd = 1e9, bg = null;
       for (const g of gates) {
         const gy = g.y - camY;
@@ -870,20 +925,13 @@
       else dbgLast = '(' + Math.round(sx) + ',' + Math.round(sy) +
         ') miss g' + gates.length + ' cam' + Math.round(camY);
     }
-    function hitAnswerAt(sx, sy) {
+    function hitBankAnswerAt(sx, sy) {
       if (!canEditAnswers()) return null;
-      for (const a of answers) {
-        if (!a.gate) continue;
-        const pos = answerSocket(a.gate);
-        if (Math.abs(sx - pos.x) < 25 &&
-            Math.abs(sy - (pos.y - camY)) < 18)
-          return { a, fromGate: a.gate };
-      }
       for (const a of answers) {
         if (a.gate || returningAnswers.some(r => r.a === a)) continue;
         const home = bankHome(a);
-        if (Math.abs(sx - home.x) < 25 && Math.abs(sy - home.y) < 18)
-          return { a, fromGate: null };
+        if (Math.abs(sx - home.x) < 27 && Math.abs(sy - home.y) < 20)
+          return a;
       }
       return null;
     }
@@ -898,33 +946,38 @@
       const home = bankHome(a);
       returningAnswers.push({ a, x, y, tx: home.x, ty: home.y, t: 0 });
     }
-    function dropCarriedNowhere() {
-      const ca = carriedAnswer, a = ca.a;
-      if (ca.fromGate) {
-        ca.fromGate.answer = a; a.gate = ca.fromGate;
-      } else {
-        sendAnswerHome(a, ca.x, ca.y);
+    function removeGateAnswer(g) {
+      const a = g.answer;
+      if (!a) return false;
+      const wasCorrect = a.v === g.v;
+      const pos = answerSocket(g);
+      g.answer = null; a.gate = null;
+      sendAnswerHome(a, pos.x, pos.y - camY);
+      g.pop = 1;
+      if (stage === 'hold' && !holdOK && !wasCorrect &&
+          members.indexOf(g) === failedIndex && run) {
+        /* stage one of repair: the bad numeral leaves, and the skier
+           gets out of the drift — but he is not back on the path yet */
+        rescued = true;
+        run.pose = 'ski'; run.lean = 0;
+        for (let i = 0; i < 14; i++)
+          poof.push({ x: run.pos.x + (Math.random() - .5) * 32,
+                      y: run.pos.y + (Math.random() - .5) * 8,
+                      vx: (Math.random() - .5) * 55, vy: -20 - Math.random() * 45,
+                      a: 0.65, r: 2.5 + Math.random() * 5 });
       }
-      carriedAnswer = null;
+      return true;
     }
-    function placeCarriedAnswer(g) {
-      const ca = carriedAnswer, a = ca.a, from = ca.fromGate;
-      const displaced = g.answer;
-      if (displaced) {
-        displaced.gate = null;
-        if (from && from !== g) {
-          from.answer = displaced; displaced.gate = from;   // a visible swap
-        } else {
-          const pos = answerSocket(g);
-          sendAnswerHome(displaced, pos.x, pos.y - camY);
-        }
-      }
+    function placeSelectedAnswer(g) {
+      if (!selectedAnswer || g.answer) return false;
+      const a = selectedAnswer;
+      selectedAnswer = null;
       g.answer = a; a.gate = g;
       g.pop = 1;
-      carriedAnswer = null;
-      if (stage === 'hold' && !holdOK &&
+      if (stage === 'hold' && !holdOK && rescued &&
           members.indexOf(g) === failedIndex && correctAnswer(g))
-        beginRecovery(g);
+        beginRecovery(g);      // stage two: now the path is repaired
+      return true;
     }
 
     cv.addEventListener('pointerdown', e => {
@@ -932,17 +985,6 @@
       const p = toWorld(e);
       down = { x: p.x, y: p.y, t: performance.now() };
       pan = null;
-      if (canEditAnswers()) {
-        const hit = hitAnswerAt(p.x, p.y - camY);
-        if (hit) {
-          if (hit.fromGate) {
-            hit.fromGate.answer = null;
-            hit.a.gate = null;
-          }
-          carriedAnswer = { a: hit.a, x: p.x, y: p.y - camY,
-                            fromGate: hit.fromGate };
-        }
-      }
       if (stage === 'dress') {
         const i = ITEMS.findIndex(it => {
           const home = itemHome(it.k);
@@ -959,10 +1001,6 @@
       dbgN.pm++;
       if (!down) return;
       const p = toWorld(e);
-      if (carriedAnswer) {
-        carriedAnswer.x = p.x; carriedAnswer.y = p.y - camY;
-        return;
-      }
       if (carried) { carried.x = p.x; carried.y = p.y - camY; return; }
       if (canScanSlope()) {
         const dy = p.y - down.y;
@@ -978,13 +1016,6 @@
       const p = toWorld(e);
       const quick = performance.now() - down.t < TAP_MS &&
                     Math.hypot(p.x - down.x, p.y - down.y) < TAP_MOVE;
-      if (carriedAnswer) {
-        const target = hitGateForAnswer(p.x, p.y - camY);
-        if (target) placeCarriedAnswer(target);
-        else dropCarriedNowhere();
-        down = null; pan = null;
-        return;
-      }
       if (carried) {
         const z = dress.zones[carried.zone];
         if (Math.hypot(p.x - z.x, p.y - camY - z.y) < SNAP_R) {
@@ -1023,28 +1054,12 @@
       const t = e.touches[0], r = cv.getBoundingClientRect();
       down = { x: t.clientX - r.left, y: t.clientY - r.top + camY,
                t: performance.now() };
-      if (canEditAnswers()) {
-        const hit = hitAnswerAt(down.x, down.y - camY);
-        if (hit) {
-          if (hit.fromGate) {
-            hit.fromGate.answer = null;
-            hit.a.gate = null;
-          }
-          carriedAnswer = { a: hit.a, x: down.x, y: down.y - camY,
-                            fromGate: hit.fromGate };
-        }
-      }
     }, { passive: true });
     cv.addEventListener('touchmove', e => {
       dbgN.tm++;
       if (!canScanSlope() || !down) return;
       const t = e.touches[0], r = cv.getBoundingClientRect();
       const p = { x: t.clientX - r.left, y: t.clientY - r.top + camY };
-      if (carriedAnswer) {
-        carriedAnswer.x = p.x; carriedAnswer.y = p.y - camY;
-        e.preventDefault();
-        return;
-      }
       /* a tap jitters a pixel or two — only a real drag becomes a pan,
          else every tap was being thrown away (Roger's field report) */
       if (!pan && Math.abs(p.y - down.y) + Math.abs(p.x - down.x) <= TAP_MOVE) return;
@@ -1057,13 +1072,6 @@
       if (!down) return;
       const t = e.changedTouches[0], r = cv.getBoundingClientRect();
       const p = { x: t.clientX - r.left, y: t.clientY - r.top + camY };
-      if (carriedAnswer) {
-        const target = hitGateForAnswer(p.x, p.y - camY);
-        if (target) placeCarriedAnswer(target);
-        else dropCarriedNowhere();
-        down = null; pan = null;
-        return;
-      }
       if (!pan && performance.now() - down.t < TAP_MS &&
           Math.hypot(p.x - down.x, p.y - down.y) < TAP_MOVE)
         tryTap(t.clientX, t.clientY);
@@ -1073,13 +1081,12 @@
       dbgN.pc++;
       /* a cancelled gesture that was really a tap still counts —
          iOS cancels pointers mid-gesture on a whim */
-      if (down && stage === 'plan' && !pan) {
+      if (down && canScanSlope() && !pan) {
         const p = toWorld(e);
         if (performance.now() - down.t < TAP_MS &&
             Math.hypot(p.x - down.x, p.y - down.y) < TAP_MOVE)
           tryTap(e.clientX, e.clientY);
       }
-      if (carriedAnswer) dropCarriedNowhere();
       if (carried) {
         const home = itemHome(carried.k);
         returning.push({ k: carried.k, x: carried.x, y: carried.y,
@@ -1163,12 +1170,6 @@
           const e = Math.min(1, r.t), ee = e * e * (3 - 2 * e);
           r.x = r.x + (r.tx - r.x) * ee; r.y = r.y + (r.ty - r.y) * ee;
           if (e >= 1) returningAnswers.splice(returningAnswers.indexOf(r), 1);
-        }
-        if (carriedAnswer) {
-          if (carriedAnswer.y < 110)
-            camTarget = Math.max(0, camTarget - 260 * dt);
-          else if (carriedAnswer.y > H - BANK_H - 24 && carriedAnswer.y < H - BANK_H)
-            camTarget = Math.min(SLOPE_H - H, camTarget + 260 * dt);
         }
         for (const g of gates) {
           if (g.bloom > 0) g.bloom = Math.max(0, g.bloom - dt / 1.4);

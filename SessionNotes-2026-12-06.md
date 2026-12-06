@@ -1,0 +1,42 @@
+# Session notes — Sunday 6 December 2026
+(continues from SessionNotes-2026-12-05.md; same thread)
+
+## Commits
+- `8c25ea1` flagpole.html onto palette.js; green man as tray GO button; sockets parked
+
+## Decisions made (Roger, this session)
+- **"Pushed" ≠ live.** Confirmed for Roger: all work goes to `mix-demo`
+  on GitHub = backup only; anynumberoftimes.com deploys solely from
+  `main`. Nothing public until an explicit merge.
+- **Holder/build area**: tray STAYS — the overlay sockets-strip concept
+  is PARKED (the drawn part icons "have not yet earned their keep";
+  pinwheel "a bit too much like a toy", fans have no switches). The
+  overlay = bunting (achievement board, ALL flags incl. unearned) +
+  machine. Sockets strip and its drawPiece code removed.
+- **Green man joins the machine tray**: immobile, on a button plate
+  marking permanence. His tap = "set machine in motion" (toggles
+  fanHoist; fans default OFF so the tap genuinely starts things —
+  fan switches still work individually). He is slot zero; the five
+  placeable parts shift right by one.
+- **flagpole.html is the overlay's machine** (the build-it machine —
+  fits "flags to be built"). Now fully migrated: PAL sky/ground/
+  pole/rope/iron + `tableColour(FLAG_T)` pennant + new palette keys
+  `blade`, `anchor`, `btn`, `btnEdge`. palette.js bumped to ?v=3 in
+  both pages. Global alpha reset added at frame top (same invariant
+  as 2-flag — no painter may leak transparency across frames).
+- **pinwheel** adopted as the term for the wind-collector (was
+  "windmill"); drawn-icon rework deferred — renaming in code not yet
+  done, `ORDER` still uses `windmill`/`fanHoist`/`fanTop` ids.
+- **The plan ahead (Roger's words)**: snake-puzzle success → awarded
+  piece appears with visual fanfare → moves up into the shrunken
+  pennant overlay → every overlay reveal includes awarded pieces in
+  the tray. The tray is therefore the real handoff point.
+
+## Still open
+- Wreck-recovery semantics on 2-flag (from Friday — untouched).
+- One-engine flagpole.js extraction (Devin's preference, unconfirmed).
+- Flag-colour defaults: FLAG_T defaults 10 in both flag machines;
+  real economy wiring (won flags → which machine + which parts
+  pre-placed) not yet designed.
+- iPhone landscape rule (portrait-first meanwhile; turn-upright
+  overlay already covers handhelds).

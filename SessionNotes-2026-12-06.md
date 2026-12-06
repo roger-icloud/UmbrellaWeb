@@ -40,3 +40,14 @@
   pre-placed) not yet designed.
 - iPhone landscape rule (portrait-first meanwhile; turn-upright
   overlay already covers handhelds).
+
+## Session archive — exporter quirk found + fixed
+- `devin-export` on a *continued* session only walks the current
+  chain — pre-continuation messages are skipped (Saturday's archive
+  was overwritten by a 9-message Sunday fragment, then rebuilt).
+- Recovery source: `~/.local/share/devin/cli/summaries/history_*.md`
+  holds the full verbatim thread. Archives now:
+  `SessionArchive/2026-12-05-achieved-purpose.md` (Saturday, ~3.2k
+  lines) and `SessionArchive/2026-12-06-achieved-purpose.md` (Sunday,
+  merged history + live tail). For continued sessions, export AND
+  check the history file — or export before continuing.

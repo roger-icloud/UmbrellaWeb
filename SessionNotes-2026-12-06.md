@@ -230,3 +230,30 @@
   combination could rattle in the jaws; and a two-leg ski run so five
   questions per leg can test more of the table without returning to
   the cumbersome twelve-gate form.
+
+## 15:08 — first flowers/meadow audition
+- Roger asked whether there was enough to implement flowers without
+  further clarification; answer was yes for a first exploratory version.
+  `flowers.html` is that audition, deliberately direct-url only for now.
+- Implemented sequence: tap compost → compost visibly flies into the
+  pot; tap seed → seed visibly flies in; tap watering can → droplets
+  fall and a shoot grows; tap five loose petals one at a time → each
+  visibly attaches; the completed flower pulses; tap it → it lifts out
+  of the pot; choose a glowing soil spot → the whole flower visibly
+  travels and is planted in the meadow.
+- Design choices made where Roger left latitude: five petals per
+  flower; petals use table colours and may therefore represent mixed
+  achievements; the centre is a seed/heart rather than a numeral;
+  compost, seed and water are always available rather than earned;
+  meadow positions sit in loose curved receding rows, neither golf
+  green nor formal United Nations row.
+- Planted flowers persist in `localStorage` on that device as a first
+  cumulative record. This is not shared between desktop and iPad.
+- Verified through CDP: compost, seed, watering, five petal flights,
+  completion, lifting, choosing a meadow spot, planting, persistence
+  count, and reset to a fresh pot; no console exceptions.
+- Honest reservations: the compost bag still risks reading as a small
+  brown pot; five petals are schematic rather than daisy-like; distant
+  flowers are necessarily small; petals are simply present as audition
+  stand-ins rather than earned by real activities; the meadow is empty
+  and plain until a record accumulates.

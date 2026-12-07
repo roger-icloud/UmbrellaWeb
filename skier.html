@@ -64,7 +64,7 @@
 
     /* ---------- tunables ---------- */
     const SLOPE_LEN = 3;        // world height = SLOPE_LEN × screen H
-    const SLOPE_LEN_EQ = 2.3;   // equation courses compress the blank vertical
+    const SLOPE_LEN_EQ = 1.85;  // equation courses compress the blank vertical
     const N_DISTRACT = 9;       // non-member gates on the hill
     const START_Y = 0.55;       // skier waits here (× H, world coords)
     const FIRST_GATE = 0.95;    // first member gate (× H)
@@ -76,7 +76,7 @@
     const CLOTH_H = 34;         // banner cloth: one line — 3×7=patch
     const EQ_FONT = 15;         // equation font size (clarity dial)
     const ACTIVE_SC = 1.18;     // the question being asked grows a little
-    const ZIG = 0.20;           // slalom sway half-amplitude (× W)
+    const ZIG = 0.27;           // slalom sway half-amplitude (× W)
     const SKI_SPEED = 250;      // px/s along the plan
     const LOOKAHEAD = 52;       // steering lookahead along the path
     const HOLD_OK = 2.8;        // linger on the salute (s)
@@ -151,7 +151,7 @@
         const hardF = (mult - 1) / 11;
         const amp = (0.45 + 0.95 * rnd()) * (1 - 0.42 * hardF);
         const x = W / 2 + side * ZIG * W * amp;
-        const g = { x: Math.min(W - 70, Math.max(70, x)), y,
+        const g = { x: Math.min(W - 48, Math.max(48, x)), y,
                     v: TABLE * mult, mult, member: true,
                     bloom: 0, wobble: 0, pop: 0, answer: null,
                     fallen: priorFallen.has(TABLE * mult),
@@ -416,11 +416,16 @@
       ctx.font = '700 ' + EQ_FONT + 'px Andika, monospace';
       const eq = g.mult + '×' + TABLE + '=';
       const tw = ctx.measureText(eq).width;
-      const PW = 28, GAP = 5;
+      /* the patch is sized to the widest answer this table can produce,
+         so 11×12=132 never overflows */
+      const aw = ctx.measureText('' + TABLE * 12).width;
+      const PW = Math.max(28, aw + 12), GAP = 5;
       const total = tw + GAP + PW;
       const x0 = -total / 2;
       const midY = -EQ_PH + CLOTH_H / 2 + 3.5;
-      return { eq, x0, tw, PW, GAP, midY,
+      /* poles spread wider than EQ_DX when the line needs the room */
+      const hw = Math.max(EQ_DX, total / 2 + 12);
+      return { eq, x0, tw, PW, GAP, midY, hw,
                sockX: x0 + tw + GAP + PW / 2, sockY: midY };
     }
     function answerSocket(g) {
@@ -726,7 +731,7 @@
        skier returns to right it. The socket gives no verdict before
        the run — no green ticks here. */
     function drawEqBanner(g, y, wob) {
-      const tilt = (g.fallenT || 0) * 0.62;
+      const tilt = (g.fallenT || 0) * 0.95;
       ctx.save();
       ctx.translate(g.x + wob, y);
       ctx.rotate(tilt);
@@ -741,31 +746,35 @@
         ctx.translate(-lay.sockX, -lay.sockY);
       }
       ctx.strokeStyle = PAL.blade; ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.moveTo(-EQ_DX, 0); ctx.lineTo(-EQ_DX, -EQ_PH); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(EQ_DX, 0); ctx.lineTo(EQ_DX, -EQ_PH); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-lay.hw, 0); ctx.lineTo(-lay.hw, -EQ_PH); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lay.hw, 0); ctx.lineTo(lay.hw, -EQ_PH); ctx.stroke();
       const top = -EQ_PH, sag = 3.5;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      if (isActiveNow) {
-        const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
-        ctx.strokeStyle = 'rgba(224,165,58,' + (0.45 + 0.4 * pl) + ')';
-        ctx.lineWidth = 3;
-        ctx.beginPath();
-        ctx.roundRect(-EQ_DX - 6, top - 5, EQ_DX * 2 + 12, CLOTH_H + 13, 8);
-        ctx.stroke();
-      }
+
       // the cloth, sagging slightly between its poles — rod gradient,
       // fine edge carrying the shape even when the cloth is white
-      ctx.globalAlpha = g.fallenT > 0 ? 1 - 0.4 * g.fallenT : 1;
       const grad = ctx.createLinearGradient(0, top, 0, top + CLOTH_H);
       grad.addColorStop(0, TC.a); grad.addColorStop(1, TC.b);
       ctx.fillStyle = grad;
       ctx.beginPath();
-      ctx.moveTo(-EQ_DX, top);
-      ctx.quadraticCurveTo(0, top + sag * 2, EQ_DX, top);
-      ctx.lineTo(EQ_DX, top + CLOTH_H);
-      ctx.quadraticCurveTo(0, top + CLOTH_H + sag * 2, -EQ_DX, top + CLOTH_H);
+      ctx.moveTo(-lay.hw, top);
+      ctx.quadraticCurveTo(0, top + sag * 2, lay.hw, top);
+      ctx.lineTo(lay.hw, top + CLOTH_H);
+      ctx.quadraticCurveTo(0, top + CLOTH_H + sag * 2, -lay.hw, top + CLOTH_H);
       ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = TC.edge; ctx.lineWidth = 1.5; ctx.stroke();
+      /* the border carries the state: strong amber while the question
+         is being asked, amber again once the banner has fallen —
+         the error stays visible until repaired */
+      if (isActiveNow) {
+        const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
+        ctx.strokeStyle = 'rgba(224,165,58,' + (0.75 + 0.25 * pl) + ')';
+        ctx.lineWidth = 3.5;
+      } else if (g.fallenT > 0.5) {
+        ctx.strokeStyle = '#e0a53a'; ctx.lineWidth = 3;
+      } else {
+        ctx.strokeStyle = TC.edge; ctx.lineWidth = 1.5;
+      }
+      ctx.stroke();
       ctx.globalAlpha = 1;
       /* one conventional line: 3×7= then a slightly lighter patch
          carrying the answer — no border, the patch is the invitation */
@@ -787,13 +796,14 @@
         ctx.strokeStyle = 'rgba(224,165,58,' + g.pop + ')';
         ctx.lineWidth = 2.5;
         const ex = g.pop * 12;
-        ctx.strokeRect(-EQ_DX - 4 - ex, top - 3 - ex * 0.5,
-                       EQ_DX * 2 + 8 + ex * 2, CLOTH_H + 8 + ex);
+        ctx.strokeRect(-lay.hw - 4 - ex, top - 3 - ex * 0.5,
+                       lay.hw * 2 + 8 + ex * 2, CLOTH_H + 8 + ex);
       }
       ctx.restore();
       ctx.fillStyle = SNOW;
-      ctx.beginPath(); ctx.ellipse(g.x - EQ_DX, y, 6, 2.5, 0, 0, 7); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(g.x + EQ_DX, y, 6, 2.5, 0, 0, 7); ctx.fill();
+      const lay2 = bannerLayout(g);
+      ctx.beginPath(); ctx.ellipse(g.x - lay2.hw, y, 6, 2.5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(g.x + lay2.hw, y, 6, 2.5, 0, 0, 7); ctx.fill();
     }
     function drawGate(g) {
       const y = g.y - camY;                 // screen space, not world

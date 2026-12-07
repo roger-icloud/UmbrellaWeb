@@ -472,3 +472,21 @@ SLOPE_LEN_EQ = 2.3 (vs 3) compresses equation courses only; the run
 still completes cleanly. Constraint noted: past a point the carve
 becomes physically impossible rather than athletic — tuning, not
 feasibility.
+
+## 2026-12-07 10:25 — ×11 audition: width, focus, fallen emphasis
+Roger's priorities: banner legibility on all devices first, error
+visibility second.
+- Banner geometry now dynamic: the patch is sized to the widest answer
+  the table can produce (11×12=132 fits), poles spread wider than
+  EQ_DX when the line needs room.
+- Focus is a strong amber border on the cloth itself (pulsing),
+  replacing the beige outer ring; the banner still enlarges.
+- Fallen banners: rotation 0.62→0.95 rad, no alpha dimming, and a
+  persistent amber edge — the error stays loud until repaired. Roger
+  accepts an authentic flat collapse is illegible; this is the
+  emphasis compromise.
+- Course wider (ZIG 0.20→0.27, edge clamp 70→48) and segments 20%
+  shorter (SLOPE_LEN_EQ 1.85). ×11 clean and wrong runs both verified;
+  the fallen banner mid-run is unmistakable.
+- PARKED: "moving rocks into course" — awaiting Roger's clarification
+  (rocks as visual obstacles?).

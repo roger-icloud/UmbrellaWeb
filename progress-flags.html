@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="palette.js?v=4"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Progress flags — mock</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #fff;
+                 font-family: Andika, -apple-system, system-ui, sans-serif; }
+    canvas { display: block; }
+  </style>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+/* progress-flags — a MOCK (Roger 2026-12-07), not the product.
+   Eleven plain poles, one per table ×2…×12, simple rectangular flags
+   in the Cuisenaire code (rainbow for 11/12 per Roger). Progress
+   reads as height on the pole: a bare pole is an unstarted table,
+   half-mast is work under way, a flag at the top is a table confirmed.
+   Arrangement on a gentle rise in table order — the golf-course
+   lesson was scatter; order is the answer. */
+
+/* tunables */
+const POLE_H = 150;          // pole height in reference px
+const FLAG_W = 46, FLAG_H = 30;
+const HALF = 0.55;           // half-mast height fraction
+const SWAY = 4;              // cloth ripple amplitude
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+/* mock progress: which tables fly, which half, which bare —
+   ?full=2,3,4&half=5 auditions other states */
+const Q = new URLSearchParams(location.search);
+const full = new Set((Q.get('full') || '2,3,4').split(',').filter(Boolean).map(Number));
+const half = new Set((Q.get('half') || '5').split(',').filter(Boolean).map(Number));
+
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+/* the rise: a shallow curve the poles stand on, receding right */
+function groundY(x) {
+  const t = x / W;
+  return H * 0.78 - Math.sin(t * Math.PI * 0.9) * H * 0.10 - t * H * 0.04;
+}
+
+function poleX(i) {   // i = 0..10 for tables 2..12
+  return W * (0.07 + i * 0.086);
+}
+
+function drawFlag(x, topY, frac, tc, numeral, t) {
+  /* cloth flies at frac of the pole height; a simple rectangle with a
+     gentle ripple — no machinery, no ceremony */
+  const fy = topY + (1 - frac) * (POLE_H - FLAG_H - 6) + 4;
+  ctx.beginPath();
+  const segs = 8;
+  for (let s = 0; s <= segs; s++) {
+    const fx = x + (FLAG_W * s) / segs;
+    const wave = Math.sin(t * 2.2 + s * 0.9) * SWAY * (s / segs);
+    const yy = fy + wave;
+    if (s === 0) ctx.moveTo(fx, yy); else ctx.lineTo(fx, yy);
+  }
+  for (let s = segs; s >= 0; s--) {
+    const fx = x + (FLAG_W * s) / segs;
+    const wave = Math.sin(t * 2.2 + s * 0.9 + 0.5) * SWAY * (s / segs);
+    ctx.lineTo(fx, fy + FLAG_H + wave);
+  }
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(x, fy, x, fy + FLAG_H);
+  grad.addColorStop(0, tc.a); grad.addColorStop(1, tc.b);
+  ctx.fillStyle = grad; ctx.fill();
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.5; ctx.stroke();
+  /* the numeral rides the cloth near the hoist — small, quiet */
+  ctx.fillStyle = tc.ink;
+  ctx.font = '700 13px Andika, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('×' + numeral, x + 14, fy + FLAG_H / 2 + 1);
+}
+
+let start = performance.now();
+function frame(now) {
+  const t = (now - start) / 1000;
+  ctx.clearRect(0, 0, W, H);
+  /* sky + ground in the winter light register */
+  ctx.fillStyle = PAL.sky || '#eef3f6'; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = PAL.snow || '#f7fafc';
+  ctx.beginPath();
+  ctx.moveTo(0, groundY(0));
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, groundY(x));
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  for (let i = 0; i < 11; i++) {
+    const table = i + 2;
+    const x = poleX(i), gy = groundY(x);
+    const scale = 1 - i * 0.012;          // the rise recedes a touch
+    const ph = POLE_H * scale;
+    const topY = gy - ph;
+    const tc = tableColour(table);
+    /* the pole: a plain dark line with a small finial */
+    ctx.strokeStyle = PAL.inkSoft || '#5f6e7a';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, topY); ctx.stroke();
+    ctx.fillStyle = PAL.inkSoft || '#5f6e7a';
+    ctx.beginPath(); ctx.arc(x, topY - 2, 2.5, 0, 7); ctx.fill();
+    /* state: full at the top, half-mast, or bare */
+    if (full.has(table)) drawFlag(x, topY, 1, tc, table, t + i * 0.7);
+    else if (half.has(table)) drawFlag(x, topY, HALF, tc, table, t + i * 0.7);
+    /* bare poles say nothing — absence is the information */
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

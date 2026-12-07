@@ -539,3 +539,19 @@ vertical gap is under 130px, where honest rounding is impossible.
 Measured after: zero cloth violations, run completes.
 Roger's musing confirmed: layout variety is the same interest-curve
 principle as snake puzzle in different clothes.
+
+## 2026-12-07 11:20 — PARKED: perfecting the rounding moment
+Roger: "there is still something to perfect here but please log as
+something to return to — a comparatively small matter taking too much
+time." Open refinement: the behind-the-banner glimpse during rounding
+— balance of graze offset, body width, lean depth. Do NOT sink more
+time now; revisit when the overlay/flow work has landed.
+
+## 2026-12-07 11:30 — progress-flags mockup
+Roger moved on to the progress overlay: mock a screen of eleven
+flagpoles. progress-flags.html — plain poles in table order along a
+gentle rise, simple rectangular colour-coded flags, progress as
+height: bare pole = unstarted, half-mast = under way, top = confirmed.
+The golf-course lesson applied: order along the rise, not scatter.
+?full=2,3,4&half=5 auditions states. Numerals ride the cloth small at
+the hoist. Awaiting Roger's eye before any wiring to real progress.

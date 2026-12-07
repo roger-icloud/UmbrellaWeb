@@ -1470,6 +1470,14 @@
               drawSkier(run.pos.x, run.pos.y - camY - hop, 1,
                 { pose: run.pose || 'ski', hat: true, goggles: true, skis: true,
                   lean: run.lean, skiA });
+              /* honest depth: a banner whose base line is still downhill
+                 of the skier stands in front of him — he rounds it from
+                 behind and only owns the foreground once he has turned */
+              if (EQ) for (const g of members) {
+                if (g.y > run.pos.y - 4 &&
+                    Math.abs(g.x - run.pos.x) < bannerLayout(g).hw + 34)
+                  drawEqBanner(g, g.y - camY, 0);
+              }
             }
             drawAnswerBank();
             drawChip();

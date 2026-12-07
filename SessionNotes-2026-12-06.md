@@ -499,3 +499,10 @@ extreme of the swing, clear of the poles by hw+16) and LEAN_K = 1.7
 deepens the carve. Gate clamps now respect each banner's real width so
 nothing hangs offscreen. Verified on ×11: clean run completes, the
 carve around 11×11=121 reads as a proper slalom turn.
+
+## 2026-12-07 10:50 — honest depth: behind before, in front after
+Roger's layer rule: the skier rounds behind the cloth and owns the
+foreground only after the turn. Implemented as a redraw pass: banners
+whose base line is downhill of the skier (and within horizontal
+overlap) draw over him. Arithmetic content is the focus, skiing the
+smuggling — visual honesty is owed to the skiing, not its physics.

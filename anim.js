@@ -1535,7 +1535,8 @@ window.Anim = (function () {
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
         ctx.stroke();
       }
-      numeral(s.expected, pos[i].x, pos[i].y, segD * 0.34 * pos[i].sc, '#fff');
+      numeral(s.expected, pos[i].x, pos[i].y, segD * 0.34 * pos[i].sc,
+        tblShade(table).ink);
     }
     ctx.globalAlpha = 1;
 

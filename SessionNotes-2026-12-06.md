@@ -555,3 +555,9 @@ height: bare pole = unstarted, half-mast = under way, top = confirmed.
 The golf-course lesson applied: order along the rise, not scatter.
 ?full=2,3,4&half=5 auditions states. Numerals ride the cloth small at
 the hoist. Awaiting Roger's eye before any wiring to real progress.
+
+## 2026-12-07 11:35 — overlay design: discouragement and half-mast
+Roger: neutral ground preferred over snow — noted, NOT urgent, leave
+as a note. What matters more: avoiding discouragement in those
+starting the tables journey, and establishing the significance of
+half-mast. (Design discussion open — see thread.)

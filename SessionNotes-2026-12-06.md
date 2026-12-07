@@ -611,3 +611,12 @@ palette.js now also exposes PAL.tableColour, and shared code must
 read that. The swallowed-rAF try/catch hid the resulting per-frame
 exception, costing a debugging detour: a blank light screen with a
 clean console.
+
+## 2026-12-07 13:05 — spawn ink bug found by measurement
+Pixel-sampling the canvas settled what staring couldn't: the piece in
+hand's numeral rendered rod-1's dark ink on red cloth. Cause:
+spawned.sn is -1 (truthy) in single-table mode, so the ink ternary
+read table2 — undefined — and PAL.tableColour(NaN) clamps to rod 1.
+The fill never hit it (its ownership logic is structured). Ink now
+mirrors the fill exactly. Board verified rendering: rods, dashed
+blanks, white numerals, in both modes.

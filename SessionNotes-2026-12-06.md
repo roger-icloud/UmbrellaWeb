@@ -570,3 +570,15 @@ the summit is the accolade. progress-flags.html implements this: mock
 story ?h=2:1,3:.65,4:.3,5:.06; tapping a pole raises its flag a notch
 to feel the grammar; heights ease upward on load. Half-mast as
 mourning-protocol dissolved: a flag partway up is rising, not lowered.
+
+## 2026-12-07 11:58 — the curtain call
+Roger's image: a theatre curtain call — the newcomer skips in
+front-centre, takes a bow, then joins the company arc while the others
+make room. Implemented in progress-flags.html: company stands in order
+of ARRIVAL (my preference, Roger deferred — "with your preferences"),
+evenly spaced closing ranks. Ceremony: fade-in front-centre, two nods
+of a bow, glide to the end of the line while the company eases along.
+Prominence is an EVENT, not geography — tiers rejected (a back row is
+a permanent demotion; the bow is a moment). Tap a pole to raise its
+flag a notch; tap elsewhere for the next arrival. School order stays
+in the suggest vocabulary, not the geography.

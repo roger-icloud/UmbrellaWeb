@@ -561,3 +561,12 @@ Roger: neutral ground preferred over snow — noted, NOT urgent, leave
 as a note. What matters more: avoiding discouragement in those
 starting the tables journey, and establishing the significance of
 half-mast. (Design discussion open — see thread.)
+
+## 2026-12-07 11:45 — the agreed overlay grammar
+Roger confirmed: flagpoles APPEAR on demand after a table's first use
+(never a field of bare poles measuring what you haven't done), and
+flag height is "a thermometer dressed up" — work raises it a notch,
+the summit is the accolade. progress-flags.html implements this: mock
+story ?h=2:1,3:.65,4:.3,5:.06; tapping a pole raises its flag a notch
+to feel the grammar; heights ease upward on load. Half-mast as
+mourning-protocol dissolved: a flag partway up is rising, not lowered.

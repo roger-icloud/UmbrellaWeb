@@ -655,3 +655,14 @@ daylight inverts to pale-on-dark (the same grammar, the board being
 pale). Open question for Roger's eye: found-cell numerals on pale
 rods (lime ×3, yellow ×5) — coded to use rod ink, but verify on a
 real device whether they render dark as intended.
+
+## 2026-12-07 14:00 — the delivery flight (logged, awaiting recording)
+Roger's idea, discussed not coded: a completed tilt snake travels up
+to a progress-flag button and the button briefly takes the table's
+colour — completion visibly *registers* somewhere. Agreed, in order:
+(1) the departure is redirected rather than added — the built entity
+carries itself to the record; (2) but no flag button exists in the
+activities yet, so this is really the first stitch of the flow wiring;
+(3) it means nothing until the record is real — guest file first,
+button + delivery flight second. Fewer celebrations overall is better,
+per Roger's testing.

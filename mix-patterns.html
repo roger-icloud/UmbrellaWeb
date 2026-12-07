@@ -3,6 +3,7 @@
 
 <head>
   <script src="gate.js?v=3"></script>
+  <script src="palette.js?v=7"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -21,7 +22,7 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
-      background: #101418;
+      background: var(--pal-page);
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -184,10 +185,34 @@
                      8:[156,107,67], 9:[58,104,184], 10:[239,139,44] };
     const RODS = (p => p.has('rods') ? p.get('rods') !== '0' : !!UW_SET.rods)
       (new URLSearchParams(location.search));
+    const LIGHT = window.PAL && PAL.mode === 'light';
     function tableColour(t) {
+      /* daylight wears the rods from palette.js — the local CUISIN
+         table stays for dark mode's ?rods exactly as it was */
+      if (LIGHT) return PAL.tableColour(t).a;
       return RODS && CUISIN[t] ? 'rgb(' + CUISIN[t] + ')'
                        : 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
     }
+    /* colour strings to rgb triples, via the canvas's own parsing —
+       the wedge blender needs numbers, the palette speaks hsl */
+    const _rgbCache = {};
+    function rgbOf(col) {
+      if (_rgbCache[col]) return _rgbCache[col];
+      const nc = document.createElement('canvas').getContext('2d');
+      nc.fillStyle = col;
+      const norm = nc.fillStyle;
+      let rgb = [128, 128, 128];
+      const hex = norm.match(/^#([0-9a-f]{6})/i);
+      if (hex) rgb = [1, 3, 5].map(i => parseInt(hex[1].substr(i - 1, 2), 16));
+      else {
+        const m = norm.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+        if (m) rgb = [+m[1], +m[2], +m[3]];
+      }
+      return _rgbCache[col] = rgb;
+    }
+    /* the dimming veils read toward the PAGE colour in both modes —
+       dark fades to black-ish, daylight fades to paper */
+    const VEIL_RGB = LIGHT ? '242,242,240' : '16,20,24';
 
     /* Satellites park on the edge strips, numbers reading unbroken
        clockwise — but which edges depends on the room (2026-11-12).
@@ -435,7 +460,7 @@
 
       ctx.save();
       if (held || rv > 0.05) { ctx.shadowColor = col; ctx.shadowBlur = 14; }
-      ctx.fillStyle = 'rgba(24,34,44,.94)';
+      ctx.fillStyle = LIGHT ? 'rgba(255,255,255,.94)' : 'rgba(24,34,44,.94)';
       roundRect(x, y, sz, sz, sz * 0.14);
       ctx.fill();
       ctx.shadowBlur = 0;
@@ -459,7 +484,7 @@
         ctx.save();                  // (Roger's icon, 2026-11-12)
         ctx.translate(sx, s.y);
         ctx.globalAlpha = lit ? 0.95 : 0.32;
-        ctx.strokeStyle = '#e8eef2';
+        ctx.strokeStyle = LIGHT ? PAL.ink : '#e8eef2';
         ctx.lineWidth = Math.max(1.4, sz * 0.04);
         ctx.lineCap = 'round';
         /* geometry check: rotated -0.62, the eraser's lowest corner is
@@ -509,7 +534,7 @@
               ctx.globalAlpha = 1;
             } else {
               ctx.globalAlpha = rv;
-              ctx.fillStyle = on ? 'rgba(10,14,18,.16)' : 'rgba(120,140,155,.1)';
+              ctx.fillStyle = on ? (LIGHT ? 'rgba(38,49,60,.14)' : 'rgba(10,14,18,.16)') : 'rgba(120,140,155,.1)';
               ctx.fillRect(px + c * 0.32, py + c * 0.32, c * 0.36, c * 0.36);
               ctx.globalAlpha = 1;
             }
@@ -533,7 +558,7 @@
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.globalAlpha = (1 - rv) * (on ? 1 : capped ? 0.3 : 0.85);
-        ctx.strokeStyle = 'rgba(12,17,22,.9)';
+        ctx.strokeStyle = LIGHT ? 'rgba(242,242,240,.85)' : 'rgba(12,17,22,.9)';
         ctx.lineWidth = sz * 0.07;
         ctx.strokeText(s.t, sx, s.y);
         ctx.fillStyle = col;
@@ -543,6 +568,7 @@
     }
 
     function tableRGB(t) {
+      if (LIGHT) return rgbOf(PAL.tableColour(t).a);
       if (RODS && CUISIN[t]) return CUISIN[t];
       const h = ((t * 31 + 200) % 360) / 60, s = 0.6, l = 0.45;
       const c = (1 - Math.abs(2 * l - 1)) * s;
@@ -559,7 +585,8 @@
        iPhone-8 vintage of Safari gets the same picture. Clipped to
        the cell: the blend never escapes the square (Roger 2026-11-12:
        bulging past the grid sent mixed messages). */
-    const CELL_RGB = [26, 36, 48];   // the empty cell's own dark, #1a2430
+    const CELL_RGB = LIGHT ? [255, 255, 255] : [26, 36, 48];
+    // the empty cell's own surface — dark #1a2430, daylight paper white
     function blendFill(x, y, sz, ts, arriving) {
       const cols = ts.map(t => t ? tableRGB(t) : CELL_RGB);
       const n = cols.length;
@@ -612,7 +639,7 @@
 
       /* one quiet line of wayfinding in the reserved headroom — never
          competes with the tiles (Roger 2026-11-19) */
-      ctx.fillStyle = 'rgba(138,151,163,.8)';
+      ctx.fillStyle = LIGHT ? 'rgba(95,110,122,.85)' : 'rgba(138,151,163,.8)';
       ctx.font = '600 13px Andika, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -715,7 +742,7 @@
                           && active.size < MAX_OVERLAY && member(growT, v)
                           && (active.size === 0 || ts.length > 0);  // shared only, once mixing
 
-          ctx.fillStyle = '#1a2430';
+          ctx.fillStyle = LIGHT ? '#ffffff' : '#1a2430';
           ctx.fillRect(x + CELL_GAP / 2, y + CELL_GAP / 2,
             cell - CELL_GAP, cell - CELL_GAP);
 
@@ -741,7 +768,7 @@
               if (a !== undefined && a < 1) {
                 ctx.save();
                 ctx.globalAlpha = 1 - a;
-                ctx.fillStyle = '#1a2430';
+                ctx.fillStyle = LIGHT ? '#ffffff' : '#1a2430';
                 ctx.fillRect(x + CELL_GAP / 2, y + CELL_GAP / 2,
                   cell - CELL_GAP, cell - CELL_GAP);
                 ctx.restore();
@@ -757,12 +784,14 @@
               mix, { i: mix.indexOf(growT), g: easeIO(grow) });
           }
 
-          ctx.fillStyle = ts.length ? '#fff' : '#8a97a3';
+          ctx.fillStyle = ts.length ? '#fff' : (LIGHT ? '#7d8894' : '#8a97a3');
           ctx.font = Math.round(cell * NUM_FONT) + 'px Andika, -apple-system, sans-serif';
           ctx.textAlign = 'center';
           ctx.textBaseline = 'middle';
-          if (ts.length > 1) {   // keep the numeral legible over wedges
-            ctx.strokeStyle = '#101418';
+          if ((ts.length > 1) || (LIGHT && ts.length)) {
+            // keep the numeral legible over wedges — and in daylight,
+            // over the pale half of a single-claim cell as well
+            ctx.strokeStyle = LIGHT ? 'rgba(38,49,60,.9)' : '#101418';
             ctx.lineWidth = 3;
             ctx.strokeText(v, x + cell / 2, y + cell / 2 + 1);
           }
@@ -794,7 +823,7 @@
          slowly, never snap (Roger 2026-11-12) */
       lights += ((demo ? 1 : 0) - lights) * (demo ? 0.18 : 0.05);
       if (lights > 0.02) {
-        ctx.fillStyle = 'rgba(16,20,24,' + (0.55 * lights).toFixed(3) + ')';
+        ctx.fillStyle = 'rgba(' + VEIL_RGB + ',' + (0.55 * lights).toFixed(3) + ')';
         const stage = demo ? demo.s : bowSat;
         for (const s of sats) {
           if (s === stage) continue;
@@ -809,7 +838,7 @@
       /* the ending dark — the stage fades out, then the fresh page
          fades up on the other side of it */
       if (darkA > 0) {
-        ctx.fillStyle = 'rgba(16,20,24,' + Math.min(1, darkA) + ')';
+        ctx.fillStyle = 'rgba(' + VEIL_RGB + ',' + Math.min(1, darkA) + ')';
         ctx.fillRect(0, 0, W, H);
       }
     }

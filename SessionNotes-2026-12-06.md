@@ -638,3 +638,12 @@ keys, segments/head shade from rod cloth in daylight, rail rings in
 the head's own cloth colour. Blue target ring and amber flash kept in
 both modes — semantic accents, not chrome. quietBtn/targetFill keys
 added to palette. Verified both modes with the self-playing demo.
+
+## 2026-12-07 13:35 — patterns migrated
+The ?rods option of 2026-11-19 was the prefiguring — daylight now
+wears palette rods by default (the local CUISIN table stays for
+dark's ?rods exactly). Wedge blending needs numeric RGB, so rgbOf()
+parses colour strings through a scratch canvas. Claimed-cell
+numerals: white fill + dark outline in light (they straddle pale and
+cloth halves); the dimming veils fade toward page colour in both
+modes rather than always to black.

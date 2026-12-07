@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <script src="palette.js?v=4"></script>
+  <script src="palette.js?v=5"></script>
   <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -202,7 +202,7 @@
   </div>
 
   <script src="snake.js?v=2"></script>
-  <script src="anim.js?v=34"></script>
+  <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
 
   <script>
@@ -332,6 +332,11 @@
     /* ---------- colours (same table-coding as the family) ----------
        dark keeps the legacy rainbow exactly; daylight uses the
        Cuisenaire rods from palette.js — one source file for the family */
+    function segInk(t) {
+      /* member numerals: dark keeps its exact white; daylight uses the
+         rod's own ink so pale cloths (white 1, yellow 5) stay legible */
+      return PAL.mode === 'light' ? PAL.tableColour(t).ink : '#fff';
+    }
     function tableColour(t) {
       if (PAL.mode === 'dark')
         return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
@@ -1473,7 +1478,7 @@
               ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
               ctx.stroke();
             }
-            numeral(s.expected, cx, cy, segD * 0.34, '#fff');
+            numeral(s.expected, cx, cy, segD * 0.34, segInk(sn.tbl));
           } else if (s.blank) {
             ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7);
             ctx.fillStyle = PAL.chip; ctx.fill();
@@ -1507,7 +1512,7 @@
               ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
               ctx.stroke();
             }
-            numeral(s.expected, cx, cy, segD * 0.34, '#fff');
+            numeral(s.expected, cx, cy, segD * 0.34, segInk(sn.tbl));
           }
           if (flashTgt && flashTgt.sn === sn.sn && flashTgt.i === i) {
             const t = (now - flashT) / 1000;
@@ -1669,7 +1674,8 @@
       ctx.fillStyle = sFill; ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
-      if (sc > 0.2) numeral(spawned.value, x, y, segD * 0.34 * sc, '#fff');
+      if (sc > 0.2) numeral(spawned.value, x, y, segD * 0.34 * sc,
+        segInk(spawned.sn ? table2 : table));
       ctx.globalAlpha = 1;
     }
 

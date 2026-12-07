@@ -88,6 +88,10 @@
     const r = RODS[i];
     return { a: r[0], b: r[1], edge: r[2], ink: r[3] };
   };
+  /* a namespaced copy — pages with their own legacy tableColour()
+     overwrite the bare global (snake-puzzle does), so anything shared
+     (anim.js) must read the rod shades here instead */
+  PAL.tableColour = window.tableColour;
 
   function paintChrome() {
     document.documentElement.style.background = PAL.page;

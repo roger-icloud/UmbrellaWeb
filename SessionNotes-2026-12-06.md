@@ -600,3 +600,14 @@ dark, rod cloth colour in light. Verified: choose screen renders
 correctly in both modes (the head is rainbow-hued in both for now —
 stationHead in anim.js computes its own hue; migrating that is the
 deep pass). Board gameplay not yet visually verified in light.
+
+## 2026-12-07 12:50 — the rods reach the snake engine
+Deep pass: anim.js tblShade helper — dark (and palette-less pages)
+byte-identical rainbow; daylight heads shade from the rod cloth.
+Numeral ink now rod-aware in light (white numerals would vanish on
+white/yellow cloth). Gotcha worth recording: snake-puzzle's own
+tableColour() function declaration OVERWRITES window.tableColour —
+palette.js now also exposes PAL.tableColour, and shared code must
+read that. The swallowed-rAF try/catch hid the resulting per-frame
+exception, costing a debugging detour: a blank light screen with a
+clean console.

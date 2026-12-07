@@ -464,3 +464,11 @@ Roger's refinements after seeing light mode:
   rectangles. Both trays now opaque — a shelf occludes.
 - Verified: light/dark plan stages, clean run completes, zero console
   exceptions. palette.js cache-buster now ?v=4 everywhere.
+
+## 2026-12-07 10:05 — compressed equation courses
+Roger: the blank vertical sections can be much shallower — travel more
+horizontal. iPad is the ideal device; iPhone will always be tight.
+SLOPE_LEN_EQ = 2.3 (vs 3) compresses equation courses only; the run
+still completes cleanly. Constraint noted: past a point the carve
+becomes physically impossible rather than athletic — tuning, not
+feasibility.

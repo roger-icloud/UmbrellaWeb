@@ -589,3 +589,14 @@ bow is gone. The ceremony is now: gradual front-centre reveal, then a
 glide to take its place in NUMERICAL order as the company shuffles
 aside. (Lesson for the notepad: audition elaborations before building
 them; simple first passes.)
+
+## 2026-12-07 12:35 — snake puzzle migration, first pass
+Roger steered to snake puzzle next. Scale finding: the snake itself is
+drawn by shared anim.js/snake.js with their own hue arithmetic — the
+pivotal migration of the family. First pass committed: palette.js
+included; page chrome (background, prompt ink, blank sockets, ghost
+numerals) migrated; tableColour delegates — legacy rainbow EXACT in
+dark, rod cloth colour in light. Verified: choose screen renders
+correctly in both modes (the head is rainbow-hued in both for now —
+stationHead in anim.js computes its own hue; migrating that is the
+deep pass). Board gameplay not yet visually verified in light.

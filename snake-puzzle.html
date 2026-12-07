@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+  <script src="palette.js?v=4"></script>
   <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -328,8 +329,14 @@
        dealt pose as-is; nothing rearranges at the handover. rail is
        normalized 0..1 over a square centred on the board. */
 
-    /* ---------- colours (same table-coding as the family) ---------- */
-    function tableColour(t) { return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)'; }
+    /* ---------- colours (same table-coding as the family) ----------
+       dark keeps the legacy rainbow exactly; daylight uses the
+       Cuisenaire rods from palette.js — one source file for the family */
+    function tableColour(t) {
+      if (PAL.mode === 'dark')
+        return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+      return window.tableColour(t).a;
+    }
     function lcm(a, b) { let x = Math.max(a, b); while (x % a || x % b) x++; return x; }
 
     /* ---------- state ---------- */
@@ -971,7 +978,7 @@
           if (headFade && (h.t === headFade.t || h.t === headFade.t2))
             ga += 0.5 * Math.max(0, 1 - (now - headFade.t0) / 400);
           numeral('×' + h.t, h.x, h.y, h.r * 0.9,
-            'rgba(120,140,160,' + ga.toFixed(3) + ')');
+            PAL.dash + (ga * .45).toFixed(3) + ')');
           return;
         }
         ctx.globalAlpha = a;
@@ -1263,9 +1270,9 @@
       if (demo) stepDemo(now);
       if (state === 'choose') {
         // the rail offers the next round — no snake until one is picked
-        ctx.fillStyle = '#101418';
+        ctx.fillStyle = PAL.page;
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = 'rgba(120,140,160,.45)';
+        ctx.fillStyle = PAL.inkSoft;
         ctx.font = '15px Andika, -apple-system, system-ui, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(partnerMode() ? 'pick a partner'
@@ -1298,7 +1305,7 @@
       const wk = (el - WINK_AT) / HouseSnake.FACES[winAct].dur;
       const fac = wk >= 0 && wk <= 1
         ? HouseSnake.FACES[winAct].f(wk) : { l: 1, r: 1 };
-      ctx.fillStyle = '#101418';
+      ctx.fillStyle = PAL.page;
       ctx.fillRect(0, 0, W, H);
       /* the rail stays home while a snake is out — heads dimmed, the
          out station keeping its ghost numeral */
@@ -1360,12 +1367,12 @@
           ctx.beginPath();
           gl.forEach((s, i) => i ? ctx.lineTo(s.x, s.y)
             : ctx.moveTo(s.x, s.y));
-          ctx.strokeStyle = 'rgba(150,170,190,.8)';
+          ctx.strokeStyle = PAL.inkSoft;
           ctx.lineWidth = 3; ctx.stroke();
           for (let i = gl.length - 1; i >= 0; i--) {
             const s = gl[i], r = segD / 2;
             ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7);
-            ctx.fillStyle = 'rgba(150,170,190,.9)'; ctx.fill();
+            ctx.fillStyle = PAL.ink; ctx.fill();
             if (i === 0) {
               /* a face for the ghost — eyes on its mirrored heading */
               const n = gl[1],
@@ -1377,7 +1384,7 @@
                 ctx.arc(s.x + ex * r * 0.38 + px * side * r * 0.36,
                   s.y + ey * r * 0.38 + py * side * r * 0.36,
                   r * 0.16, 0, 7);
-                ctx.fillStyle = '#101418'; ctx.fill();
+                ctx.fillStyle = PAL.page; ctx.fill();
               });
             }
           }
@@ -1438,14 +1445,14 @@
             ctx.rect(cx - rr, cy - rr, rr, rr * 2); ctx.clip();
             ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7);
             ctx.fillStyle = af ? tableColour(table)
-              : 'rgba(20,28,36,.9)'; ctx.fill();
+              : PAL.chip; ctx.fill();
             ctx.restore();
             ctx.save();
             ctx.beginPath();
             ctx.rect(cx, cy - rr, rr, rr * 2); ctx.clip();
             ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7);
             ctx.fillStyle = bf ? tableColour(table2)
-              : 'rgba(20,28,36,.9)'; ctx.fill();
+              : PAL.chip; ctx.fill();
             ctx.restore();
             if (!af || !bf) {
               ctx.setLineDash([5, 4]); ctx.lineWidth = 2;
@@ -1469,7 +1476,7 @@
             numeral(s.expected, cx, cy, segD * 0.34, '#fff');
           } else if (s.blank) {
             ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7);
-            ctx.fillStyle = 'rgba(20,28,36,.9)'; ctx.fill();
+            ctx.fillStyle = PAL.chip; ctx.fill();
             ctx.setLineDash([5, 4]);
             ctx.lineWidth = 2;
             if (duoOn && sn.sn === 0 && i === xA) {

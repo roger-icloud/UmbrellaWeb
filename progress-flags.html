@@ -167,7 +167,10 @@ function frame(now) {
       const tx = slotX(ins, company.length + 1);
       const x = newcomer.sx + (tx - newcomer.sx) * ee;
       const sc = CENTRE_SC + (1 - CENTRE_SC) * ee;
-      const gy = groundY(x) + H * 0.05 * (1 - ee);
+      /* travel in a slight forward arc — a transit alignment with a
+         company pole reads as one pole with two flags (Roger) */
+      const gy = groundY(x) + H * 0.05 * (1 - ee) +
+                 Math.sin(ee * Math.PI) * H * 0.035;
       drawPoleAt(x, gy, sc, 0.04, tc, newcomer.table, t, 0, 1);
       if (e >= 1) {
         company.splice(ins, 0, { table: newcomer.table, cx: tx });

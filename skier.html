@@ -64,7 +64,7 @@
 
     /* ---------- tunables ---------- */
     const SLOPE_LEN = 3;        // world height = SLOPE_LEN × screen H
-    const SLOPE_LEN_EQ = 1.85;  // equation courses compress the blank vertical
+    const SLOPE_LEN_EQ = 2.3;   // honest rounding needs vertical room: banners are 62px tall
     const N_DISTRACT = 9;       // non-member gates on the hill
     const START_Y = 0.55;       // skier waits here (× H, world coords)
     const FIRST_GATE = 0.95;    // first member gate (× H)
@@ -145,7 +145,9 @@
         const y = y0 + (y1 - y0) * ix / Math.max(1, mults.length - 1) +
                   (ix ? (rnd() - 0.5) * spacing * 0.44 : 0);
         let side = ix % 2 ? 1 : -1;
-        if (rnd() < 0.3) side = prevSide;      // sometimes the line holds its side
+        /* equation courses alternate strictly — same-side pairs cannot
+           be honestly rounded at this spacing (Roger's cheating skier) */
+        if (!EQ && rnd() < 0.3) side = prevSide;
         prevSide = side;
         /* the harder the question, the tighter the turn — amplitude
            narrows as the multiplicand climbs */
@@ -544,9 +546,10 @@
         const lay = bannerLayout(g);
         const side = g.x >= W / 2 ? 1 : -1;
         const rx = Math.min(W - 30, Math.max(30, g.x + side * (lay.hw + 14)));
-        /* two points per banner — a short straight shoulder beside the
-           cloth — so corner-cutting steering still rounds it honestly */
-        pts.push({ x: rx, y: g.y - 18 });
+        /* two points per banner — a shoulder beside the cloth running
+           its full height, so the line is already outside the poles
+           before the cloth top arrives */
+        pts.push({ x: rx, y: g.y - EQ_PH - 6 });
         pts.push({ x: rx, y: g.y + 24 });
         through.push(g);
       }

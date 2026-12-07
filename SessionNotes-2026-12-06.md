@@ -512,3 +512,17 @@ Roger caught the skier cutting inside the fourth banner — corner-cutting
 steering. The routing line now carries two points per banner, a short
 straight shoulder beside the cloth (y−18 to y+24), so even the cut
 line stays honest. Layering confirmed good (Roger).
+
+## 2026-12-07 11:05 — the honest-rounding measurement
+Instrumented the run: sampled the skier's world positions every 40ms
+and tested them against each banner's cloth rectangle. Verdict before
+the fix: he cut through the cloth of banners 1, 2, 3 and 5 — entering
+diagonally across the cloth top. Root cause is geometric: at
+SLOPE_LEN_EQ 1.85 the banners stand ~73px apart vertically while the
+cloth is 62px tall — 18px of free snow. No skier can round that.
+Fix: strict side alternation in equation mode (no same-side pairs),
+the shoulder extended above the cloth top (y − EQ_PH − 6), compression
+relaxed to 2.3. After: zero cloth violations on all five banners,
+clean run completes. Lesson recorded: compression and honest rounding
+are in direct tension — the vertical budget per turn must exceed the
+cloth height.

@@ -2,6 +2,7 @@
 <html lang="en">
 
 <head>
+  <script src="palette.js?v=4"></script>
   <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -88,10 +89,13 @@
     const Q = new URLSearchParams(location.search);
     const EQ = Q.has('eq');     // formal-equation assignment audition
     const TABLE = Math.min(12, Math.max(2, +Q.get('t') || 7));
-    const HUE = (TABLE * 31 + 200) % 360;
-    const TCOL = 'hsl(' + HUE + ',60%,50%)';
-    const SKY = '#0f1a3e', SNOW = '#dde7f2', SNOW_SH = '#b8c8dc';
-    const DARK = '#101418', AMBER = '#e0a53a';
+    /* colours come from palette.js — daylight default, ?dark for
+       the old night. TC is this table's cloth: Cuisenaire rod in
+       daylight (fine edge carries white 1), rainbow in the dark. */
+    const TC = tableColour(TABLE);
+    const TCOL = TC.a;
+    const SKY = PAL.sky, SNOW = PAL.snow, SNOW_SH = PAL.snowSh;
+    const DARK = PAL.page, AMBER = '#e0a53a';
 
     const cv = document.getElementById('c');
     const ctx = cv.getContext('2d');
@@ -418,10 +422,10 @@
       ctx.save();
       ctx.globalAlpha = alpha == null ? 1 : alpha;
       ctx.translate(x, y); ctx.scale(s, s);
-      ctx.fillStyle = '#22303c';
+      ctx.fillStyle = PAL.chip;
       ctx.beginPath(); ctx.roundRect(-20, -13, 40, 26, 8); ctx.fill();
-      ctx.strokeStyle = 'rgba(127,178,165,.5)'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = '#dde7f2';
+      ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = PAL.chipInk;
       ctx.font = '700 15px Andika, monospace';
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(a.v, 0, 1);
@@ -429,9 +433,9 @@
     }
     function drawAnswerBank() {
       if (!canEditAnswers()) return;
-      ctx.fillStyle = 'rgba(16,20,24,.68)';
+      ctx.fillStyle = PAL.tray;
       ctx.fillRect(0, H - BANK_H, W, BANK_H);
-      ctx.strokeStyle = 'rgba(127,178,165,.25)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, H - BANK_H); ctx.lineTo(W, H - BANK_H); ctx.stroke();
       for (const a of answers) {
         if (a.gate || returningAnswers.some(r => r.a === a) ||
@@ -695,7 +699,7 @@
       ctx.save();
       ctx.translate(g.x + wob, y);
       ctx.rotate(tilt);
-      ctx.strokeStyle = '#7fb2a5'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.strokeStyle = PAL.blade; ctx.lineWidth = 3; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-EQ_DX, 0); ctx.lineTo(-EQ_DX, -EQ_PH); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(EQ_DX, 0); ctx.lineTo(EQ_DX, -EQ_PH); ctx.stroke();
       const top = -EQ_PH, sag = 3.5;
@@ -710,31 +714,37 @@
         ctx.roundRect(-EQ_DX - 6, top - 5, EQ_DX * 2 + 12, CLOTH_H + 13, 8);
         ctx.stroke();
       }
-      // the cloth, sagging slightly between its poles
+      // the cloth, sagging slightly between its poles — rod gradient,
+      // fine edge carrying the shape even when the cloth is white
       ctx.globalAlpha = g.fallenT > 0 ? 1 - 0.4 * g.fallenT : 1;
-      ctx.fillStyle = TCOL;
+      const grad = ctx.createLinearGradient(0, top, 0, top + CLOTH_H);
+      grad.addColorStop(0, TC.a); grad.addColorStop(1, TC.b);
+      ctx.fillStyle = grad;
       ctx.beginPath();
       ctx.moveTo(-EQ_DX, top);
       ctx.quadraticCurveTo(0, top + sag * 2, EQ_DX, top);
       ctx.lineTo(EQ_DX, top + CLOTH_H);
       ctx.quadraticCurveTo(0, top + CLOTH_H + sag * 2, -EQ_DX, top + CLOTH_H);
       ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = TC.edge; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.globalAlpha = 1;
-      ctx.fillStyle = '#0d141a';
+      ctx.fillStyle = TC.ink;
       ctx.font = '700 12px Andika, monospace';
       ctx.fillText(g.mult + '×' + TABLE, 0, top + 13 + sag);   // 3×7 — the table is the constant
-      // answer socket — dashed amber invitation until filled
+      // answer socket — dashed invitation until filled
       const sy = top + 34 + sag;
-      ctx.fillStyle = g.answer ? '#dde7f2' : 'rgba(16,20,24,.4)';
+      /* the socket is a pale chip whatever the cloth — an empty one
+         would vanish into a dark rod otherwise */
+      ctx.fillStyle = PAL.chip;
       ctx.beginPath(); ctx.roundRect(-18, sy - 9, 36, 18, 5); ctx.fill();
       if (!g.answer) {
-        ctx.strokeStyle = 'rgba(16,20,24,.75)'; ctx.lineWidth = 1.5;
+        ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1.5;
         ctx.setLineDash([4, 3]);
         ctx.beginPath(); ctx.roundRect(-18, sy - 9, 36, 18, 5); ctx.stroke();
         ctx.setLineDash([]);
       }
       if (g.answer) {
-        ctx.fillStyle = '#101418';
+        ctx.fillStyle = PAL.chipInk;
         ctx.font = '700 14px Andika, monospace';
         ctx.fillText(g.answer.v, 0, sy + 1);
       }
@@ -755,7 +765,7 @@
       if (y < -60 || y > H + 60) return;
       const wob = g.wobble > 0 ? Math.sin(g.wobble * 30) * g.wobble * 5 : 0;
       if (EQ && g.member) { drawEqBanner(g, y, wob); return; }
-      ctx.strokeStyle = '#7fb2a5'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.strokeStyle = PAL.blade; ctx.lineWidth = 3; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(g.x - GATE_DX + wob, y);
       ctx.lineTo(g.x - GATE_DX + wob, y - POLE_H); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(g.x + GATE_DX + wob, y);
@@ -765,11 +775,11 @@
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       {
         // flag panel with the numeral — green once tapped into the plan
-        ctx.fillStyle = inPlan ? '#35c795' : (g.bloom > 0 ? TCOL : '#22303c');
+        ctx.fillStyle = inPlan ? PAL.man : (g.bloom > 0 ? TCOL : PAL.chip);
         ctx.globalAlpha = !inPlan && g.bloom > 0 ? 0.5 + 0.5 * g.bloom : 1;
         ctx.fillRect(g.x - GATE_DX, fy + 2 + wob * 0.5, GATE_DX * 2, 18);
         ctx.globalAlpha = 1;
-        ctx.fillStyle = (inPlan || g.bloom > 0) ? '#0d141a' : '#cfd8e4';
+        ctx.fillStyle = (inPlan || g.bloom > 0) ? '#0d141a' : PAL.chipInk;
         ctx.font = '700 14px Andika, monospace';
         ctx.fillText(g.v, g.x, fy + 11 + wob * 0.5);
         // order dot — the sequence position in amber
@@ -804,7 +814,7 @@
       ctx.lineTo(W, SLOPE_H - camY); ctx.lineTo(0, SLOPE_H - camY);
       ctx.fill();
       // soft contours
-      ctx.strokeStyle = 'rgba(184,200,220,.35)'; ctx.lineWidth = 2;
+      ctx.strokeStyle = PAL.slopeLine; ctx.lineWidth = 2;
       for (let i = 1; i < SLOPE_LEN * 4; i++) {
         const y = i * H * 0.25 - camY;
         if (y < -20 || y > H + 20) continue;
@@ -817,12 +827,12 @@
       for (const t of trees) {
         const y = t.y - camY;
         if (y < -40 || y > H + 40) continue;
-        ctx.fillStyle = '#22303c';
+        ctx.fillStyle = PAL.tree;
         ctx.beginPath();
         ctx.moveTo(t.x, y - 26 * t.s);
         ctx.lineTo(t.x - 11 * t.s, y); ctx.lineTo(t.x + 11 * t.s, y);
         ctx.fill();
-        ctx.fillStyle = 'rgba(221,231,242,.8)';
+        ctx.fillStyle = PAL.treeSnow;
         ctx.beginPath();
         ctx.moveTo(t.x, y - 26 * t.s);
         ctx.lineTo(t.x - 6 * t.s, y - 12 * t.s); ctx.lineTo(t.x + 6 * t.s, y - 12 * t.s);
@@ -831,14 +841,14 @@
       // finish rise at the bottom — a place to stop, not a snowdrift penalty
       const dy = SLOPE_H - camY;
       if (dy > -80 && dy < H + 80) {
-        ctx.fillStyle = '#eef4fa';
+        ctx.fillStyle = PAL.snowHi;
         ctx.beginPath(); ctx.ellipse(W / 2, dy - 120, W * 0.3, 46, 0, Math.PI, 0); ctx.fill();
       }
       // best-so-far pennant marker
       if (bestY) {
         const y = bestY - camY;
         if (y > -30 && y < H + 30) {
-          ctx.strokeStyle = '#8fa8b8'; ctx.lineWidth = 2;
+          ctx.strokeStyle = PAL.inkSoft; ctx.lineWidth = 2;
           ctx.beginPath(); ctx.moveTo(W - 26, y); ctx.lineTo(W - 26, y - 26); ctx.stroke();
           ctx.fillStyle = TCOL;
           ctx.beginPath(); ctx.moveTo(W - 26, y - 26);
@@ -849,7 +859,7 @@
       if ((EQ ? routeReady() : plan.length) && stage === 'plan') {
         const pts = EQ ? [startPt()].concat(members.map(g => ({ x: g.x, y: g.y })))
                        : planPts();
-        ctx.strokeStyle = 'rgba(34,48,60,.5)'; ctx.lineWidth = 2;
+        ctx.strokeStyle = PAL.dash + '.5)'; ctx.lineWidth = 2;
         ctx.setLineDash([7, 7]);
         ctx.beginPath();
         ctx.moveTo(pts[0].x, pts[0].y - camY);
@@ -877,7 +887,7 @@
       ctx.font = '700 15px Andika, monospace';
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
       const t = '×' + TABLE, tw = ctx.measureText(t).width + 22;
-      ctx.fillStyle = 'rgba(16,20,24,.6)';
+      ctx.fillStyle = PAL.btn;
       ctx.beginPath(); ctx.roundRect(10, 10, tw, 26, 13); ctx.fill();
       ctx.fillStyle = TCOL; ctx.fillText(t, 21, 24);
     }
@@ -890,15 +900,15 @@
       return { x: cw * i + cw / 2, y: H - TRAY_H / 2 };
     }
     function drawTray() {
-      ctx.fillStyle = 'rgba(16,20,24,.55)';
+      ctx.fillStyle = PAL.tray;
       ctx.fillRect(0, H - TRAY_H, W, TRAY_H);
-      ctx.strokeStyle = 'rgba(127,178,165,.25)'; ctx.lineWidth = 1;
+      ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(0, H - TRAY_H); ctx.lineTo(W, H - TRAY_H); ctx.stroke();
       for (const it of ITEMS) {
         const home = itemHome(it.k);
-        ctx.fillStyle = '#1c2732';
+        ctx.fillStyle = PAL.chip;
         ctx.beginPath(); ctx.roundRect(home.x - 34, home.y - 34, 68, 68, 12); ctx.fill();
-        ctx.strokeStyle = 'rgba(127,178,165,.35)'; ctx.lineWidth = 1.5; ctx.stroke();
+        ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1.5; ctx.stroke();
         if (worn[it.k] || (carried && carried.k === it.k) ||
             returning.some(r => r.k === it.k)) continue;
         drawItem(it.k, home.x, home.y, 1.4);
@@ -1334,20 +1344,20 @@
             const hop = ready ? Math.max(0, Math.sin(glowT * 7)) * 5 : 0;
             drawSkier(s.x + shk, s.y - camY - hop, 1,
               { pose: 'ski', hat: true, goggles: true, skis: true, lean: 0,
-                skiCol: ready ? '#35c795' : AMBER });
+                skiCol: ready ? PAL.man : AMBER });
             /* the GO pennant — rides the screen edge, always visible
                once a route exists, wherever the camera is */
             if (ready) {
               const gb = { x: W - 46, y: H - (EQ ? BANK_H + 46 : 46) };
               const pl2 = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
-              ctx.fillStyle = 'rgba(16,20,24,.75)';
+              ctx.fillStyle = PAL.btn;
               ctx.beginPath(); ctx.arc(gb.x, gb.y, 30, 0, 7); ctx.fill();
               ctx.strokeStyle = 'rgba(224,165,58,' + (0.35 + 0.45 * pl2) + ')';
               ctx.lineWidth = 2; ctx.stroke();
-              ctx.strokeStyle = '#cfd8e4'; ctx.lineWidth = 2.5;
+              ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2.5;
               ctx.beginPath(); ctx.moveTo(gb.x - 8, gb.y + 12);
               ctx.lineTo(gb.x - 8, gb.y - 14); ctx.stroke();
-              ctx.fillStyle = '#35c795';
+              ctx.fillStyle = PAL.man;
               ctx.beginPath(); ctx.moveTo(gb.x - 8, gb.y - 14);
               ctx.lineTo(gb.x + 13, gb.y - 8);
               ctx.lineTo(gb.x - 8, gb.y - 2); ctx.fill();
@@ -1355,7 +1365,7 @@
             /* the slope continues below — a soft chevron says so */
             if (camY < SLOPE_H - H - 10) {
               const a = 0.3 + 0.25 * Math.sin(glowT * 3);
-              ctx.strokeStyle = 'rgba(34,48,60,' + a + ')';
+              ctx.strokeStyle = PAL.dash + a + ')';
               ctx.lineWidth = 4; ctx.lineCap = 'round';
               ctx.beginPath();
               const cy = H - (EQ ? BANK_H + 34 : 34);
@@ -1413,7 +1423,7 @@
           ctx.arc(f.x, f.y - camY, 10 + (1 - f.t) * 26, 0, 7); ctx.stroke();
         }
         if (DEBUG) {
-          ctx.fillStyle = 'rgba(34,48,60,.95)';   // dark on the snow
+          ctx.fillStyle = PAL.dash + '.95)';   // ink on the snow
           ctx.font = '11px monospace';
           ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
           ctx.fillText(stage +

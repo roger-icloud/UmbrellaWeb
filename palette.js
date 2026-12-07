@@ -26,6 +26,11 @@
     dust: 'rgba(190,200,180,', cloud: 'rgba(200,215,228,.16)',
     blade: '#7fb2a5', anchor: 'rgba(53,199,149,',
     btn: 'rgba(20,28,36,.5)', btnEdge: '#3a4a58',
+    snow: '#dde7f2', snowSh: '#b8c8dc', snowHi: '#eef4fa',
+    tree: '#22303c', treeSnow: 'rgba(221,231,242,.8)',
+    chip: '#22303c', chipEdge: 'rgba(127,178,165,.5)', chipInk: '#dde7f2',
+    slopeLine: 'rgba(184,200,220,.35)', dash: 'rgba(34,48,60,',
+    ink: '#cfd8e4', inkSoft: '#8fa8b8',
   });
   if (!DARK) Object.assign(PAL, {
     page: '#f2f2f0', sky: '#d8e7f2', ground: '#c4d6ae',
@@ -38,6 +43,11 @@
     dust: 'rgba(140,125,95,', cloud: 'rgba(255,255,255,.85)',
     blade: '#4f9382', anchor: 'rgba(47,174,85,',
     btn: 'rgba(255,255,255,.6)', btnEdge: '#c9c2b2',
+    snow: '#f7fafc', snowSh: '#c3d3e0', snowHi: '#ffffff',
+    tree: '#33503f', treeSnow: 'rgba(255,255,255,.9)',
+    chip: '#ffffff', chipEdge: 'rgba(90,110,125,.45)', chipInk: '#26313c',
+    slopeLine: 'rgba(120,150,175,.30)', dash: 'rgba(90,110,125,',
+    ink: '#26313c', inkSoft: '#5f6e7a',
   });
 
   /* Cuisenaire rods, 1–10, plus house extras 11 teal / 12 violet.
@@ -52,7 +62,7 @@
     ['hsl(330,62%,56%)', 'hsl(330,55%,42%)', 'hsl(330,50%,30%)', '#ffffff'],
     ['hsl(48,95%,52%)',  'hsl(44,88%,40%)',  'hsl(40,75%,28%)',  'rgba(30,38,46,.95)'],
     ['hsl(152,72%,26%)', 'hsl(152,68%,18%)', 'hsl(152,60%,12%)', '#ffffff'],
-    ['hsl(0,0%,17%)',    'hsl(0,0%,7%)',    'hsl(0,0%,0%)',    '#ffffff'],
+    ['hsl(0,0%,30%)',    'hsl(0,0%,18%)',   'hsl(0,0%,6%)',    '#ffffff'],
     ['hsl(27,52%,32%)',  'hsl(26,48%,23%)',  'hsl(25,45%,15%)',  '#ffffff'],
     ['hsl(212,78%,38%)', 'hsl(212,72%,28%)', 'hsl(212,65%,19%)', '#ffffff'],
     ['hsl(32,95%,50%)',  'hsl(28,90%,38%)',  'hsl(24,80%,27%)',  'rgba(30,38,46,.95)'],
@@ -61,7 +71,10 @@
   ];
   window.tableColour = function (t) {
     const i = Math.max(1, Math.min(12, t | 0));
-    if (DARK) {
+    /* dark mode keeps the drifted rainbow throughout; daylight uses
+       true rods for 1–10 — and, per Roger 2026-12-07, the rainbow
+       for 11 and 12 as well (rods stop at ten) */
+    if (DARK || i >= 11) {
       const h = (i * 31 + 200) % 360;
       return {
         a: 'hsl(' + h + ',62%,56%)', b: 'hsl(' + h + ',55%,42%)',

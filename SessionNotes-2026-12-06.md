@@ -418,3 +418,29 @@
   run finishes quiet; first-time clean run still jumps. No console
   exceptions. Harness caution: taps during the camera's glide can miss
   — wait for the settle; children are slower than the harness anyway.
+
+## 2026-12-07 09:20 — light mode: the week's programme begins
+- Roger's overnight principles: flagpoles not flowers (simplicity);
+  flags without machinery for now; the skier assessment is the final
+  accolade confirming solid table knowledge; light colour all over in
+  the Cuisenaire code. Today: light mode sorted, dark as an option,
+  all screens following a single pattern in one file. Then flagpoles
+  in the overlay, the task→flag flow, local guest/user logging,
+  adaptivity, hints.
+- Foundation already existed from the weekend: `palette.js` — light
+  default, `?dark` keeps the night; Cuisenaire rods 1–10 with
+  per-flag edge colour and numeral ink. The white solution Roger half
+  remembered: pure white cloth + charcoal border — "honest white
+  rather than dirtied off-white; the border carries the shape on pale
+  sky" (commit 05275b8). Rod 7 was already dark grey, now lightened
+  further to read clearly as grey. 11/12 use the rainbow formula in
+  both modes (Roger: rods stop at ten).
+- palette.js extended with a winter section (snow, tree, chip, tray,
+  dash…); skier.html migrated as first consumer beyond the flag files:
+  banners now gradient rod cloth with edge stroke, socket always a
+  pale chip (an empty dark socket vanished into the black-7 cloth),
+  trees dark green in daylight, bank/tray warm paper, chips white.
+- Verified: light and dark plan stages, light dressing room, clean
+  run completes with celebrate pose, zero console exceptions.
+- Still unmigrated: the other activity screens (index, tilt, snake,
+  honeycomb, patterns) — migration continues screen by screen.

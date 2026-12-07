@@ -490,3 +490,12 @@ visibility second.
   the fallen banner mid-run is unmistakable.
 - PARKED: "moving rocks into course" — awaiting Roger's clarification
   (rocks as visual obstacles?).
+
+## 2026-12-07 10:40 — rounding the banners
+Roger: can the skier travel ROUND banners, with a more extreme lean?
+Yes — passing through solid cloth was the weak spot. The routing line
+now swings to the outside of each banner (away from centre, at the
+extreme of the swing, clear of the poles by hw+16) and LEAN_K = 1.7
+deepens the carve. Gate clamps now respect each banner's real width so
+nothing hangs offscreen. Verified on ×11: clean run completes, the
+carve around 11×11=121 reads as a proper slalom turn.

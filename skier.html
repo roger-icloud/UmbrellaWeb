@@ -76,6 +76,7 @@
     const CLOTH_H = 34;         // banner cloth: one line — 3×7=patch
     const EQ_FONT = 15;         // equation font size (clarity dial)
     const ACTIVE_SC = 1.18;     // the question being asked grows a little
+    const LEAN_K = 1.7;         // carve lean: amplitude is the message
     const ZIG = 0.27;           // slalom sway half-amplitude (× W)
     const SKI_SPEED = 250;      // px/s along the plan
     const LOOKAHEAD = 52;       // steering lookahead along the path
@@ -159,6 +160,12 @@
         members.push(g); gates.push(g);
       });
       if (EQ) {
+        /* wide banners (×11) must not hang offscreen — clamp with the
+           banner's own half-width, and leave room to round the outside */
+        for (const g of members) {
+          const hw = bannerLayout(g).hw + 6;
+          g.x = Math.min(W - hw - 4, Math.max(hw + 4, g.x));
+        }
         if (!answers.length) initAnswers();
         for (const g of members) {
           const a = priorAnswers.get(g.v);
@@ -531,7 +538,15 @@
     function eqCourse() {
       const pts = [startPt()];
       const through = [];
-      for (const g of members) { pts.push({ x: g.x, y: g.y }); through.push(g); }
+      for (const g of members) {
+        /* round the banner on the outside — away from the course
+           centre, at the extreme of the swing — never through cloth */
+        const lay = bannerLayout(g);
+        const side = g.x >= W / 2 ? 1 : -1;
+        const rx = Math.min(W - 30, Math.max(30, g.x + side * (lay.hw + 16)));
+        pts.push({ x: rx, y: g.y + 8 });
+        through.push(g);
+      }
       pts.push(finishPt());
       return { pts, end: 'finish', through, wrongAt: -1 };
     }
@@ -630,7 +645,7 @@
       }
       const hl = Math.hypot(r.heading.x, r.heading.y) || 1;
       r.heading.x /= hl; r.heading.y /= hl;
-      r.lean += (r.heading.x * 1.2 - r.lean) * Math.min(1, 5 * dt);
+      r.lean += (r.heading.x * LEAN_K - r.lean) * Math.min(1, 5 * dt);
       r.pos.x += r.heading.x * r.speed * dt;
       r.pos.y += r.heading.y * r.speed * dt;
       /* no forward progress for a few seconds = a lost line — he coasts

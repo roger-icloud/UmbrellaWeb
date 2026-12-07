@@ -1677,8 +1677,12 @@
       ctx.fillStyle = sFill; ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
+      /* ink mirrors the fill's ownership logic — the bare ternary
+         misreads in single-table mode (spawned.sn is -1, truthy, so
+         the ink came from an undefined table2 and fell back to rod 1) */
       if (sc > 0.2) numeral(spawned.value, x, y, segD * 0.34 * sc,
-        segInk(spawned.sn ? table2 : table));
+        own ? segInk(spawned.sn ? table2 : table)
+          : duo ? '#fff' : segInk(table));
       ctx.globalAlpha = 1;
     }
 

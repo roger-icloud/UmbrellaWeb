@@ -31,6 +31,12 @@
     chip: '#22303c', chipEdge: 'rgba(127,178,165,.5)', chipInk: '#dde7f2',
     slopeLine: 'rgba(184,200,220,.35)', dash: 'rgba(34,48,60,',
     ink: '#cfd8e4', inkSoft: '#8fa8b8',
+    inkMid: '#aab8c4', surf: '#1a2430', surfEdge: '#2c3e50',
+    surfHi: '#243244', veil: 'rgba(16,20,24,.94)',
+    headChip: 'rgba(16,20,24,.55)',
+    litEdge: '#3d5f84', litGlow: 'rgba(77,163,255,.08)',
+    bookBg: 'rgba(20,26,33,.85)', bookEdge: '#2a3540',
+    tipEdge: '#3a4a58',
   });
   if (!DARK) Object.assign(PAL, {
     page: '#f2f2f0', sky: '#d8e7f2', ground: '#c4d6ae',
@@ -48,6 +54,12 @@
     chip: '#ffffff', chipEdge: 'rgba(90,110,125,.45)', chipInk: '#26313c',
     slopeLine: 'rgba(120,150,175,.30)', dash: 'rgba(90,110,125,',
     ink: '#26313c', inkSoft: '#5f6e7a',
+    inkMid: '#4d5a66', surf: '#ffffff', surfEdge: '#ddd6c8',
+    surfHi: '#ffffff', veil: 'rgba(242,242,240,.94)',
+    headChip: 'rgba(255,255,255,.65)',
+    litEdge: '#4a7cb0', litGlow: 'rgba(74,124,176,.10)',
+    bookBg: 'rgba(255,255,255,.85)', bookEdge: '#ddd6c8',
+    tipEdge: '#ddd6c8',
   });
 
   /* Cuisenaire rods, 1–10, plus house extras 11 teal / 12 violet.
@@ -92,6 +104,14 @@
      overwrite the bare global (snake-puzzle does), so anything shared
      (anim.js) must read the rod shades here instead */
   PAL.tableColour = window.tableColour;
+
+  /* DOM pages (index, intro, rationale…) read CSS custom properties
+     instead of canvas literals — every PAL key becomes --pal-<key>
+     on the root, set the moment this script runs so there is no
+     flash of the wrong coat */
+  for (const k in PAL)
+    if (typeof PAL[k] === 'string')
+      document.documentElement.style.setProperty('--pal-' + k, PAL[k]);
 
   function paintChrome() {
     document.documentElement.style.background = PAL.page;

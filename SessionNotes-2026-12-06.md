@@ -620,3 +620,14 @@ read table2 — undefined — and PAL.tableColour(NaN) clamps to rod 1.
 The fill never hit it (its ownership logic is structured). Ink now
 mirrors the fill exactly. Board verified rendering: rods, dashed
 blanks, white numerals, in both modes.
+
+## 2026-12-07 13:15 — front door, superficial colour pass
+Roger qualified the index migration: colours only, animations left.
+palette.js now emits every PAL key as a CSS custom property
+(--pal-<key>) on the root — the pattern for all DOM pages (intro,
+rationale, help, feedback when their turn comes). Generic chrome keys
+added to both modes: inkMid, surf/surfEdge/surfHi, veil, headChip,
+litEdge/litGlow, bookBg/bookEdge, tipEdge — dark values are index's
+exact legacy literals. index.html migrated; demo iframes still show
+night games inside (the unmigrated activities) — expected, they pale
+as each game migrates.

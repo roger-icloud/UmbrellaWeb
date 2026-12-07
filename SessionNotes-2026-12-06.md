@@ -674,3 +674,22 @@ sawn-off pole, neutral green until the record exists to colour it.
 Repointed to progress-flags.html. The snake menu glyph stays — a
 burger is no more legible to a child and costs the family its
 character; Roger agreed.
+
+## 2026-12-07 evening — the recording design, aired and clarified
+The guest record shape agreed in discussion (no code yet): per-table
+runs/clear/last/decoys (levels, not boolean — near-miss distractors
+earn their place as fluency deepens) plus per-fact rolling medians
+(intervals capped ~20s) for blind-spot detection. Principles:
+- clear = zero hints AND zero refusals; the flag rises on clear alone
+- fluency self-referenced (child vs own median), never a clock
+- measurement is within-activity only; cross-activity comparison is
+  the skier's job (nearest pure recall) — no currency conversion
+- distortions are systematic (tilt dexterity, honeycomb lamp), so
+  internal comparisons survive them; the stakes forgive imprecision
+  since adaptivity only ever offers more practice, never judgement
+- per-activity exceptions: patterns out of scope (exploration),
+  tilt-ball out (factors), tilt snake may lack true refusals,
+  honeycomb lens IS the hint signal, multi-table rounds credit
+  clear per table
+Build order agreed: writes first (invisible), overlay reading second,
+adaptivity last. Roger signs off hoping for flags flying tomorrow.

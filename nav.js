@@ -191,13 +191,13 @@
   pennantBtn.setAttribute('aria-label', 'Your pennants');
   pennantBtn.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round">' +
-    '<path d="M8 4.5v16.5" stroke="#7a8fa0" stroke-width="2.2"/>' +
-    '<circle cx="8" cy="3.6" r="1.7" fill="#7a8fa0"/>' +
+    '<path d="M7 4.5v16.5" stroke="#7a8fa0" stroke-width="2.2"/>' +
+    '<circle cx="7" cy="3.6" r="1.7" fill="#7a8fa0"/>' +
     /* the cloth mid-flap: top and bottom edges ripple together, the
        fly end a touch lower as a waving cloth falls (Roger's
        reference, 2026-12-07) */
-    '<path d="M8 5.2 C 11 3.9, 12.5 6.6, 15.5 5.4 C 17.3 4.7, 18.6 5.1, 20 5.9' +
-    ' L 20 12.1 C 18.6 11.3, 17.3 10.9, 15.5 11.6 C 12.5 12.8, 11 10.1, 8 11.4 Z"' +
+    '<path d="M7 4.6 C 11 3.2, 13 6.6, 16.5 5.2 C 18.3 4.5, 19.8 5, 21 5.8' +
+    ' L 21 15.2 C 19.8 14.4, 18.3 13.9, 16.5 14.6 C 13 16, 11 12.8, 7 14.2 Z"' +
     ' fill="hsl(150,62%,50%)" stroke="hsl(150,45%,35%)" stroke-width="0.8"/></svg>';
 
   /* overlay created up front (cheap div); the flagpole page itself is

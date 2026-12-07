@@ -647,3 +647,11 @@ parses colour strings through a scratch canvas. Claimed-cell
 numerals: white fill + dark outline in light (they straddle pale and
 cloth halves); the dimming veils fade toward page colour in both
 modes rather than always to black.
+
+## 2026-12-07 13:45 — hex games migrated; all six activities daylight
+Tables Twist and Honeycomb onto the palette. Honeycomb's lens
+inversion is mode-adapted: dark inverts members to black-on-white,
+daylight inverts to pale-on-dark (the same grammar, the board being
+pale). Open question for Roger's eye: found-cell numerals on pale
+rods (lime ×3, yellow ×5) — coded to use rod ink, but verify on a
+real device whether they render dark as intended.

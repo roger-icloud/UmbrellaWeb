@@ -506,3 +506,9 @@ foreground only after the turn. Implemented as a redraw pass: banners
 whose base line is downhill of the skier (and within horizontal
 overlap) draw over him. Arithmetic content is the focus, skiing the
 smuggling — visual honesty is owed to the skiing, not its physics.
+
+## 2026-12-07 10:58 — no cheating: a shoulder beside each banner
+Roger caught the skier cutting inside the fourth banner — corner-cutting
+steering. The routing line now carries two points per banner, a short
+straight shoulder beside the cloth (y−18 to y+24), so even the cut
+line stays honest. Layering confirmed good (Roger).

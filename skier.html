@@ -543,8 +543,11 @@
            centre, at the extreme of the swing — never through cloth */
         const lay = bannerLayout(g);
         const side = g.x >= W / 2 ? 1 : -1;
-        const rx = Math.min(W - 30, Math.max(30, g.x + side * (lay.hw + 16)));
-        pts.push({ x: rx, y: g.y + 8 });
+        const rx = Math.min(W - 30, Math.max(30, g.x + side * (lay.hw + 14)));
+        /* two points per banner — a short straight shoulder beside the
+           cloth — so corner-cutting steering still rounds it honestly */
+        pts.push({ x: rx, y: g.y - 18 });
+        pts.push({ x: rx, y: g.y + 24 });
         through.push(g);
       }
       pts.push(finishPt());

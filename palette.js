@@ -21,7 +21,7 @@
     peg: '#5a6f80', rim: '#6b7d8c', hub: '#46545f', spoke: '#8ea0ae',
     ring: '#8ea0ae', iron: '#3a4450', ironCap: '#4d5a68',
     rope: '#b89a6a', man: '#5df2bb', carry: 'rgba(53,199,149,.8)',
-    tray: 'rgba(22,33,28,.85)', trayText: '#5f6e7c',
+    tray: 'rgba(22,33,28,1)', trayText: '#5f6e7c',
     halo: 'rgba(255,255,255,', breath: 'rgba(190,215,225,',
     dust: 'rgba(190,200,180,', cloud: 'rgba(200,215,228,.16)',
     blade: '#7fb2a5', anchor: 'rgba(53,199,149,',
@@ -38,7 +38,7 @@
     peg: '#7d8a94', rim: '#8b9aa6', hub: '#5f6e7a', spoke: '#cbd4da',
     ring: '#7d8b96', iron: '#4c5661', ironCap: '#5f6c78',
     rope: '#8f7346', man: '#34c759', carry: 'rgba(52,199,89,.85)',
-    tray: 'rgba(233,229,221,.92)', trayText: '#6e675a',
+    tray: 'rgba(233,229,221,1)', trayText: '#6e675a',
     halo: 'rgba(60,72,82,', breath: 'rgba(120,150,170,',
     dust: 'rgba(140,125,95,', cloud: 'rgba(255,255,255,.85)',
     blade: '#4f9382', anchor: 'rgba(47,174,85,',
@@ -73,7 +73,11 @@
     const i = Math.max(1, Math.min(12, t | 0));
     /* dark mode keeps the drifted rainbow throughout; daylight uses
        true rods for 1–10 — and, per Roger 2026-12-07, the rainbow
-       for 11 and 12 as well (rods stop at ten) */
+       for 11 and 12 as well (rods stop at ten). Dark-mode 7 is the
+       exception: the rod's dark grey cloth, edged light grey */
+    if (DARK && i === 7)
+      return { a: 'hsl(0,0%,30%)', b: 'hsl(0,0%,18%)',
+               edge: 'hsl(0,0%,72%)', ink: '#ffffff' };
     if (DARK || i >= 11) {
       const h = (i * 31 + 200) % 360;
       return {

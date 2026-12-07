@@ -444,3 +444,23 @@
   run completes with celebrate pose, zero console exceptions.
 - Still unmigrated: the other activity screens (index, tilt, snake,
   honeycomb, patterns) — migration continues screen by screen.
+
+## 2026-12-07 09:50 — one-line banners, difficulty-shaped course
+Roger's refinements after seeing light mode:
+- Banners now carry the whole formula on one conventional line —
+  "3×7=" then the answer patch inline. The patch is a slightly lighter
+  shade of the cloth (HSL arithmetic — every palette colour is an hsl
+  string), no border, no dash; the patch alone is the invitation.
+  EQ_FONT is a tunable for clarity. The active question's banner grows
+  a little (ACTIVE_SC 1.18) about its socket, so the socket never
+  moves under the finger.
+- Dark mode 7 is now the rod's dark grey cloth with a light grey edge
+  (Roger); other dark tables keep the drifted rainbow.
+- Course variation: spacing jitter nearly doubled; turn amplitude now
+  narrows as the multiplicand climbs — the harder the question, the
+  tighter the turn (Roger's idea, physics willing).
+- Found while verifying: the bank tray was alpha-blended in both
+  modes, so banners passing behind it ghosted through as stray
+  rectangles. Both trays now opaque — a shelf occludes.
+- Verified: light/dark plan stages, clean run completes, zero console
+  exceptions. palette.js cache-buster now ?v=4 everywhere.

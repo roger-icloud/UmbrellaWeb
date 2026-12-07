@@ -72,7 +72,9 @@
     const POLE_H = 42;          // numeral pole height
     const EQ_DX = 46;           // half-span of an equation banner's poles
     const EQ_PH = 62;           // equation banner pole height
-    const CLOTH_H = 46;         // banner cloth: equation row + answer socket
+    const CLOTH_H = 34;         // banner cloth: one line — 3×7=patch
+    const EQ_FONT = 15;         // equation font size (clarity dial)
+    const ACTIVE_SC = 1.18;     // the question being asked grows a little
     const ZIG = 0.20;           // slalom sway half-amplitude (× W)
     const SKI_SPEED = 250;      // px/s along the plan
     const LOOKAHEAD = 52;       // steering lookahead along the path
@@ -139,11 +141,15 @@
       mults.forEach((mult, ix) => {
         const spacing = (y1 - y0) / Math.max(1, mults.length - 1);
         const y = y0 + (y1 - y0) * ix / Math.max(1, mults.length - 1) +
-                  (ix ? (rnd() - 0.5) * spacing * 0.24 : 0);
+                  (ix ? (rnd() - 0.5) * spacing * 0.44 : 0);
         let side = ix % 2 ? 1 : -1;
         if (rnd() < 0.3) side = prevSide;      // sometimes the line holds its side
         prevSide = side;
-        const x = W / 2 + side * ZIG * W * (0.45 + 0.95 * rnd());
+        /* the harder the question, the tighter the turn — amplitude
+           narrows as the multiplicand climbs */
+        const hardF = (mult - 1) / 11;
+        const amp = (0.45 + 0.95 * rnd()) * (1 - 0.42 * hardF);
+        const x = W / 2 + side * ZIG * W * amp;
         const g = { x: Math.min(W - 70, Math.max(70, x)), y,
                     v: TABLE * mult, mult, member: true,
                     bloom: 0, wobble: 0, pop: 0, answer: null,
@@ -403,8 +409,22 @@
       return { x: W / 2 + (col - 2) * step,
                y: H - BANK_H + 24 + row * 34 };
     }
+    /* one-line banner geometry, shared by drawing and hit-testing:
+       "3×7=" then the answer patch, centred as a unit */
+    function bannerLayout(g) {
+      ctx.font = '700 ' + EQ_FONT + 'px Andika, monospace';
+      const eq = g.mult + '×' + TABLE + '=';
+      const tw = ctx.measureText(eq).width;
+      const PW = 28, GAP = 5;
+      const total = tw + GAP + PW;
+      const x0 = -total / 2;
+      const midY = -EQ_PH + CLOTH_H / 2 + 3.5;
+      return { eq, x0, tw, PW, GAP, midY,
+               sockX: x0 + tw + GAP + PW / 2, sockY: midY };
+    }
     function answerSocket(g) {
-      return { x: g.x, y: g.y - EQ_PH + 34 };   // socket centre in the cloth
+      const lay = bannerLayout(g);
+      return { x: g.x + lay.sockX, y: g.y + lay.sockY };
     }
     function correctAnswer(g) {
       return !!(g.answer && g.answer.v === g.v);
@@ -688,6 +708,16 @@
     }
 
     /* ---------- drawing ---------- */
+    /* a paler shade of the cloth colour — for the answer patch. Every
+       palette colour is an hsl() string, so mixing is arithmetic */
+    function lightenHSL(col, f) {
+      const m = /hsl\(([\d.]+),([\d.]+)%,([\d.]+)%\)/.exec(col);
+      if (!m) return col;
+      let l = +m[3];
+      l = l >= 85 ? l - 14 : l + (100 - l) * f;
+      return 'hsl(' + m[1] + ',' + m[2] + '%,' +
+             Math.max(0, Math.min(100, l)) + '%)';
+    }
     /* an equation banner: the formal question IS the cloth slung
        between two poles, in the table's colour — one day a mixed
        mountain can carry neighbourhoods of different colours. A wrong
@@ -699,14 +729,22 @@
       ctx.save();
       ctx.translate(g.x + wob, y);
       ctx.rotate(tilt);
+      const lay = bannerLayout(g);
+      const isActiveNow = members.indexOf(g) === activeIndex &&
+        (stage === 'plan' || (stage === 'hold' && !holdOK));
+      /* the question being asked grows a little, about its socket —
+         so the socket's world position never moves under the finger */
+      if (isActiveNow) {
+        ctx.translate(lay.sockX, lay.sockY);
+        ctx.scale(ACTIVE_SC, ACTIVE_SC);
+        ctx.translate(-lay.sockX, -lay.sockY);
+      }
       ctx.strokeStyle = PAL.blade; ctx.lineWidth = 3; ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(-EQ_DX, 0); ctx.lineTo(-EQ_DX, -EQ_PH); ctx.stroke();
       ctx.beginPath(); ctx.moveTo(EQ_DX, 0); ctx.lineTo(EQ_DX, -EQ_PH); ctx.stroke();
       const top = -EQ_PH, sag = 3.5;
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      const isActive = members.indexOf(g) === activeIndex &&
-        (stage === 'plan' || (stage === 'hold' && !holdOK));
-      if (isActive) {
+      if (isActiveNow) {
         const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
         ctx.strokeStyle = 'rgba(224,165,58,' + (0.45 + 0.4 * pl) + ')';
         ctx.lineWidth = 3;
@@ -728,25 +766,21 @@
       ctx.closePath(); ctx.fill();
       ctx.strokeStyle = TC.edge; ctx.lineWidth = 1.5; ctx.stroke();
       ctx.globalAlpha = 1;
+      /* one conventional line: 3×7= then a slightly lighter patch
+         carrying the answer — no border, the patch is the invitation */
       ctx.fillStyle = TC.ink;
-      ctx.font = '700 12px Andika, monospace';
-      ctx.fillText(g.mult + '×' + TABLE, 0, top + 13 + sag);   // 3×7 — the table is the constant
-      // answer socket — dashed invitation until filled
-      const sy = top + 34 + sag;
-      /* the socket is a pale chip whatever the cloth — an empty one
-         would vanish into a dark rod otherwise */
-      ctx.fillStyle = PAL.chip;
-      ctx.beginPath(); ctx.roundRect(-18, sy - 9, 36, 18, 5); ctx.fill();
-      if (!g.answer) {
-        ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1.5;
-        ctx.setLineDash([4, 3]);
-        ctx.beginPath(); ctx.roundRect(-18, sy - 9, 36, 18, 5); ctx.stroke();
-        ctx.setLineDash([]);
-      }
+      ctx.font = '700 ' + EQ_FONT + 'px Andika, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(lay.eq, lay.x0, lay.midY + 1);
+      ctx.textAlign = 'center';
+      const px = lay.sockX, py = lay.sockY;
+      ctx.fillStyle = lightenHSL(TC.a, 0.45);
+      ctx.beginPath(); ctx.roundRect(px - lay.PW / 2, py - 9, lay.PW, 18, 5); ctx.fill();
       if (g.answer) {
-        ctx.fillStyle = PAL.chipInk;
-        ctx.font = '700 14px Andika, monospace';
-        ctx.fillText(g.answer.v, 0, sy + 1);
+        const lm = /hsl\([\d.]+,[\d.]+%,([\d.]+)%\)/.exec(TC.a);
+        ctx.fillStyle = (lm && +lm[1] < 45) ? '#ffffff' : 'hsl(210,20%,22%)';
+        ctx.font = '700 ' + EQ_FONT + 'px Andika, monospace';
+        ctx.fillText(g.answer.v, px, py + 1);
       }
       if (g.pop > 0) {
         ctx.strokeStyle = 'rgba(224,165,58,' + g.pop + ')';

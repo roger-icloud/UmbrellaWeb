@@ -582,3 +582,10 @@ Prominence is an EVENT, not geography — tiers rejected (a back row is
 a permanent demotion; the bow is a moment). Tap a pole to raise its
 flag a notch; tap elsewhere for the next arrival. School order stays
 in the suggest vocabulary, not the geography.
+
+## 2026-12-07 12:10 — simpler: reveal then numerical insertion
+Roger, gently: "please don't be offended but I prefer simple" — the
+bow is gone. The ceremony is now: gradual front-centre reveal, then a
+glide to take its place in NUMERICAL order as the company shuffles
+aside. (Lesson for the notepad: audition elaborations before building
+them; simple first passes.)

@@ -136,7 +136,9 @@ function frame(now) {
   const n = company.length + (newcomer && newcomer.phase === 'join' ? 1 : 0);
 
   /* company members ease toward their slots — the shuffle is the easing */
-  company.forEach((p, i) => {
+  company.forEach((p, i0) => {
+    let i = i0;
+    if (newcomer && newcomer.phase === 'join' && p.table > newcomer.table) i++;
     const tx = slotX(i, Math.max(company.length, n));
     p.cx = p.cx ? p.cx + (tx - p.cx) * Math.min(1, dt * 2.4) : tx;
     const table = p.table;
@@ -153,26 +155,22 @@ function frame(now) {
       const a = Math.min(1, newcomer.t / REVEAL_S);
       drawPoleAt(W / 2, groundY(W / 2) + H * 0.05, CENTRE_SC, 0.04, tc,
                  newcomer.table, t, 0, a);
-      if (newcomer.t >= REVEAL_S) { newcomer.phase = 'bow'; newcomer.t = 0; }
-    } else if (newcomer.phase === 'bow') {
-      /* two nods forward — the company's newest member takes its bow */
-      const bt = newcomer.t / BOW_S;
-      const tilt = Math.sin(bt * Math.PI * 2) * BOW_TILT * (1 - bt * 0.4);
-      drawPoleAt(W / 2, groundY(W / 2) + H * 0.05, CENTRE_SC, 0.04, tc,
-                 newcomer.table, t, tilt, 1);
-      if (newcomer.t >= BOW_S + HOLD_S) {
+      if (newcomer.t >= REVEAL_S + HOLD_S) {
         newcomer.phase = 'join'; newcomer.t = 0; newcomer.sx = W / 2;
       }
     } else if (newcomer.phase === 'join') {
       const e = Math.min(1, newcomer.t / JOIN_S);
       const ee = e * e * (3 - 2 * e);
-      const tx = slotX(company.length, company.length + 1);
+      /* takes its place in numerical order — the company shuffles
+         sideways to make room */
+      const ins = company.filter(p => p.table < newcomer.table).length;
+      const tx = slotX(ins, company.length + 1);
       const x = newcomer.sx + (tx - newcomer.sx) * ee;
       const sc = CENTRE_SC + (1 - CENTRE_SC) * ee;
       const gy = groundY(x) + H * 0.05 * (1 - ee);
       drawPoleAt(x, gy, sc, 0.04, tc, newcomer.table, t, 0, 1);
       if (e >= 1) {
-        company.push({ table: newcomer.table, cx: tx });
+        company.splice(ins, 0, { table: newcomer.table, cx: tx });
         newcomer = null; demoTimer = 4.5;
       }
     }

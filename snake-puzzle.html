@@ -340,7 +340,10 @@
     function tableColour(t) {
       if (PAL.mode === 'dark')
         return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
-      return window.tableColour(t).a;
+      return PAL.tableColour(t).a;   /* PAL.tableColour, not the bare
+         global — THIS function is window.tableColour (a top-level
+         function declaration), so the bare name recurses forever and
+         the rAF guard swallows it: the blank-board bug of 12:50 */
     }
     function lcm(a, b) { let x = Math.max(a, b); while (x % a || x % b) x++; return x; }
 

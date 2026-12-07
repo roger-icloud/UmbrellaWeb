@@ -21,7 +21,7 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
-      background: #101418;
+      background: var(--pal-page);
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -41,8 +41,8 @@
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      background: rgba(10, 14, 18, .88);
-      color: #cfd8e0;
+      background: var(--pal-veil);
+      color: var(--pal-ink);
       z-index: 10;
       text-align: center;
       padding: 24px;
@@ -54,7 +54,7 @@
 
     .overlay .sub {
       font-size: 13px;
-      color: #8a97a3;
+      color: var(--pal-inkSoft);
       margin-top: 14px;
       max-width: 340px;
     }
@@ -75,9 +75,9 @@
     }
 
     .overlay button.quiet {
-      background: rgba(40, 64, 88, .95);
-      color: #cfd8e0;
-      border: 1px solid #3a4a58;
+      background: var(--pal-quietBtn);
+      color: var(--pal-ink);
+      border: 1px solid var(--pal-tipEdge);
     }
 
     /* the end-bar fades up in the bottom strip while the coiled snake
@@ -93,7 +93,7 @@
       gap: 16px;
       padding: 10px 18px;
       z-index: 12;
-      color: #cfd8e0;
+      color: var(--pal-ink);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.6s ease;
@@ -120,9 +120,9 @@
     }
 
     #doneBar button.quiet {
-      background: rgba(40, 64, 88, .95);
-      color: #cfd8e0;
-      border: 1px solid #3a4a58;
+      background: var(--pal-quietBtn);
+      color: var(--pal-ink);
+      border: 1px solid var(--pal-tipEdge);
     }
 
     .hidden {
@@ -162,7 +162,8 @@
     <button class="quiet" id="againNo">No</button>
   </div>
 
-  <script src="anim.js?v=34"></script>
+  <script src="palette.js?v=7"></script>
+  <script src="anim.js?v=35"></script>
   <script src="hint.js"></script>
   <script src="progress.js"></script>
 
@@ -932,9 +933,9 @@
       const flash = n.flashUntil > performance.now();
       ctx.beginPath();
       ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
-      ctx.fillStyle = flash ? '#5a4a28' : (isTarget ? '#1d3a4f' : '#1a2430');
+      ctx.fillStyle = flash ? '#5a4a28' : (isTarget ? PAL.targetFill : PAL.surf);
       ctx.fill();
-      ctx.strokeStyle = flash ? '#e0a53a' : (isTarget ? '#4da3ff' : '#2c3e50');
+      ctx.strokeStyle = flash ? '#e0a53a' : (isTarget ? '#4da3ff' : PAL.surfEdge);
       ctx.lineWidth = isTarget ? 2.5 : 1.5;
       ctx.stroke();
       if (isTarget && TARGET_GLOW && strength > HINT_HALO) {
@@ -955,7 +956,7 @@
           ctx.restore();
         }
       }
-      ctx.fillStyle = flash ? '#e0a53a' : '#cfd8e0';
+      ctx.fillStyle = flash ? '#e0a53a' : PAL.ink;
       ctx.font = 'bold ' + (NUM_R - 2) + 'px Andika, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -1017,18 +1018,27 @@
       // the snake takes its table's colour — same table-coding as the
       // rest of the family (head gradient and body both derive from it)
       const hue = (table * 31 + 200) % 360;
+      /* daylight coathooks — dark keeps every legacy literal exact;
+         light reads the rod cloth from palette.js (Roger 2026-12-07) */
+      const L = PAL.mode === 'light';
+      const segFill = L ? PAL.tableColour(table).a : 'hsl(' + hue + ',60%,45%)';
+      const segEdge = L ? PAL.tableColour(table).edge : 'hsl(' + hue + ',55%,36%)';
+      const segNum = L ? PAL.tableColour(table).ink : '#fff';
+      const headHi = L ? PAL.tableColour(table).a : 'hsl(' + hue + ',62%,64%)';
+      const headLo = L ? PAL.tableColour(table).b : 'hsl(' + hue + ',56%,28%)';
+      const headEdge = L ? PAL.tableColour(table).edge : 'hsl(' + hue + ',58%,40%)';
 
       // tail, drawn back-to-front
       for (let i = segs.length - 1; i >= 0; i--) {
         const sg = segs[i];
         ctx.beginPath();
         ctx.arc(sg.x, sg.y, SEG_R, 0, Math.PI * 2);
-        ctx.fillStyle = 'hsl(' + hue + ',60%,45%)';
+        ctx.fillStyle = segFill;
         ctx.fill();
-        ctx.strokeStyle = 'hsl(' + hue + ',55%,36%)';
+        ctx.strokeStyle = segEdge;
         ctx.lineWidth = 1.5;
         ctx.stroke();
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = segNum;
         ctx.font = 'bold 15px Andika, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1046,11 +1056,11 @@
         const grd = ctx.createRadialGradient(
           head.x - HEAD_R * 0.33, head.y - HEAD_R * 0.33, HEAD_R * 0.2,
           head.x, head.y, HEAD_R);
-        grd.addColorStop(0, 'hsl(' + hue + ',62%,64%)');
-        grd.addColorStop(1, 'hsl(' + hue + ',56%,28%)');
+        grd.addColorStop(0, headHi);
+        grd.addColorStop(1, headLo);
         ctx.fillStyle = grd;
         ctx.fill();
-        ctx.strokeStyle = 'hsl(' + hue + ',58%,40%)';
+        ctx.strokeStyle = headEdge;
         ctx.lineWidth = 1.5;
         ctx.stroke();
         const ex = Math.cos(heading), ey = Math.sin(heading);
@@ -1078,6 +1088,7 @@
         for (const h of headSt) {
           const mk = marks[h.t];
           const hue = (h.t * 31 + 200) % 360;
+          const rl = PAL.mode === 'light' ? PAL.tableColour(h.t) : null;
           /* the landed snake's head IS this station's head — it stands
              at full alpha once it's home; the others fade up to join
              it */
@@ -1094,11 +1105,11 @@
           ctx.font = '700 ' + Math.round(h.r * 0.55) +
             'px Andika, -apple-system, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = 'rgba(235,242,248,.9)';
+          ctx.fillStyle = rl ? rl.ink : 'rgba(235,242,248,.9)';
           ctx.fillText(h.t, h.x, h.y + h.r * 0.42);
           if (mk === 'made') {
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
-            ctx.strokeStyle = 'hsla(' + hue + ',60%,55%,.55)';
+            ctx.strokeStyle = rl ? rl.a : 'hsla(' + hue + ',60%,55%,.55)';
             ctx.lineWidth = 2; ctx.stroke();
           } else if (mk === 'suggest') {
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
@@ -1107,7 +1118,7 @@
           }
           if (h.t === chosenT) {
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 4, 0, 7);
-            ctx.strokeStyle = 'hsla(' + hue + ',65%,60%,.7)';
+            ctx.strokeStyle = rl ? rl.edge : 'hsla(' + hue + ',65%,60%,.7)';
             ctx.lineWidth = 2; ctx.stroke();
           }
           ctx.restore();

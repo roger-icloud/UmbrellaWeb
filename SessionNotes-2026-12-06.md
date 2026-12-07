@@ -631,3 +631,10 @@ litEdge/litGlow, bookBg/bookEdge, tipEdge — dark values are index's
 exact legacy literals. index.html migrated; demo iframes still show
 night games inside (the unmigrated activities) — expected, they pale
 as each game migrates.
+
+## 2026-12-07 13:25 — tilt snake migrated
+Colour-only pass: palette included, chip surfaces and ink read PAL
+keys, segments/head shade from rod cloth in daylight, rail rings in
+the head's own cloth colour. Blue target ring and amber flash kept in
+both modes — semantic accents, not chrome. quietBtn/targetFill keys
+added to palette. Verified both modes with the self-playing demo.

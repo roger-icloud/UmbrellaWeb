@@ -526,3 +526,16 @@ relaxed to 2.3. After: zero cloth violations on all five banners,
 clean run completes. Lesson recorded: compression and honest rounding
 are in direct tension — the vertical budget per turn must exceed the
 cloth height.
+
+## 2026-12-07 11:15 — variety and honesty reconciled
+Roger: the strict alternation lost the layout variety, and the
+behind-the-banner layering had gone. Diagnosis: with the wide rounding
+line the skier never overlapped the cloth at all — you cannot both
+round far outside the poles AND disappear behind the banner. Tightened
+the graze to hw+6 (the lean carries body parts behind the cloth edge
+while the centre line stays honest) and restored random same-side
+pairs — with a mirror pass that flips any same-side pair whose
+vertical gap is under 130px, where honest rounding is impossible.
+Measured after: zero cloth violations, run completes.
+Roger's musing confirmed: layout variety is the same interest-curve
+principle as snake puzzle in different clothes.

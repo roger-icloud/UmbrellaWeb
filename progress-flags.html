@@ -130,6 +130,11 @@ function frame(now) {
     if (demoTimer <= 0 && demoIx < DEMO.length) {
       newcomer = { table: DEMO[demoIx++], phase: 'reveal', t: 0 };
       heights[newcomer.table] = 0.04; shown[newcomer.table] = 0.04;
+      /* a company of odd number always has a pole dead centre — the
+         reveal must not superimpose it (Roger): offset when occupied */
+      newcomer.rx = W / 2;
+      if (company.some(p => Math.abs((p.cx || 0) - W / 2) < 50))
+        newcomer.rx = W / 2 + 70;
     }
   }
 
@@ -153,10 +158,10 @@ function frame(now) {
     const tc = tableColour(newcomer.table);
     if (newcomer.phase === 'reveal') {
       const a = Math.min(1, newcomer.t / REVEAL_S);
-      drawPoleAt(W / 2, groundY(W / 2) + H * 0.05, CENTRE_SC, 0.04, tc,
+      drawPoleAt(newcomer.rx, groundY(newcomer.rx) + H * 0.05, CENTRE_SC, 0.04, tc,
                  newcomer.table, t, 0, a);
       if (newcomer.t >= REVEAL_S + HOLD_S) {
-        newcomer.phase = 'join'; newcomer.t = 0; newcomer.sx = W / 2;
+        newcomer.phase = 'join'; newcomer.t = 0; newcomer.sx = newcomer.rx;
       }
     } else if (newcomer.phase === 'join') {
       const e = Math.min(1, newcomer.t / JOIN_S);

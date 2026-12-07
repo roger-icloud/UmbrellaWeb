@@ -176,10 +176,11 @@
     '<path d="M22 5 l1.7-0.8 M22 5 l1.7 0.6" stroke="#e0a53a" stroke-width="1"/>' +
     '</svg>';
 
-  /* the pennant window: which page the overlay carries. Auditioning
-     the flag-overlay mock (bunting record + machine + piece sockets,
-     Roger 2026-12-05); flagpole.html is the page to return to */
-  const PENNANT_URL = 'flag-overlay.html';
+  /* the pennant window: which page the overlay carries. Now the
+     thermometer-flagpoles mock (Roger 2026-12-07) — the triangular
+     pennant retired with the golf read: the icon is a miniature of
+     the real thing, a simple rectangular cloth on a sawn-off pole */
+  const PENNANT_URL = 'progress-flags.html';
 
   const panel = document.createElement('nav');
   panel.id = 'navPanel';
@@ -190,8 +191,8 @@
   pennantBtn.setAttribute('aria-label', 'Your pennants');
   pennantBtn.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round">' +
-    '<path d="M15 3.5v17" stroke="#7a8fa0" stroke-width="2.4"/>' +
-    '<path d="M15 5.5 L4.5 9.5 L15 13.5 Z" fill="hsl(150,62%,50%)" ' +
+    '<path d="M9 3.5v17" stroke="#7a8fa0" stroke-width="2.4"/>' +
+    '<rect x="9" y="5" width="11" height="7" rx="1" fill="hsl(150,62%,50%)" ' +
     'stroke="hsl(150,45%,35%)" stroke-width="1"/></svg>';
 
   /* overlay created up front (cheap div); the flagpole page itself is

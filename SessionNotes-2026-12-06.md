@@ -666,3 +666,11 @@ activities yet, so this is really the first stitch of the flow wiring;
 (3) it means nothing until the record is real — guest file first,
 button + delivery flight second. Fewer celebrations overall is better,
 per Roger's testing.
+
+## 2026-12-07 14:50 — nav housekeeping
+The triangular pennant is retired (the golf read): the progress icon
+is now a miniature of the real grammar — rectangular cloth on a
+sawn-off pole, neutral green until the record exists to colour it.
+Repointed to progress-flags.html. The snake menu glyph stays — a
+burger is no more legible to a child and costs the family its
+character; Roger agreed.

@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="palette.js?v=7"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Flag fill lab — readiness candidates</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #fff;
+                 font-family: Andika, -apple-system, system-ui, sans-serif; }
+    canvas { display: block; }
+    #hint { position: fixed; left: 12px; bottom: 10px; font-size: 14px;
+            color: #5f6e7a; user-select: none; }
+  </style>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hint">drag horizontally — readiness · tap — toggle a blind spot at ×7</div>
+<script>
+'use strict';
+/* flag-fill-lab — auditioning readiness fills for the progress cloth
+   (Roger 2026-12-08). Four candidates, all driven by the same evidence
+   picture: per-fact fluency ×1..×12, so a blind spot is literally
+   visible. Drag to scrub readiness; tap to toggle a blind spot at ×7. */
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const TABLE = 3;               // auditioning the ×3 cloth (lime)
+const tc = PAL.tableColour(TABLE);
+let ready = 0.55;              // overall readiness 0..1 (the drag scrub)
+let blind = true;              // ×7 held back whatever the scrub says
+
+/* the evidence picture: per-fact fluency 0..1 — most facts ride the
+   scrub; ×7 trails if the blind spot is on; early facts lead slightly
+   (they are met first in every game) */
+function factFluency(m) {
+  let f = ready * (1 + (12 - m) * 0.02);
+  if (blind && m === 7) f *= 0.25;
+  return Math.max(0, Math.min(1, f));
+}
+
+/* pale cloth — the unready state all candidates share */
+function mixHex(c1, c2, k) {
+  /* hsl strings both — the rods are hsl; interpolate each channel */
+  const p = c => /hsl\((\d+),(\d+)%,(\d+)%\)/.exec(c).slice(1).map(Number);
+  const a = p(c1), b = p(c2);
+  return 'hsl(' + Math.round(a[0] + (b[0] - a[0]) * k) + ',' +
+    Math.round(a[1] + (b[1] - a[1]) * k) + '%,' +
+    Math.round(a[2] + (b[2] - a[2]) * k) + '%)';
+}
+const PALE = 'hsl(60,10%,95%)';
+
+function clothPath(x, y, w, h, t) {
+  ctx.beginPath();
+  const segs = 8;
+  for (let s = 0; s <= segs; s++) {
+    const fx = x + (w * s) / segs;
+    const wave = Math.sin(t * 2.2 + s * 0.9) * 3 * (s / segs);
+    if (s === 0) ctx.moveTo(fx, y + wave); else ctx.lineTo(fx, y + wave);
+  }
+  for (let s = segs; s >= 0; s--) {
+    const fx = x + (w * s) / segs;
+    const wave = Math.sin(t * 2.2 + s * 0.9 + 0.5) * 3 * (s / segs);
+    ctx.lineTo(fx, y + h + wave);
+  }
+  ctx.closePath();
+}
+
+function flagAt(x, y, w, h, label, fill, t) {
+  /* pole */
+  ctx.strokeStyle = '#5f6e7a'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x, y + h + 90); ctx.lineTo(x, y - 6); ctx.stroke();
+  ctx.beginPath(); ctx.arc(x, y - 8, 2.5, 0, 7); ctx.fillStyle = '#5f6e7a'; ctx.fill();
+  fill(x, y, w, h, t);
+  ctx.fillStyle = '#1e262e';
+  ctx.font = '600 14px Andika, sans-serif';
+  ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+  ctx.fillText(label, x, y + h + 96);
+}
+
+/* A — jigsaw squares: 12 cells fill per-fact (Roger's candidate) */
+function fillSquares(x, y, w, h, t) {
+  const cols = 6, rows = 2, cw = w / cols, ch = h / rows;
+  for (let m = 1; m <= 12; m++) {
+    const cx = x + ((m - 1) % cols) * cw, cy = y + Math.floor((m - 1) / cols) * ch;
+    const f = factFluency(m);
+    ctx.fillStyle = mixHex(PALE, tc.a, f);
+    ctx.fillRect(cx + 0.5, cy + 0.5, cw - 1, ch - 1);
+  }
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
+  clothOutline(x, y, w, h, t);
+}
+function clothOutline(x, y, w, h, t) {
+  clothPath(x, y, w, h, t);
+  ctx.stroke();
+}
+
+/* B — the snake: 12 segments curve across the cloth, each a fact
+   (family character; the blind spot is the gap in the animal) */
+function fillSnake(x, y, w, h, t) {
+  clothPath(x, y, w, h, t);
+  ctx.fillStyle = PALE; ctx.fill();
+  for (let m = 1; m <= 12; m++) {
+    const k = (m - 1) / 11;
+    const sx = x + 8 + k * (w - 20);
+    const sy = y + h / 2 + Math.sin(k * Math.PI * 2 + 1.2) * h * 0.18;
+    const f = factFluency(m);
+    ctx.beginPath(); ctx.arc(sx, sy, h * 0.11, 0, 7);
+    ctx.fillStyle = mixHex(PALE, tc.a, f);
+    ctx.fill();
+  }
+  /* the head — last of all, eyes when fully ready */
+  const hx = x + w - 10, hy = y + h / 2 + Math.sin(Math.PI * 2 + 1.2) * h * 0.18;
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
+  clothOutline(x, y, w, h, t);
+}
+
+/* C — intensify against a template border (Roger's candidate):
+   full-colour edge is the target; the cloth converges toward it */
+function fillIntensify(x, y, w, h, t) {
+  const overall = (() => {
+    let s = 0; for (let m = 1; m <= 12; m++) s += factFluency(m);
+    return s / 12;
+  })();
+  clothPath(x, y, w, h, t);
+  ctx.fillStyle = mixHex(PALE, tc.a, overall);
+  ctx.fill();
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 2.5;
+  clothOutline(x, y, w, h, t);
+}
+
+/* D — threads: twelve horizontal strands of the weave colour in
+   (the cloth literally becomes itself) */
+function fillThreads(x, y, w, h, t) {
+  clothPath(x, y, w, h, t);
+  ctx.save(); ctx.clip();
+  ctx.fillStyle = PALE; ctx.fillRect(x - 2, y - 4, w + 4, h + 8);
+  for (let m = 1; m <= 12; m++) {
+    const ty = y + (m - 0.5) * h / 12;
+    ctx.fillStyle = mixHex(PALE, tc.a, factFluency(m));
+    ctx.fillRect(x - 2, ty - h / 24, w + 4, h / 12 + 0.5);
+  }
+  ctx.restore();
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
+  clothOutline(x, y, w, h, t);
+}
+
+const start = performance.now();
+function frame(now) {
+  const t = (now - start) / 1000;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = PAL.sky || '#eef3f6'; ctx.fillRect(0, 0, W, H);
+  const fw = Math.min(150, W / 5.2), fh = fw * 0.62;
+  const gap = fw * 0.35;
+  const totalW = fw * 4 + gap * 3;
+  let x0 = (W - totalW) / 2;
+  const y = H * 0.24;
+  flagAt(x0, y, fw, fh, 'A — jigsaw pieces', fillSquares, t);
+  flagAt(x0 + (fw + gap), y, fw, fh, 'B — the snake', fillSnake, t);
+  flagAt(x0 + (fw + gap) * 2, y, fw, fh, 'C — intensify + template', fillIntensify, t);
+  flagAt(x0 + (fw + gap) * 3, y, fw, fh, 'D — threads', fillThreads, t);
+  /* the readout */
+  ctx.fillStyle = '#5f6e7a';
+  ctx.font = '600 15px Andika, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('readiness ' + Math.round(ready * 100) + '%' +
+    (blind ? ' — ×7 blind' : ''), W / 2, y + fh + 150);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+let dragX = null;
+canvas.addEventListener('pointerdown', e => { dragX = e.clientX; });
+canvas.addEventListener('pointermove', e => {
+  if (dragX === null) return;
+  ready = Math.max(0, Math.min(1, ready + (e.clientX - dragX) / 300));
+  dragX = e.clientX;
+});
+canvas.addEventListener('pointerup', e => {
+  if (dragX !== null && Math.abs(e.clientX - dragX) < 4) blind = !blind;
+  dragX = null;
+});
+</script>
+</body>
+</html>

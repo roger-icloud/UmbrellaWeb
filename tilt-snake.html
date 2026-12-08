@@ -886,6 +886,7 @@
               tiltBase = { x: smX, y: smY };
             }
             autoTarget = null;
+            const colMs = now - lastCollectT;
             lastCollectT = now;
             // lowest multiple stays behind the head (index 0); newest capture
             // joins the tail end, stepped one SEG_GAP behind the current tip
@@ -896,7 +897,7 @@
             else { tx = -Math.cos(heading); ty = -Math.sin(heading); }
             segs.push({ x: lead.x + tx * SEG_GAP, y: lead.y + ty * SEG_GAP, v: n.v });
             nextIdx++;
-            if (window.UWG) UWG.fact(table, nextIdx, now - lastCollectT, 0);
+            if (window.UWG) UWG.fact(table, nextIdx, colMs, 0);
             logEvent('collect', { v: n.v, ord: nextIdx });
             if (nextIdx === 12) finish();
           } else if (!holdPhase && !sleepy && now > dazeUntil

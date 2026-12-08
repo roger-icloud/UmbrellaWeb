@@ -722,3 +722,28 @@ discover issues through use. Built before dawn:
   flight, tilt-ball restriction (factors game — awaiting Roger's word).
 - Known tension for use-testing: duo partners outside the three lose
   to the restriction — duos may become scarce.
+
+## 2026-12-08 04:00 — pacing design agreed in principle (no code yet)
+The dawn dialogue settled the adaptive-pacing frame:
+- ONE adaptive path length per activity, evidence-driven, invisible:
+  fast-track and extended-path are the same mechanism — shortened by
+  fluency evidence, stretched by struggle evidence, modest default.
+- Evidence currency shared across activities: clear rounds, per-fact
+  fluency (self-referenced medians), refusal patterns.
+- KEY RESOLUTION of the visible-retreat tension (Roger): count
+  constant, challenge travels in placement. Fewer consecutive blanks
+  at the same total is subtler support — nothing reads as backwards.
+  The ladder already encodes the axes separately (gaps/big/run).
+- Stretching preferably happens between tables/sessions, not as a
+  visible retreat within a run.
+- The ladder's original intent (Roger's context): it was a fast lane
+  toward the NEXT snake and the duo stage, not an eight-step plod —
+  the interesting country is two snakes.
+- NEXT: Devin drafts the per-activity levels-and-evidence scheme for
+  Roger's red pen BEFORE any code.
+Also fixed overnight: tilt fact intervals measured after restamping
+(every reading 0, silently discarded — caught by the new uw-record
+viewer on its first outing); rotate-back overlay now self-heals
+(live dims + periodic recheck — DuckDuckGo iPad drops the events).
+Stale-tab lesson: an already-open game tab writes nothing after a
+push — hard-reload once. uw-record.html is the adult window.

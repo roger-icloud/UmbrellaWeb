@@ -26,8 +26,8 @@
    ?demo runs the old curtain-call mock for reference. */
 
 /* tunables */
-const POLE_H = 150;
-const FLAG_W = 46, FLAG_H = 30;
+const POLE_H = 190;
+const FLAG_W = 84, FLAG_H = 54;
 const SWAY = 4;
 const REVEAL_S = 0.9, BOW_S = 1.6, JOIN_S = 1.4, HOLD_S = 0.7;
 const BOW_TILT = 0.16;          // radians of the bow
@@ -54,6 +54,12 @@ if (SEED && window.UWG) {
   SEED[1].split(',').forEach(pair => {
     const [t, c] = pair.split(':').map(Number);
     for (let i = 0; i < (c || 1); i++) UWG.run(t, { clear: true });
+    /* synthetic fluency evidence so the jigsaw shows: most facts
+       fluent around 2s, ×7 dragging at 4s */
+    for (let m = 1; m <= 12; m++) {
+      const ms = m === 7 ? 4200 : 1600 + m * 60;
+      for (let r = 0; r < 5; r++) UWG.fact(t, m, ms + r * 40, 0);
+    }
   });
 }
 const DEMO = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
@@ -90,27 +96,137 @@ function slotX(ix, n) {
   return W * 0.08 + (W * 0.84) * ix / (n - 1);
 }
 
-function drawFlagCloth(x, topY, frac, tc, numeral, t, scale) {
+/* ---- the jigsaw readiness cloth (Roger 2026-12-08) ----
+   twelve pieces, one per fact; a piece colours as its fact reads
+   fluent in the guest record. Seams ripple with the cloth. */
+function mixHex(c1, c2, k) {
+  const p = c => /hsl\((\d+),(\d+)%,(\d+)%\)/.exec(c).slice(1).map(Number);
+  const a = p(c1), b = p(c2);
+  return 'hsl(' + Math.round(a[0] + (b[0] - a[0]) * k) + ',' +
+    Math.round(a[1] + (b[1] - a[1]) * k) + '%,' +
+    Math.round(a[2] + (b[2] - a[2]) * k) + '%)';
+}
+const PALE = 'hsl(60,10%,95%)';
+let WARP = null;
+function wp(x, y) { return WARP ? WARP(x, y) : [x, y]; }
+function jedge(x, y, dx, dy, len, tab, k) {
+  const nx = -dy, ny = dx, L = len, d = tab * k;
+  if (!tab) {
+    const [ex, ey] = wp(x + dx * L, y + dy * L);
+    ctx.lineTo(ex, ey); return;
+  }
+  const a = 0.455, b = 0.545;
+  const pt = (along, out) => wp(x + dx * along + nx * out, y + dy * along + ny * out);
+  let q = pt(L * a, 0); ctx.lineTo(q[0], q[1]);
+  const bez = (a1, o1, a2, o2, a3, o3) => {
+    const c1 = pt(a1, o1), c2 = pt(a2, o2), e = pt(a3, o3);
+    ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], e[0], e[1]);
+  };
+  bez(L * a, d * 0.55, L * 0.40, d * 0.9, L * 0.41, d * 1.05);
+  bez(L * 0.42, d * 1.3, L * 0.58, d * 1.3, L * 0.59, d * 1.05);
+  bez(L * 0.60, d * 0.9, L * b, d * 0.55, L * b, 0);
+  q = pt(L, 0); ctx.lineTo(q[0], q[1]);
+}
+function piecePath(x, y, w, h, tabs, k) {
+  ctx.beginPath();
+  const [sx, sy] = wp(x, y);
+  ctx.moveTo(sx, sy);
+  jedge(x, y, 1, 0, w, tabs[0], k);
+  jedge(x + w, y, 0, 1, h, tabs[1], k);
+  jedge(x + w, y + h, -1, 0, w, tabs[2], k);
+  jedge(x, y + h, 0, -1, h, tabs[3], k);
+  ctx.closePath();
+}
+/* fixed seam layout — same puzzle for every flag, the facts differ */
+const JIG = (() => {
+  const cols = 4, rows = 3, pieces = [];
+  for (let m = 1; m <= 12; m++) {
+    const col = (m - 1) % cols, row = Math.floor((m - 1) / cols);
+    const top = row === 0 ? 0 : -pieces[(row - 1) * cols + col].tabs[2];
+    const left = col === 0 ? 0 : -pieces[row * cols + col - 1].tabs[1];
+    const right = col === cols - 1 ? 0 : ((row + col) % 2 ? 1 : -1);
+    const bottom = row === rows - 1 ? 0 : ((row + col) % 2 ? -1 : 1);
+    pieces.push({ col, row, tabs: [top, right, bottom, left] });
+  }
+  return pieces;
+})();
+function factFill(table) {
+  /* per-fact readiness 0..1 from the record: evidence proportion scaled
+     down for facts running slow against the child's own typical */
+  const out = new Array(13).fill(0);
+  if (!window.UWG) return out;
+  const rec = UWG.load().tables[table];
+  if (!rec || !rec.facts) return out;
+  const fs = rec.facts;
+  const enough = Object.keys(fs).filter(k => fs[k].n >= UWG.MIN_READINGS);
+  let typ = 0;
+  if (enough.length) {
+    const meds = enough.map(k => fs[k].med).sort((a, b) => a - b);
+    typ = meds[Math.floor((meds.length - 1) / 2)];
+  }
+  for (let m = 1; m <= 12; m++) {
+    const f = fs[m];
+    if (!f || !f.n) continue;
+    let r = Math.min(1, f.n / UWG.MIN_READINGS);
+    if (typ && f.n >= 2 && f.med > typ)
+      r *= Math.max(0.25, typ / f.med);
+    out[m] = r;
+  }
+  return out;
+}
+
+function drawFlagCloth(x, topY, frac, tc, numeral, t, scale, table) {
   const fy = topY + (1 - frac) * (POLE_H * scale - FLAG_H * scale - 6) + 4;
   const fw = FLAG_W * scale, fh = FLAG_H * scale;
-  ctx.beginPath();
-  const segs = 8;
-  for (let s = 0; s <= segs; s++) {
-    const fx = x + (fw * s) / segs;
-    const wave = Math.sin(t * 2.2 + s * 0.9) * SWAY * scale * (s / segs);
-    if (s === 0) ctx.moveTo(fx, fy + wave); else ctx.lineTo(fx, fy + wave);
+  /* the cloth path, top and bottom edges waving */
+  function clothPath() {
+    ctx.beginPath();
+    const segs = 8;
+    for (let s = 0; s <= segs; s++) {
+      const fx = x + (fw * s) / segs;
+      const wave = Math.sin(t * 2.2 + s * 0.9) * SWAY * scale * (s / segs);
+      if (s === 0) ctx.moveTo(fx, fy + wave); else ctx.lineTo(fx, fy + wave);
+    }
+    for (let s = segs; s >= 0; s--) {
+      const fx = x + (fw * s) / segs;
+      const wave = Math.sin(t * 2.2 + s * 0.9 + 0.5) * SWAY * scale * (s / segs);
+      ctx.lineTo(fx, fy + fh + wave);
+    }
+    ctx.closePath();
   }
-  for (let s = segs; s >= 0; s--) {
-    const fx = x + (fw * s) / segs;
-    const wave = Math.sin(t * 2.2 + s * 0.9 + 0.5) * SWAY * scale * (s / segs);
-    ctx.lineTo(fx, fy + fh + wave);
-  }
-  ctx.closePath();
-  const grad = ctx.createLinearGradient(x, fy, x, fy + fh);
-  grad.addColorStop(0, tc.a); grad.addColorStop(1, tc.b);
-  ctx.fillStyle = grad; ctx.fill();
+  /* pieces ripple with the cloth — the same wave, interpolated
+     between the edges */
+  WARP = (px, py) => {
+    const fx = Math.max(0, Math.min(1, (px - x) / fw));
+    const fyy = Math.max(0, Math.min(1, (py - fy) / fh));
+    const wt = Math.sin(t * 2.2 + fx * 8 * 0.9) * SWAY * scale * fx;
+    const wb = Math.sin(t * 2.2 + fx * 8 * 0.9 + 0.5) * SWAY * scale * fx;
+    return [px, py + wt + (wb - wt) * fyy];
+  };
+  /* pale base — the unready cloth */
+  clothPath();
+  ctx.fillStyle = PALE; ctx.fill();
+  /* the jigsaw: pieces colour as their facts read fluent */
+  const fill = factFill(table);
+  const cols = 4, rows = 3, cw = fw / cols, ch = fh / rows;
+  const k = Math.min(cw, ch) * 0.20;
+  JIG.forEach((pc, i) => {
+    const f = fill[i + 1];
+    if (f <= 0.02) return;
+    piecePath(x + pc.col * cw, fy + pc.row * ch, cw, ch, pc.tabs, k);
+    ctx.fillStyle = mixHex(PALE, tc.a, f);
+    ctx.fill();
+  });
+  /* seams + outline */
+  JIG.forEach(pc => {
+    piecePath(x + pc.col * cw, fy + pc.row * ch, cw, ch, pc.tabs, k);
+    ctx.strokeStyle = 'rgba(30,38,46,.22)'; ctx.lineWidth = 0.7 * scale;
+    ctx.stroke();
+  });
+  WARP = null;
+  clothPath();
   ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.5; ctx.stroke();
-  ctx.fillStyle = tc.ink;
+  ctx.fillStyle = tc.edge;
   ctx.font = '700 ' + Math.round(13 * scale) + 'px Andika, sans-serif';
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   ctx.fillText('×' + numeral, x + 14 * scale, fy + fh / 2 + 1);
@@ -129,7 +245,7 @@ function drawPoleAt(x, gy, scale, frac, tc, table, t, tilt, alpha) {
   ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy - ph); ctx.stroke();
   ctx.fillStyle = PAL.inkSoft || '#5f6e7a';
   ctx.beginPath(); ctx.arc(x, gy - ph - 2, 2.5, 0, 7); ctx.fill();
-  drawFlagCloth(x, gy - ph, frac, tc, table, t, scale);
+  drawFlagCloth(x, gy - ph, frac, tc, table, t, scale, table);
   ctx.restore();
 }
 
@@ -138,8 +254,8 @@ function frame(now) {
   const t = (now - start) / 1000;
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   ctx.clearRect(0, 0, W, H);
-  ctx.fillStyle = PAL.sky || '#eef3f6'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = PAL.snow || '#f7fafc';
+  ctx.fillStyle = '#f4f3ee'; ctx.fillRect(0, 0, W, H);   // neutral, not winter (Roger)
+  ctx.fillStyle = '#ebe9e0';
   ctx.beginPath();
   ctx.moveTo(0, groundY(0));
   for (let x = 0; x <= W; x += 20) ctx.lineTo(x, groundY(x));

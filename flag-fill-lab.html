@@ -46,9 +46,13 @@ let blind = true;              // ×7 held back whatever the scrub says
 /* the evidence picture: per-fact fluency 0..1 — most facts ride the
    scrub; ×7 trails if the blind spot is on; early facts lead slightly
    (they are met first in every game) */
+/* the fill order is a fixed shuffle (Roger 2026-12-08): pieces colour
+   in scatter, not rows — 5 and 8 may precede 3. In the real overlay
+   this permutation would be the child's own, seeded per table */
+const SCATTER = [6, 2, 10, 4, 1, 8, 12, 3, 7, 11, 5, 9];
 function factFluency(m) {
-  /* facts fill roughly in learning order — progress reads as filling */
-  let f = Math.max(0, Math.min(1, ready * 12.5 - (m - 1) + 0.4));
+  const pos = SCATTER.indexOf(m);
+  let f = Math.max(0, Math.min(1, ready * 12.5 - pos + 0.4));
   if (blind && m === 7) f *= 0.2;
   return f;
 }
@@ -170,15 +174,19 @@ function jedge(x, y, dx, dy, len, tab, k) {
      the classic bezier seam. */
   const nx = -dy, ny = dx, L = len, d = tab * k;
   if (!tab) { ctx.lineTo(x + dx * L, y + dy * L); return; }
-  const a = 0.40, b = 0.60;
+  /* proportions measured from Roger's reference (2026-12-08): the
+     neck is slim — the seam runs nearly straight until ~0.44 — then a
+     bold round head bulging a quarter of the edge-length deep, its
+     widest near the middle. Head-and-neck, unmistakably jigsaw */
+  const a = 0.44, b = 0.56;
   ctx.lineTo(x + dx * L * a, y + dy * L * a);
   ctx.bezierCurveTo(
-    x + dx * L * (a + 0.02) + nx * d * 0.55, y + dy * L * (a + 0.02) + ny * d * 0.55,
-    x + dx * L * 0.44 + nx * d * 1.05, y + dy * L * 0.44 + ny * d * 1.05,
-    x + dx * L * 0.50 + nx * d * 1.05, y + dy * L * 0.50 + ny * d * 1.05);
+    x + dx * L * a + nx * d * 0.45, y + dy * L * a + ny * d * 0.45,
+    x + dx * L * 0.42 + nx * d * 1.15, y + dy * L * 0.42 + ny * d * 1.15,
+    x + dx * L * 0.50 + nx * d * 1.15, y + dy * L * 0.50 + ny * d * 1.15);
   ctx.bezierCurveTo(
-    x + dx * L * 0.56 + nx * d * 1.05, y + dy * L * 0.56 + ny * d * 1.05,
-    x + dx * L * (b - 0.02) + nx * d * 0.55, y + dy * L * (b - 0.02) + ny * d * 0.55,
+    x + dx * L * 0.58 + nx * d * 1.15, y + dy * L * 0.58 + ny * d * 1.15,
+    x + dx * L * b + nx * d * 0.45, y + dy * L * b + ny * d * 0.45,
     x + dx * L * b, y + dy * L * b);
   ctx.lineTo(x + dx * L, y + dy * L);
 }

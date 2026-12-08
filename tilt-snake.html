@@ -613,17 +613,22 @@
     // desktops exempt — a wide window is legitimate there
     const handheld = matchMedia('(pointer: coarse)').matches;
     function checkOrientation() {
-      // viewport dims, not the orientation label: during a rotation iOS
-      // fires the events while matchMedia/orientation still report the
-      // OLD facing — dims tell the truth at call time
-      const portrait = H >= W;
-      paused = handheld && !portrait;
+      // live dims, not the resize-cached ones: a reload or a browser
+      // that drops orientation events (Roger's iPad, DuckDuckGo,
+      // 2026-12-08 — the overlay stuck) must self-heal. during a
+      // rotation iOS reports the OLD facing on the label — dims tell
+      // the truth at call time
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
+      paused = handheld && h < w;
       rotOverlay.classList.toggle('hidden', !paused);
     }
     function scheduleOrientationCheck() {
       checkOrientation();
       setTimeout(checkOrientation, 350);   // re-read once the turn settles
     }
+    setInterval(checkOrientation, 1200);   // events are not always delivered
     window.addEventListener('orientationchange', scheduleOrientationCheck);
     window.addEventListener('resize', scheduleOrientationCheck);
     checkOrientation();

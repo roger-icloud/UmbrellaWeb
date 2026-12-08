@@ -204,6 +204,7 @@
   <script src="snake.js?v=2"></script>
   <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=1"></script>
 
   <script>
     'use strict';
@@ -358,6 +359,7 @@
     let dragging = false;
     let touchDrag = false;         // finger drags lift the piece above
     let shakeTgt = null, shakeT = 0;  // {sn, i} — the refused bead
+    let pieceWrong = 0;   // refusals since the piece in hand spawned
     let flashTgt = null, flashT = 0;
     let gaze = 0, nextBlinkAt = 0, blinkT0 = -1;
     let hasInteracted = false;
@@ -1127,8 +1129,13 @@
             }
           }));
         }
-        if (performance.now() - spawned.born > HESITATE_SECS * 1000)
-          hesits++;
+        const ms = performance.now() - spawned.born;
+        if (ms > HESITATE_SECS * 1000) hesits++;
+        if (window.UWG) {
+          const ts = duoOn && spawned.sn === 1 ? table2 : table;
+          UWG.fact(ts, spawned.value / ts, ms, pieceWrong);
+        }
+        pieceWrong = 0;
         spawnNext(SPAWN_NEXT);
         if (!spawned) finish();
       } else if (hit) {
@@ -1136,6 +1143,7 @@
         shakeTgt = { sn: hitSn, i: hitI }; shakeT = performance.now();
         flashTgt = { sn: hitSn, i: hitI }; flashT = performance.now();
         misses++;
+        pieceWrong++;
         homeSpawn(true);
       } else {
         homeSpawn(true); // dropped on empty ground: quietly goes home
@@ -1161,6 +1169,10 @@
          reveal plays when the snake arrives home */
       pendingReveal = grantUnlock();
       UW.completed('puzzle', duoOn ? [table, table2] : [table]);
+      if (window.UWG) {
+        UWG.run(table, { clear: misses === 0 });
+        if (duoOn) UWG.run(table2, { clear: misses === 0 });
+      }
       doneMs = Math.round(performance.now() - startT);
       cheerT = performance.now();
       /* the close of the celebration varies: one action from the

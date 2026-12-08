@@ -166,6 +166,7 @@
   <script src="anim.js?v=35"></script>
   <script src="hint.js"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=1"></script>
 
   <script>
     'use strict';
@@ -507,6 +508,7 @@
       autoTarget = null;
       logEvent('complete', { table, ms: doneMs, misses });
       gamesDone[table] = (gamesDone[table] || 0) + 1;
+      if (window.UWG) UWG.run(table, { clear: misses === 0 });
       UW.completed('tilt', [table]);
       /* the celebration's last act is a homecoming: the snake slinks
          to its own button on the head row on its own swim drive and
@@ -881,6 +883,7 @@
             else { tx = -Math.cos(heading); ty = -Math.sin(heading); }
             segs.push({ x: lead.x + tx * SEG_GAP, y: lead.y + ty * SEG_GAP, v: n.v });
             nextIdx++;
+            if (window.UWG) UWG.fact(table, nextIdx, now - lastCollectT, 0);
             logEvent('collect', { v: n.v, ord: nextIdx });
             if (nextIdx === 12) finish();
           } else if (!holdPhase && !sleepy && now > dazeUntil

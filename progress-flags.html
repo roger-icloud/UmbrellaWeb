@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
   <script src="palette.js?v=7"></script>
+  <script src="guest.js?v=1"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -17,14 +18,12 @@
 <canvas id="c"></canvas>
 <script>
 'use strict';
-/* progress-flags — curtain-call MOCK (Roger 2026-12-07).
-   The company stands in order of arrival, evenly spaced, closing ranks
-   — no gaps. A new table is introduced with a theatre curtain call:
-   it fades in front-centre, takes a bow, then joins the end of the
-   company while the others visibly shuffle to make room. Flag height
-   is a thermometer: work raises it, the summit is the accolade.
-   Demo driver: the first arrival (×10) happens on its own; afterwards
-   tap anywhere for the next newcomer, or tap a pole to raise its flag. */
+/* progress-flags — the REAL overlay (Roger 2026-12-08): the company
+   is the guest record. Only tables in use have poles ("flag poles
+   appear on demand after first use"), standing in numerical order,
+   evenly spaced, closing ranks. Height is the quiet measure: clear
+   rounds alone raise the flag, CLEARS_FOR_TOP of them to the summit.
+   ?demo runs the old curtain-call mock for reference. */
 
 /* tunables */
 const POLE_H = 150;
@@ -47,16 +46,29 @@ function resize() {
 window.addEventListener('resize', resize);
 resize();
 
-/* the company, in order of arrival */
+const DEMO_MODE = /[?&]demo/.test(location.search);
 const DEMO = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
-const heights = { 2: 0.9, 5: 0.45 };
-const shown = { 2: 0.9, 5: 0.45 };
-const company = [
-  { table: 2, cx: 0 }, { table: 5, cx: 0 }
-];
+const heights = {}; const shown = {};
+const company = [];
+if (window.UWG && !DEMO_MODE) {
+  /* only tables in use show — first use plants the pole */
+  const rec = UWG.load().tables;
+  Object.keys(rec).map(Number)
+    .filter(t => (rec[t].runs || 0) > 0)
+    .sort((a, b) => a - b)
+    .forEach(t => {
+      heights[t] = Math.max(0.04, UWG.height(t));
+      shown[t] = 0.04;   // flags ease up to their height on arrival
+      company.push({ table: t, cx: 0 });
+    });
+} else {
+  heights[2] = 0.9; heights[5] = 0.45;
+  shown[2] = 0.9; shown[5] = 0.45;
+  company.push({ table: 2, cx: 0 }, { table: 5, cx: 0 });
+}
 let newcomer = null;   // {table, phase, t, sx (join start x)}
 let demoIx = 2;        // next DEMO table to introduce
-let demoTimer = 2.2;   // first arrival happens on its own
+let demoTimer = DEMO_MODE ? 2.2 : 1e9;   // real mode: no demo driver
 
 function groundY(x) {
   const t = x / W;
@@ -124,10 +136,17 @@ function frame(now) {
   for (let x = 0; x <= W; x += 20) ctx.lineTo(x, groundY(x));
   ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
 
+  if (!company.length && !newcomer) {
+    ctx.fillStyle = PAL.inkSoft || '#5f6e7a';
+    ctx.font = '600 20px Andika, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Flags appear here when a table is first played.', W / 2, H * 0.4);
+  }
+
   /* demo driver */
   if (!newcomer) {
     demoTimer -= dt;
-    if (demoTimer <= 0 && demoIx < DEMO.length) {
+    if (DEMO_MODE && demoTimer <= 0 && demoIx < DEMO.length) {
       newcomer = { table: DEMO[demoIx++], phase: 'reveal', t: 0 };
       heights[newcomer.table] = 0.04; shown[newcomer.table] = 0.04;
       /* a company of odd number always has a pole dead centre — the
@@ -195,8 +214,8 @@ canvas.addEventListener('pointerdown', e => {
     if (d < bd) { bd = d; best = p.table; }
   });
   if (best && bd < 45) {
-    heights[best] = Math.min(1, heights[best] + 0.12);
-  } else if (!newcomer) {
+    if (DEMO_MODE) heights[best] = Math.min(1, heights[best] + 0.12);
+  } else if (!newcomer && DEMO_MODE) {
     demoTimer = 0;
   }
 });

@@ -155,7 +155,7 @@
 
   <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
-  <script src="guest.js?v=1"></script>
+  <script src="guest.js?v=2"></script>
 
   <script>
     'use strict';
@@ -782,7 +782,7 @@
           UW.completed('comb', tables);
           if (window.UWG)
             tables.forEach((tv, ti) =>
-              UWG.run(tv, { clear: tableMisses[ti] === 0 }));
+              UWG.run(tv, { clear: tableMisses[ti] === 0, game: 'twist' }));
         }
       } else if (now > cell.flashUntil) {
         // decoy, out-of-order path cell, or right value on the other

@@ -204,7 +204,7 @@
   <script src="snake.js?v=2"></script>
   <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
-  <script src="guest.js?v=1"></script>
+  <script src="guest.js?v=2"></script>
 
   <script>
     'use strict';
@@ -370,6 +370,8 @@
     let lastAct = 0;             // last touch — a still patch wriggles
     let misses = 0;
     let hesits = 0;            // pieces left waiting past HESITATE_SECS
+    let roundEv = {};          // per-table placement intervals this round —
+                               // the verdict's raw evidence (invisible pass)
     let poseSeed = 0;            // seed of the dealt pose — shareable
     let cheerT = 0;              // when the celebration began
     let winAct = 'wink';         // this completion's closing expression
@@ -700,7 +702,7 @@
       layout();
       spawnNext(SPAWN_DELAY);
       hasInteracted = false;
-      misses = 0; hesits = 0;
+      misses = 0; hesits = 0; roundEv = {};
       state = 'play';
       startT = performance.now();
       lastAct = startT;
@@ -1142,6 +1144,7 @@
         if (window.UWG) {
           const ts = duoOn && spawned.sn === 1 ? table2 : table;
           UWG.fact(ts, spawned.value / ts, ms, pieceWrong);
+          (roundEv[ts] = roundEv[ts] || []).push(ms);
         }
         pieceWrong = 0;
         spawnNext(SPAWN_NEXT);
@@ -1178,8 +1181,15 @@
       pendingReveal = grantUnlock();
       UW.completed('puzzle', duoOn ? [table, table2] : [table]);
       if (window.UWG) {
-        UWG.run(table, { clear: misses === 0 });
-        if (duoOn) UWG.run(table2, { clear: misses === 0 });
+        /* the round verdict rides into the record — computed, never
+           shown to the child. In duo the refusal count is shared
+           between the tables (first-pass imprecision, noted) */
+        const v1 = UWG.verdict(table, roundEv[table] || [], misses, false);
+        UWG.run(table, { clear: misses === 0, game: 'puzzle', verdict: v1 });
+        if (duoOn) {
+          const v2 = UWG.verdict(table2, roundEv[table2] || [], misses, false);
+          UWG.run(table2, { clear: misses === 0, game: 'puzzle', verdict: v2 });
+        }
       }
       syncUnlocked();
       doneMs = Math.round(performance.now() - startT);

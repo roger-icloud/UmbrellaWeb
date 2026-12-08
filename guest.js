@@ -20,6 +20,8 @@
   const CAP_MS = 20000;        // longer intervals are interruptions, not evidence
   const MIN_READINGS = 4;      // readings before a median means anything
   const THREE_ACTIVE = 3;      // tables offered at once
+  const FLUENCY_BAND = 1.3;    // med within this x typical = fluent
+  const BLIND_BAND = 1.8;      // med beyond this x typical = blind spot
   const KEY = 'uw_guest';
 
   const SCHOOL = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
@@ -64,6 +66,17 @@
     const r = tab(t);
     r.runs = (r.runs || 0) + 1;
     if (opts && opts.clear) r.clear = (r.clear || 0) + 1;
+    /* per-game breakdown — the summit rule wants breadth: five clears
+       in at least two different activities (Roger 2026-12-08). The
+       total above still counts every legacy clear; `by` only knows
+       what it has seen since this field existed. */
+    if (opts && opts.game) {
+      r.by = r.by || {};
+      const g = r.by[opts.game] || (r.by[opts.game] = { runs: 0, clear: 0 });
+      g.runs++;
+      if (opts.clear) g.clear++;
+    }
+    if (opts && opts.verdict) r.lastVerdict = opts.verdict;
     r.last = Date.now();
     save();
   }
@@ -88,9 +101,78 @@
     return { active, topped };
   }
 
+  /* ---- the interpretation layer (invisible first pass, 2026-12-08) ----
+     Everything below is derived, never stored: the record stays the
+     single source of truth and these read it. Nothing here gates the
+     summit or vetoes a clear — principle 9, no hidden clauses. */
+
+  /* the child's rolling typical interval for table t: the median of
+     per-fact medians that have enough readings. null = no baseline
+     yet, which is itself the correct answer early on */
+  function typical(t) {
+    const r = load().tables[t];
+    if (!r || !r.facts) return null;
+    const meds = Object.values(r.facts)
+      .filter(f => (f.n || 0) >= MIN_READINGS && f.med > 0)
+      .map(f => f.med).sort((a, b) => a - b);
+    if (meds.length < 2) return null;
+    return meds[Math.floor((meds.length - 1) / 2)];
+  }
+
+  /* per-fact states: silent (too few readings), fluent, middling,
+     blind — self-referenced against the table's own typical */
+  function factStates(t) {
+    const r = load().tables[t];
+    const out = {};
+    if (!r || !r.facts) return out;
+    const typ = typical(t);
+    for (const m of Object.keys(r.facts)) {
+      const f = r.facts[m];
+      let state = 'silent';
+      if ((f.n || 0) >= MIN_READINGS && typ) {
+        if (f.med <= FLUENCY_BAND * typ) state = 'fluent';
+        else if (f.med >= BLIND_BAND * typ) state = 'blind';
+        else state = 'middling';
+      }
+      out[m] = { med: f.med, n: f.n || 0, wrong: f.wrong || 0, state };
+    }
+    return out;
+  }
+
+  function fluentFacts(t) {
+    const st = factStates(t);
+    const vals = Object.values(st).filter(f => f.state !== 'silent');
+    if (!vals.length) return 0;
+    return vals.filter(f => f.state === 'fluent').length / vals.length;
+  }
+
+  function blindSpots(t) {
+    const st = factStates(t);
+    return Object.keys(st).filter(m => st[m].state === 'blind').map(Number);
+  }
+
+  /* the four-way round verdict: given the round's fact intervals,
+     its refusal count and whether a user-invoked hint was taken.
+     Pure — the games pass what they saw. speed is read WITH
+     accuracy, never alone (principle 3) */
+  function verdict(t, msList, wrongCount, hintUsed) {
+    const typ = typical(t);
+    const clean = wrongCount === 0 && !hintUsed;
+    if (!typ || !msList.length) return { speed: 'unknown', clean, reading: 'cold' };
+    const sorted = msList.slice().sort((a, b) => a - b);
+    const med = sorted[Math.floor((sorted.length - 1) / 2)];
+    const fast = med <= FLUENCY_BAND * typ;
+    const reading =
+      fast && clean ? 'fluency' :
+      fast && !clean ? 'guessing' :
+      !fast && clean ? 'thinking' : 'struggle';
+    return { speed: fast ? 'fast' : 'slow', clean, reading, med, typ };
+  }
+
   window.UWG = {
     fact, run, avail, load,
-    CLEARS_FOR_TOP, CAP_MS, MIN_READINGS, SCHOOL,
+    typical, factStates, fluentFacts, blindSpots, verdict,
+    CLEARS_FOR_TOP, CAP_MS, MIN_READINGS, FLUENCY_BAND, BLIND_BAND, SCHOOL,
     clears(t) { const r = load().tables[t]; return r ? r.clear || 0 : 0; },
     height(t) {
       const r = load().tables[t];

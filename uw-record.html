@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script src="palette.js?v=7"></script>
-  <script src="guest.js?v=1"></script>
+  <script src="guest.js?v=2"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guest record — adult view</title>
@@ -37,16 +37,41 @@ if (!keys.length) {
       ', ' + clears + ' clear ' +
       '<span class="quiet">(' + (clears >= UWG.CLEARS_FOR_TOP ? 'summit' :
         clears + ' of ' + UWG.CLEARS_FOR_TOP + ' to the summit') + ')</span></h2>';
+    /* per-game breakdown — summit breadth evidence (2026-12-08) */
+    if (r.by) {
+      const games = Object.keys(r.by);
+      h += '<div class="quiet">in: ' + games.map(g =>
+        g + ' ' + r.by[g].clear + '/' + r.by[g].runs + ' clear').join(', ') +
+        ' — breadth ' + games.filter(g => r.by[g].clear > 0).length + ' of 2</div>';
+    }
+    /* the interpretation layer, adult-visible only: the child's own
+       typical, the fluency proportion, and any blind spots — all
+       self-referenced, silent until the evidence exists */
+    const typ = UWG.typical(t);
+    const blind = UWG.blindSpots(t);
+    const fl = UWG.fluentFacts(t);
+    h += '<div class="quiet">interpretation: ' +
+      (typ ? 'typical ' + Math.round(typ) + ' ms — ' +
+        Math.round(fl * 100) + '% of read facts fluent' +
+        (blind.length ? ' — blind spot' + (blind.length > 1 ? 's' : '') +
+          ' at ' + blind.map(m => '×' + m).join(', ')
+                      : ' — no blind spots')
+        : 'no baseline yet (too few readings)') + '</div>';
+    const st = UWG.factStates(t);
     const fk = Object.keys(r.facts || {}).map(Number).sort((a, b) => a - b);
     if (fk.length) {
-      h += '<table><tr><th>fact</th><th>typical ms</th><th>readings</th><th>refusals</th></tr>';
+      h += '<table><tr><th>fact</th><th>typical ms</th><th>readings</th><th>refusals</th><th>state</th></tr>';
       fk.forEach(m => {
         const f = r.facts[m];
         h += '<tr><th>×' + m + '</th><td>' + (f.med || '—') + '</td><td>' +
-          (f.n || 0) + '</td><td>' + (f.wrong || 0) + '</td></tr>';
+          (f.n || 0) + '</td><td>' + (f.wrong || 0) + '</td><td>' +
+          (st[m] ? st[m].state : '—') + '</td></tr>';
       });
       h += '</table>';
     }
+    if (r.lastVerdict) h += '<div class="quiet">last round read: ' +
+      r.lastVerdict.reading + ' (' + r.lastVerdict.speed + ', ' +
+      (r.lastVerdict.clean ? 'clean' : 'messy') + ')</div>';
     if (r.last) h += '<div class="quiet">last played ' + new Date(r.last).toLocaleString() + '</div>';
   });
   out.innerHTML = h;

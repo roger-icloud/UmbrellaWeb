@@ -168,47 +168,34 @@ function fillThreads(x, y, w, h, t) {
    alternating, pieces tile perfectly). Seam orientation is fixed per
    board; each piece's fills include its knobs, so the pieces interlock
    visually as they colour in. */
+let WARP = null;   // (x,y) => [x,y] — the cloth ripple, or null
+function wp(x, y) { return WARP ? WARP(x, y) : [x, y]; }
 function jedge(x, y, dx, dy, len, tab, k) {
-  /* one edge of a piece, start (x,y), unit dir (dx,dy), outward normal
-     (-dy,dx); tab 0 flat, ±1 connector out/in. Neck then round head —
-     the classic bezier seam. */
   const nx = -dy, ny = dx, L = len, d = tab * k;
-  if (!tab) { ctx.lineTo(x + dx * L, y + dy * L); return; }
-  /* proportions measured from Roger's reference (2026-12-08): the
-     neck is slim — the seam runs nearly straight until ~0.44 — then a
-     bold round head bulging a quarter of the edge-length deep, its
-     widest near the middle. Head-and-neck, unmistakably jigsaw */
-  /* measured against the line drawing: the connector is small — head
-     width ~20% of the edge, depth ~17%, neck slim. A tight circular
-     head on a short neck, not a wave */
-  /* mouth narrow (~9%), head wider than its mouth (~22%) — the
-     undercut is what makes it read as jigsaw and nothing else.
-     Control points reach beyond the mouth so the bulb overhangs */
+  const P = (fx, fy) => wp(fx, fy);
+  if (!tab) {
+    const [ex, ey] = P(x + dx * L, y + dy * L);
+    ctx.lineTo(ex, ey); return;
+  }
   const a = 0.455, b = 0.545;
-  ctx.lineTo(x + dx * L * a, y + dy * L * a);
-  /* out along the neck, swelling into the head's left flank */
-  ctx.bezierCurveTo(
-    x + dx * L * a + nx * d * 0.55, y + dy * L * a + ny * d * 0.55,
-    x + dx * L * 0.40 + nx * d * 0.9, y + dy * L * 0.40 + ny * d * 0.9,
-    x + dx * L * 0.41 + nx * d * 1.05, y + dy * L * 0.41 + ny * d * 1.05);
-  /* over the crown of the head */
-  ctx.bezierCurveTo(
-    x + dx * L * 0.42 + nx * d * 1.3, y + dy * L * 0.42 + ny * d * 1.3,
-    x + dx * L * 0.58 + nx * d * 1.3, y + dy * L * 0.58 + ny * d * 1.3,
-    x + dx * L * 0.59 + nx * d * 1.05, y + dy * L * 0.59 + ny * d * 1.05);
-  /* home down the right flank into the neck */
-  ctx.bezierCurveTo(
-    x + dx * L * 0.60 + nx * d * 0.9, y + dy * L * 0.60 + ny * d * 0.9,
-    x + dx * L * b + nx * d * 0.55, y + dy * L * b + ny * d * 0.55,
-    x + dx * L * b, y + dy * L * b);
-  ctx.lineTo(x + dx * L, y + dy * L);
+  const pt = (along, out) => P(x + dx * along + nx * out, y + dy * along + ny * out);
+  let q = pt(L * a, 0); ctx.lineTo(q[0], q[1]);
+  const bez = (a1, o1, a2, o2, a3, o3) => {
+    const c1 = pt(a1, o1), c2 = pt(a2, o2), e = pt(a3, o3);
+    ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], e[0], e[1]);
+  };
+  bez(L * a, d * 0.55, L * 0.40, d * 0.9, L * 0.41, d * 1.05);
+  bez(L * 0.42, d * 1.3, L * 0.58, d * 1.3, L * 0.59, d * 1.05);
+  bez(L * 0.60, d * 0.9, L * b, d * 0.55, L * b, 0);
+  q = pt(L, 0); ctx.lineTo(q[0], q[1]);
 }
 function piecePath(x, y, w, h, tabs, k) {
   /* tabs = [top, right, bottom, left]: 0 flat, +1 knob out, -1 hole.
      Traversed clockwise from the top-left corner. Outward normal of
      the clockwise path is (-dy,dx) — verified visually. */
   ctx.beginPath();
-  ctx.moveTo(x, y);
+  const [sx, sy] = wp(x, y);
+  ctx.moveTo(sx, sy);
   jedge(x, y, 1, 0, w, tabs[0], k);                    // top →
   jedge(x + w, y, 0, 1, h, tabs[1], k);                // right ↓
   jedge(x + w, y + h, -1, 0, w, tabs[2], k);           // bottom ←
@@ -216,6 +203,17 @@ function piecePath(x, y, w, h, tabs, k) {
   ctx.closePath();
 }
 function fillJigsaw(x, y, w, h, t) {
+  /* the pieces ripple WITH the cloth (Roger: the jigsaw is not
+     restricted to the rigid rectangle) — every point of every seam
+     is offset by the same wave the outline uses, interpolated
+     between the top and bottom edges */
+  WARP = (px, py) => {
+    const fx = Math.max(0, Math.min(1, (px - x) / w));
+    const fy = Math.max(0, Math.min(1, (py - y) / h));
+    const wt = Math.sin(t * 2.2 + fx * 8 * 0.9) * 3 * fx;
+    const wb = Math.sin(t * 2.2 + fx * 8 * 0.9 + 0.5) * 3 * fx;
+    return [px, py + wt + (wb - wt) * fy];
+  };
   const cols = 4, rows = 3, cw = w / cols, ch = h / rows;
   const k = Math.min(cw, ch) * 0.20;
   /* fixed seam orientations — alternating like the real thing */
@@ -243,6 +241,7 @@ function fillJigsaw(x, y, w, h, t) {
   });
   ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
   clothOutline(x, y, w, h, t);
+  WARP = null;
 }
 
 /* F — the inverse iris: full colour closing in on a diminishing
@@ -282,6 +281,28 @@ function fillPie(x, y, w, h, t) {
   clothOutline(x, y, w, h, t);
 }
 
+/* H — the sweep: a continuous hand of colour sweeping clockwise,
+   everything in its wake coloured (Roger's minute-timer). Honest as
+   a quantity, blind to facts — it only knows the mean */
+function fillSweep(x, y, w, h, t) {
+  clothPath(x, y, w, h, t);
+  ctx.fillStyle = PALE; ctx.fill();
+  const f = meanFluency();
+  if (f > 0.01) {
+    ctx.save();
+    clothPath(x, y, w, h, t); ctx.clip();
+    const cx = x + w / 2, cy = y + h / 2, r = Math.max(w, h);
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + f * Math.PI * 2);
+    ctx.closePath();
+    ctx.fillStyle = tc.a; ctx.fill();
+    ctx.restore();
+  }
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
+  clothOutline(x, y, w, h, t);
+}
+
 const start = performance.now();
 function frame(now) {
   const t = (now - start) / 1000;
@@ -300,6 +321,7 @@ function frame(now) {
   flagAt(x1, y2, fw, fh, 'E — true jigsaw', fillJigsaw, t);
   flagAt(x1 + (fw + gap), y2, fw, fh, 'F — inverse iris', fillIris, t);
   flagAt(x1 + (fw + gap) * 2, y2, fw, fh, 'G — honest pie', fillPie, t);
+  flagAt(x1 + (fw + gap) * 3, y2, fw, fh, 'H — the sweep', fillSweep, t);
   /* the readout */
   ctx.fillStyle = '#5f6e7a';
   ctx.font = '600 15px Andika, sans-serif';

@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="palette.js?v=7"></script>
+  <script src="guest.js?v=1"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guest record — adult view</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: Andika, -apple-system, sans-serif;
+           background: var(--pal-page, #f2f2f0); color: var(--pal-ink, #1e262e); }
+    h1 { font-size: 20px; } h2 { font-size: 16px; margin: 18px 0 6px; }
+    table { border-collapse: collapse; margin: 6px 0 14px; }
+    td, th { border: 1px solid var(--pal-surfEdge, #ddd6c8); padding: 4px 10px;
+             font-size: 14px; text-align: right; }
+    th { text-align: left; }
+    .quiet { opacity: .6; font-size: 13px; }
+    .none { font-size: 15px; opacity: .7; margin-top: 30px; }
+  </style>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+<body>
+<h1>Guest record — what this device has seen</h1>
+<div id="out"></div>
+<script>
+const out = document.getElementById('out');
+const d = UWG.load();
+const keys = Object.keys(d.tables).map(Number).sort((a, b) => a - b);
+if (!keys.length) {
+  out.innerHTML = '<div class="none">Nothing recorded on this device yet.</div>';
+} else {
+  let h = '';
+  keys.forEach(t => {
+    const r = d.tables[t];
+    const clears = r.clear || 0, runs = r.runs || 0;
+    h += '<h2>×' + t + ' — ' + runs + ' round' + (runs === 1 ? '' : 's') +
+      ', ' + clears + ' clear ' +
+      '<span class="quiet">(' + (clears >= UWG.CLEARS_FOR_TOP ? 'summit' :
+        clears + ' of ' + UWG.CLEARS_FOR_TOP + ' to the summit') + ')</span></h2>';
+    const fk = Object.keys(r.facts || {}).map(Number).sort((a, b) => a - b);
+    if (fk.length) {
+      h += '<table><tr><th>fact</th><th>typical ms</th><th>readings</th><th>refusals</th></tr>';
+      fk.forEach(m => {
+        const f = r.facts[m];
+        h += '<tr><th>×' + m + '</th><td>' + (f.med || '—') + '</td><td>' +
+          (f.n || 0) + '</td><td>' + (f.wrong || 0) + '</td></tr>';
+      });
+      h += '</table>';
+    }
+    if (r.last) h += '<div class="quiet">last played ' + new Date(r.last).toLocaleString() + '</div>';
+  });
+  out.innerHTML = h;
+}
+</script>
+</body>
+</html>

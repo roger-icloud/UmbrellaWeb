@@ -44,6 +44,12 @@ gearbox instead of a manual one."
    blind spots are only meaningful once a baseline genuinely exists.
 8. **Everything tunable at the top of the file.** Behavioural change
    should be a constant-edit, never a logic-edit.
+9. **No hidden clauses (Roger, 2026-12-08).** Any rule the child can
+   form expectations about must be exactly true. The adaptive
+   machinery never gates the summit and never vetoes a clear — it
+   shapes the journey, never the counting. Legibility lives in visible
+   causality: the flag rises when a clear completes, every time, so a
+   rule-based mind can verify the rule by testing it.
 
 ## 3. The evidence flow
 
@@ -98,8 +104,30 @@ one evidence pool or keep separate currencies.
 
 ### Skier (the assessment)
 Not adaptive — deliberately. It is the fixed instrument against
-which the adaptive games are read. Triggered at the summit
-(5 clears), pass marks the table graduated.
+which the adaptive games are read. Triggered at the summit,
+pass marks the table graduated.
+
+**The summit rule (Roger, 2026-12-08): five clear rounds, in at least
+two different activities.** The breadth requirement is a legitimacy
+condition, not a number — a table is not known until it is known in
+more than one shape; fluency that lives only in one game's mechanic
+may be fluency at the mechanic, not the table. This is the
+cross-activity validation the measurement always needed. The rule is
+the WHOLE rule — no hidden clauses, no evidence-layer veto.
+
+### The nurture-to-objectivity taper (Roger, 2026-12-08)
+Props withdraw gradually, never at the gate: hint escalation rungs
+rise and delays lengthen as fluency evidence grows, so by the time a
+child nears the summit they have in practice been playing unaided for
+rounds. The skier confirms what is already true rather than testing
+it cold. Objectivity seeps in along the way. Hints are recorded as
+two kinds: nudge-FIRED (the machine offered) and nudge-TAKEN (the
+child followed it — a placement shortly after the nudge). An ignored
+nudge is noise, not support, and costs nothing. Only child-invoked
+hints break clear, but the taken/fired grain stays in the record for
+the readiness picture. The fade rate is load-bearing for this taper —
+too slow delays summits, too fast recreates the cliff — so it is a
+first-class tunable, not an implementation detail.
 
 ## 5. The progression outcomes (fluent path)
 
@@ -123,6 +151,9 @@ which the adaptive games are read. Triggered at the summit
     COLDSTART_ROUNDS 2      rounds discounted as interface-learning
     WEIGHT_BLIND     2×     blind-spot facts this much more likely
                             to be posed when the round allows choice
+    SUMMIT_BREADTH   2      activities that must contribute clears
+    HINT_FADE        1.5    escalation threshold stretches this much
+                            per fluent round — the taper's gearbox
 
 ## 7. Deliberately undecided
 

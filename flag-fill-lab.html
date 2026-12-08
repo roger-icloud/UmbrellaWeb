@@ -160,42 +160,66 @@ function fillThreads(x, y, w, h, t) {
   clothOutline(x, y, w, h, t);
 }
 
-/* E — true jigsaw: interlocking pieces, knobs and holes — the facts
-   hang together, not isolated chunks (Roger's refinement) */
-function jigPath(x, y, w, h, right, down) {
-  /* one piece: square with a knob or hole per edge.
-     right/down = 1 knob, -1 hole, 0 flat (border edges) */
-  const k = Math.min(w, h) * 0.18;
+/* E — true jigsaw (Roger's reference: one connector per seam,
+   alternating, pieces tile perfectly). Seam orientation is fixed per
+   board; each piece's fills include its knobs, so the pieces interlock
+   visually as they colour in. */
+function jedge(x, y, dx, dy, len, tab, k) {
+  /* one edge of a piece, start (x,y), unit dir (dx,dy), outward normal
+     (-dy,dx); tab 0 flat, ±1 connector out/in. Neck then round head —
+     the classic bezier seam. */
+  const nx = -dy, ny = dx, L = len, d = tab * k;
+  if (!tab) { ctx.lineTo(x + dx * L, y + dy * L); return; }
+  const a = 0.40, b = 0.60;
+  ctx.lineTo(x + dx * L * a, y + dy * L * a);
+  ctx.bezierCurveTo(
+    x + dx * L * (a + 0.02) + nx * d * 0.55, y + dy * L * (a + 0.02) + ny * d * 0.55,
+    x + dx * L * 0.44 + nx * d * 1.05, y + dy * L * 0.44 + ny * d * 1.05,
+    x + dx * L * 0.50 + nx * d * 1.05, y + dy * L * 0.50 + ny * d * 1.05);
+  ctx.bezierCurveTo(
+    x + dx * L * 0.56 + nx * d * 1.05, y + dy * L * 0.56 + ny * d * 1.05,
+    x + dx * L * (b - 0.02) + nx * d * 0.55, y + dy * L * (b - 0.02) + ny * d * 0.55,
+    x + dx * L * b, y + dy * L * b);
+  ctx.lineTo(x + dx * L, y + dy * L);
+}
+function piecePath(x, y, w, h, tabs, k) {
+  /* tabs = [top, right, bottom, left]: 0 flat, +1 knob out, -1 hole.
+     Traversed clockwise from the top-left corner. Outward normal of
+     the clockwise path is (-dy,dx) — verified visually. */
   ctx.beginPath();
   ctx.moveTo(x, y);
-  // top edge — flat in this layout
-  ctx.lineTo(x + w, y);
-  // right edge
-  if (right) {
-    ctx.lineTo(x + w, y + h / 2 - k);
-    ctx.arc(x + w, y + h / 2, k, -Math.PI / 2, Math.PI / 2, right < 0);
-    ctx.lineTo(x + w, y + h);
-  } else ctx.lineTo(x + w, y + h);
-  // bottom edge
-  if (down) {
-    ctx.lineTo(x + w / 2 + k, y + h);
-    ctx.arc(x + w / 2, y + h, k, 0, Math.PI, down < 0);
-    ctx.lineTo(x, y + h);
-  } else ctx.lineTo(x, y + h);
+  jedge(x, y, 1, 0, w, tabs[0], k);                    // top →
+  jedge(x + w, y, 0, 1, h, tabs[1], k);                // right ↓
+  jedge(x + w, y + h, -1, 0, w, tabs[2], k);           // bottom ←
+  jedge(x, y + h, 0, -1, h, tabs[3], k);               // left ↑
   ctx.closePath();
 }
 function fillJigsaw(x, y, w, h, t) {
   const cols = 4, rows = 3, cw = w / cols, ch = h / rows;
+  const k = Math.min(cw, ch) * 0.22;
+  /* fixed seam orientations — alternating like the real thing */
+  const pieces = [];
   for (let m = 1; m <= 12; m++) {
     const col = (m - 1) % cols, row = Math.floor((m - 1) / cols);
+    /* clockwise traversal — but the path runs clockwise only if y
+       is down, which canvas guarantees; outward = away from centre */
+    const top = row === 0 ? 0 : -pieces[(row - 1) * cols + col].tabs[2];
+    const left = col === 0 ? 0 : -pieces[row * cols + col - 1].tabs[1];
     const right = col === cols - 1 ? 0 : ((row + col) % 2 ? 1 : -1);
-    const down = row === rows - 1 ? 0 : ((row + col) % 2 ? -1 : 1);
-    jigPath(x + col * cw, y + row * ch, cw, ch, right, down);
+    const bottom = row === rows - 1 ? 0 : ((row + col) % 2 ? -1 : 1);
+    pieces.push({ col, row, tabs: [top, right, bottom, left] });
+  }
+  pieces.forEach((pc, i) => {
+    const m = i + 1;
+    piecePath(x + pc.col * cw, y + pc.row * ch, cw, ch, pc.tabs, k);
     ctx.fillStyle = mixHex(PALE, tc.a, factFluency(m));
     ctx.fill();
-    ctx.strokeStyle = 'rgba(30,38,46,.25)'; ctx.lineWidth = 0.7;
+  });
+  pieces.forEach(pc => {
+    piecePath(x + pc.col * cw, y + pc.row * ch, cw, ch, pc.tabs, k);
+    ctx.strokeStyle = 'rgba(30,38,46,.3)'; ctx.lineWidth = 0.8;
     ctx.stroke();
-  }
+  });
   ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
   clothOutline(x, y, w, h, t);
 }

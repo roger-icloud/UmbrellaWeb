@@ -440,24 +440,24 @@
        ×2 at first; every completion earns the next numeral into the
        row, revealed as the snake arrives home. Unearned stations are
        simply absent — never padlocked, never grey */
-    const UNLOCK_KEY = 'snakePuzzleUnlocked';
+    /* the session unlock economy is retired (Roger 2026-12-08 — it
+       dealt out new tables underneath the three-table offer). The rail
+       is exactly the guest record's offer: the active three plus
+       graduated tables, unlocking never blocks. `unlocked` remains as
+       the name the rest of the file reads, but it is a mirror of
+       avail(), re-synced at boot and after every completion. */
     let unlocked = [];
-    try {
-      unlocked = JSON.parse(sessionStorage.getItem(UNLOCK_KEY)) || [];
-    } catch (e) {}
-    if (!unlocked.length) unlocked = [2];
+    function syncUnlocked() {
+      if (window.UWG) {
+        const av = UWG.avail();
+        unlocked = [...av.active, ...av.topped];
+      } else unlocked = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    }
+    syncUnlocked();
     if (qs.has('t') && !unlocked.includes(+qs.get('t')))
       unlocked.push(+qs.get('t'));
     function grantUnlock() {
-      const fr = Math.max(...unlocked);
-      if (fr < 12 && !unlocked.includes(fr + 1)) {
-        unlocked.push(fr + 1);
-        try {
-          sessionStorage.setItem(UNLOCK_KEY, JSON.stringify(unlocked));
-        } catch (e) {}
-        return fr + 1;
-      }
-      return 0;
+      return 0;   // growth now comes only from clears at the summit
     }
     let pendingReveal = 0;      // a table earned this round, awaiting
     let revealT = null;         // {t, t0} — its arrival animation
@@ -1181,6 +1181,7 @@
         UWG.run(table, { clear: misses === 0 });
         if (duoOn) UWG.run(table2, { clear: misses === 0 });
       }
+      syncUnlocked();
       doneMs = Math.round(performance.now() - startT);
       cheerT = performance.now();
       /* the close of the celebration varies: one action from the

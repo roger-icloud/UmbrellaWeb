@@ -47,6 +47,15 @@ window.addEventListener('resize', resize);
 resize();
 
 const DEMO_MODE = /[?&]demo/.test(location.search);
+/* ?seed=2:5,10:2 — testing helper: plant a synthetic guest record
+   (table:clears) before the company is read */
+const SEED = /[?&]seed=([^&]+)/.exec(location.search || '');
+if (SEED && window.UWG) {
+  SEED[1].split(',').forEach(pair => {
+    const [t, c] = pair.split(':').map(Number);
+    for (let i = 0; i < (c || 1); i++) UWG.run(t, { clear: true });
+  });
+}
 const DEMO = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
 const heights = {}; const shown = {};
 const company = [];

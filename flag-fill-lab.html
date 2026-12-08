@@ -47,9 +47,14 @@ let blind = true;              // ×7 held back whatever the scrub says
    scrub; ×7 trails if the blind spot is on; early facts lead slightly
    (they are met first in every game) */
 function factFluency(m) {
-  let f = ready * (1 + (12 - m) * 0.02);
-  if (blind && m === 7) f *= 0.25;
-  return Math.max(0, Math.min(1, f));
+  /* facts fill roughly in learning order — progress reads as filling */
+  let f = Math.max(0, Math.min(1, ready * 12.5 - (m - 1) + 0.4));
+  if (blind && m === 7) f *= 0.2;
+  return f;
+}
+function meanFluency() {
+  let t = 0; for (let m = 1; m <= 12; m++) t += factFluency(m);
+  return t / 12;
 }
 
 /* pale cloth — the unready state all candidates share */
@@ -131,10 +136,7 @@ function fillSnake(x, y, w, h, t) {
 /* C — intensify against a template border (Roger's candidate):
    full-colour edge is the target; the cloth converges toward it */
 function fillIntensify(x, y, w, h, t) {
-  const overall = (() => {
-    let s = 0; for (let m = 1; m <= 12; m++) s += factFluency(m);
-    return s / 12;
-  })();
+  const overall = meanFluency();
   clothPath(x, y, w, h, t);
   ctx.fillStyle = mixHex(PALE, tc.a, overall);
   ctx.fill();
@@ -158,26 +160,107 @@ function fillThreads(x, y, w, h, t) {
   clothOutline(x, y, w, h, t);
 }
 
+/* E — true jigsaw: interlocking pieces, knobs and holes — the facts
+   hang together, not isolated chunks (Roger's refinement) */
+function jigPath(x, y, w, h, right, down) {
+  /* one piece: square with a knob or hole per edge.
+     right/down = 1 knob, -1 hole, 0 flat (border edges) */
+  const k = Math.min(w, h) * 0.18;
+  ctx.beginPath();
+  ctx.moveTo(x, y);
+  // top edge — flat in this layout
+  ctx.lineTo(x + w, y);
+  // right edge
+  if (right) {
+    ctx.lineTo(x + w, y + h / 2 - k);
+    ctx.arc(x + w, y + h / 2, k, -Math.PI / 2, Math.PI / 2, right < 0);
+    ctx.lineTo(x + w, y + h);
+  } else ctx.lineTo(x + w, y + h);
+  // bottom edge
+  if (down) {
+    ctx.lineTo(x + w / 2 + k, y + h);
+    ctx.arc(x + w / 2, y + h, k, 0, Math.PI, down < 0);
+    ctx.lineTo(x, y + h);
+  } else ctx.lineTo(x, y + h);
+  ctx.closePath();
+}
+function fillJigsaw(x, y, w, h, t) {
+  const cols = 4, rows = 3, cw = w / cols, ch = h / rows;
+  for (let m = 1; m <= 12; m++) {
+    const col = (m - 1) % cols, row = Math.floor((m - 1) / cols);
+    const right = col === cols - 1 ? 0 : ((row + col) % 2 ? 1 : -1);
+    const down = row === rows - 1 ? 0 : ((row + col) % 2 ? -1 : 1);
+    jigPath(x + col * cw, y + row * ch, cw, ch, right, down);
+    ctx.fillStyle = mixHex(PALE, tc.a, factFluency(m));
+    ctx.fill();
+    ctx.strokeStyle = 'rgba(30,38,46,.25)'; ctx.lineWidth = 0.7;
+    ctx.stroke();
+  }
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
+  clothOutline(x, y, w, h, t);
+}
+
+/* F — the inverse iris: full colour closing in on a diminishing
+   white centre, pinprick at readiness (Roger). Note: per-fact truth
+   cannot show — the iris only knows the mean */
+function fillIris(x, y, w, h, t) {
+  clothPath(x, y, w, h, t);
+  ctx.fillStyle = tc.a; ctx.fill();
+  const f = meanFluency();
+  const r = (1 - f) * h * 0.75;
+  if (r > 0.8) {
+    ctx.beginPath();
+    ctx.arc(x + w / 2, y + h / 2, r, 0, 7);
+    ctx.fillStyle = PALE; ctx.fill();
+  }
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
+  clothOutline(x, y, w, h, t);
+}
+
+/* G — app-update pie, but honest: twelve wedges, one per fact */
+function fillPie(x, y, w, h, t) {
+  clothPath(x, y, w, h, t);
+  ctx.fillStyle = PALE; ctx.fill();
+  const cx = x + w / 2, cy = y + h / 2, r = h * 0.42;
+  for (let m = 1; m <= 12; m++) {
+    const a0 = -Math.PI / 2 + (m - 1) * Math.PI * 2 / 12;
+    const a1 = a0 + Math.PI * 2 / 12;
+    const f = factFluency(m);
+    if (f <= 0) continue;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.arc(cx, cy, r * f, a0, a1);
+    ctx.closePath();
+    ctx.fillStyle = tc.a; ctx.fill();
+  }
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.2;
+  clothOutline(x, y, w, h, t);
+}
+
 const start = performance.now();
 function frame(now) {
   const t = (now - start) / 1000;
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = PAL.sky || '#eef3f6'; ctx.fillRect(0, 0, W, H);
-  const fw = Math.min(150, W / 5.2), fh = fw * 0.62;
-  const gap = fw * 0.35;
+  const fw = Math.min(130, W / 5.2), fh = fw * 0.62;
+  const gap = fw * 0.3;
   const totalW = fw * 4 + gap * 3;
   let x0 = (W - totalW) / 2;
-  const y = H * 0.24;
-  flagAt(x0, y, fw, fh, 'A — jigsaw pieces', fillSquares, t);
+  const y = H * 0.13, y2 = H * 0.55;
+  flagAt(x0, y, fw, fh, 'A — squares', fillSquares, t);
   flagAt(x0 + (fw + gap), y, fw, fh, 'B — the snake', fillSnake, t);
-  flagAt(x0 + (fw + gap) * 2, y, fw, fh, 'C — intensify + template', fillIntensify, t);
+  flagAt(x0 + (fw + gap) * 2, y, fw, fh, 'C — intensify', fillIntensify, t);
   flagAt(x0 + (fw + gap) * 3, y, fw, fh, 'D — threads', fillThreads, t);
+  const x1 = x0 + (fw + gap) / 2;
+  flagAt(x1, y2, fw, fh, 'E — true jigsaw', fillJigsaw, t);
+  flagAt(x1 + (fw + gap), y2, fw, fh, 'F — inverse iris', fillIris, t);
+  flagAt(x1 + (fw + gap) * 2, y2, fw, fh, 'G — honest pie', fillPie, t);
   /* the readout */
   ctx.fillStyle = '#5f6e7a';
   ctx.font = '600 15px Andika, sans-serif';
   ctx.textAlign = 'center';
   ctx.fillText('readiness ' + Math.round(ready * 100) + '%' +
-    (blind ? ' — ×7 blind' : ''), W / 2, y + fh + 150);
+    (blind ? ' — ×7 blind' : ''), W / 2, H - 40);
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

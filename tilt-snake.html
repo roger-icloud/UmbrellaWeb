@@ -316,7 +316,9 @@
          (Roger 2026-12-08) */
       const av = window.UWG ? UWG.avail() : null;
       const offer = av ? [...av.active, ...av.topped]
-        : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        : [2, 5, 10];   /* fail closed — a missing record module must
+                           never open the whole school (Roger saw a full
+                           rail when guest.js failed to load, 2026-12-08) */
       const n = offer.length, edge = 6;
       const spacing = (Wd - edge * 2) / n;
       const r = Math.min(HEAD_R, spacing / 2 - 1.5);

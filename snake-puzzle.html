@@ -451,7 +451,7 @@
       if (window.UWG) {
         const av = UWG.avail();
         unlocked = [...av.active, ...av.topped];
-      } else unlocked = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      } else unlocked = [2, 5, 10];   /* fail closed — cold start, not the whole school */
     }
     syncUnlocked();
     if (qs.has('t') && !unlocked.includes(+qs.get('t')))
@@ -743,7 +743,7 @@
     function syncChips() {
       const pm = partnerMode();
       const av2 = window.UWG ? UWG.avail() : null;
-      const offer2 = av2 ? [...av2.active, ...av2.topped] : null;
+      const offer2 = av2 ? [...av2.active, ...av2.topped] : [2, 5, 10];   /* fail closed */
       chipBtns.forEach((b, i) => {
         const t = i + 2, m = MADE_RING > 0 && made.includes(t);
         b.style.display = offer2 && !offer2.includes(t) ? 'none' : '';
@@ -775,7 +775,7 @@
       const out = [];
       const av = window.UWG ? UWG.avail() : null;
       const offer = av ? [...av.active, ...av.topped]
-        : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+        : [2, 5, 10];   /* fail closed */
       const n = offer.length;
       offer.forEach((t, i) =>
         out.push({ t, x: n === 1 ? W / 2

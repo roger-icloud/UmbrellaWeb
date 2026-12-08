@@ -693,3 +693,32 @@ earn their place as fluency deepens) plus per-fact rolling medians
   clear per table
 Build order agreed: writes first (invisible), overlay reading second,
 adaptivity last. Roger signs off hoping for flags flying tomorrow.
+
+## 2026-12-08 02:30 — the record becomes real (Roger couldn't sleep)
+Roger green-lit implementation: collect data, report on flags,
+discover issues through use. Built before dawn:
+- guest.js (v1): localStorage uw_guest — per-table avail/runs/clear/
+  last/decoys + per-fact rolling medians (true median over a 7-reading
+  window, capped at CAP_MS 20s). Tunables at top: CLEARS_FOR_TOP 5,
+  CAP_MS, MIN_READINGS 4, THREE_ACTIVE 3.
+- Writes wired: snake-puzzle (fact per piece carried home, refusals
+  per piece in hand, clear = zero refusals), tilt-snake (fact per
+  collection timed since last collect; wrong-numeral contacts ARE
+  refusals — the flash-recoil; clear = misses 0), honeycomb (fact per
+  found cell per member table; wrong taps refusals; first lens use is
+  THE user-invoked hint and breaks clear), tables-twist (fact per
+  accepted tap per table; a refusal charged to every table still
+  incomplete — the tap is evidence about the whole board).
+- Multi-table rounds credit clear per table; per-table untangling of
+  shared rounds is refinement noted for later.
+- progress-flags.html is now REAL: poles for tables with runs>0 only
+  ("appear on demand after first use"), numerical order, heights ease
+  up on arrival; fresh guests see one quiet line. ?demo keeps the old
+  curtain-call mock for reference.
+- Three-table restriction live in tilt-snake rail + snake-puzzle
+  stations/chips: offer = active three + topped graduates (unlocking
+  never blocks). Honeycomb/twist keep freedom per Roger but record.
+- NOT built: skier-test trigger at summit, adaptive hints, delivery
+  flight, tilt-ball restriction (factors game — awaiting Roger's word).
+- Known tension for use-testing: duo partners outside the three lose
+  to the restriction — duos may become scarce.

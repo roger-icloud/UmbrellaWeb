@@ -155,6 +155,7 @@
 
   <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=1"></script>
 
   <script>
     'use strict';
@@ -323,6 +324,7 @@
     let cells = [];            // cells[r][c] = {v, claims:Set, flashUntil}
     let onPath = [];           // onPath[ti] = Map(key -> index in path)
     let lastCollectT = 0;
+    let tableMisses = [];      // refusals while each table was in progress
     let state = 'idle';        // idle | play | celebrate | done
     let startT = 0, doneMs = 0;
 
@@ -691,6 +693,7 @@
       pickShape();
       genBoard();
       idx = tables.map(() => 0);
+      tableMisses = tables.map(() => 0);
       rippleAt = tables.map(() => 0);
       allRippledAt = 0;
       runIdx = -1;
@@ -760,6 +763,7 @@
           idx[ti]++;
           cell.claims.add(ti);
           accepted = true;
+          if (window.UWG) UWG.fact(tables[ti], idx[ti], now - lastCollectT, 0);
           logEvent('collect', { table: tables[ti], v: cell.v, ord: idx[ti] });
           if (idx[ti] === 12 && !rippleAt[ti]) {
             rippleAt[ti] = now;
@@ -776,11 +780,16 @@
           allRippledAt = Math.max(...rippleAt) + rippleDurMs;
           logEvent('complete', { tables, ms: Math.round(doneMs) });
           UW.completed('comb', tables);
+          if (window.UWG)
+            tables.forEach((tv, ti) =>
+              UWG.run(tv, { clear: tableMisses[ti] === 0 }));
         }
       } else if (now > cell.flashUntil) {
         // decoy, out-of-order path cell, or right value on the other
         // path (a twin) — one refusal grammar covers them all
         cell.flashUntil = now + FLASH_SECS * 1000;
+        for (let ti = 0; ti < tables.length; ti++)
+          if (idx[ti] < 12) tableMisses[ti]++;
         logEvent('refuse', { v: cell.v });
       }
     });

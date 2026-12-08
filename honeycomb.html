@@ -104,6 +104,7 @@
   <script src="palette.js?v=7"></script>
   <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=1"></script>
 
   <script>
     'use strict';
@@ -393,6 +394,7 @@
 
     /* ---------- the deal ---------- */
     let runs = [], tables = [], state = 'idle', beatT0 = 0;
+    let roundMisses = 0, lensUsed = false, lastFindT = 0;  // the round's evidence
     let dealtTri = false;
 
     const isMember = (v, t) => v % t === 0 && v / t >= 1 && v / t <= MEMBERS;
@@ -584,6 +586,7 @@
       }
       cells.forEach(c => { if (c.v === null) c.v = distractor(); });
       lastT = null;
+      roundMisses = 0; lensUsed = false; lastFindT = performance.now();
       state = 'play';
       label();
     }
@@ -688,13 +691,25 @@
         cell.order = [disp, ...cell.ts.filter(t => t !== disp)];
         cell.shown = 1;
         lastT = disp;
+        if (window.UWG) {
+          const nowF = performance.now();
+          cell.ts.forEach(ti => {
+            const tv = tables[ti];
+            if (cell.v % tv === 0) UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
+          });
+          lastFindT = nowF;
+        }
         if (foundCount() === totalMembers()) {
           state = 'beat'; beatT0 = performance.now();
           UW.completed('search', tables);
+          if (window.UWG)
+            tables.forEach(tv =>
+              UWG.run(tv, { clear: roundMisses === 0 && !lensUsed }));
         }
         label();
       } else {
         cell.flashT0 = performance.now();
+        roundMisses++;
         if (navigator.vibrate) navigator.vibrate(VIBES);
       }
     }
@@ -770,6 +785,7 @@
           Math.hypot(e.clientX - press.x, e.clientY - press.y) >
             g.pitch * SHADE_SLOP)
         press.mode = 'lens';
+        if (state === 'play') lensUsed = true;
       if (press.mode === 'lens')
         lensUpdate(e.clientX, e.clientY, press.type, false);
     });

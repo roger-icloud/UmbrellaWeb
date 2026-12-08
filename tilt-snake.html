@@ -311,15 +311,22 @@
        settles back to rail size (Roger 2026-11-23) */
     let recvK = 0;
     function layoutHeadSt() {
-      const n = 11, edge = 6;
+      /* the rail offers only the tables in play: the active three
+         plus any graduated table — unlocking never blocks
+         (Roger 2026-12-08) */
+      const av = window.UWG ? UWG.avail() : null;
+      const offer = av ? [...av.active, ...av.topped]
+        : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      const n = offer.length, edge = 6;
       const spacing = (Wd - edge * 2) / n;
       const r = Math.min(HEAD_R, spacing / 2 - 1.5);
       const y = Hd - r - 5;
       const prev = headSt;
       headSt = [];
       for (let i = 0; i < n; i++) {
-        const h = { t: i + 2, x: edge + spacing * (i + 0.5), y, r };
-        if (prev[i]) { h.b0 = prev[i].b0; h.bA = prev[i].bA; }
+        const h = { t: offer[i], x: edge + spacing * (i + 0.5), y, r };
+        const pv = prev.find(p => p.t === h.t);
+        if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
         headSt.push(h);
       }
     }
@@ -344,7 +351,7 @@
       /* a tap wakes it: blink first, then the table is dealt — same
          move the DOM headchip made */
       blinkT0 = performance.now();
-      const wh = headSt[t - 2];
+      const wh = headSt.find(h => h.t === t);
       if (wh) wh.b0 = performance.now();   // the tapped head blinks awake
       chosenT = t;
       reset(t);
@@ -435,6 +442,7 @@
       segs = []; trail = [];
       nextIdx = 0;
       misses = 0;
+      layoutHeadSt();   // the avail set may have shifted since last round
       dealNumerals();
       nextBlinkAt = performance.now() + 2000 + Math.random() * 2000;
       blinkT0 = -1;
@@ -515,7 +523,7 @@
          the body feeds into the head. When the head stands alone the
          row fades back up and the DOM head under it takes over */
       /* the landing station is the head's own rail spot */
-      const st = headSt[table - 2];
+      const st = headSt.find(h => h.t === table);
       const tx = st ? st.x : Wd / 2;
       const ty = st ? st.y : Hd - 30;
       /* the run home IS the free swim (Roger 2026-11-24): handing the
@@ -985,7 +993,7 @@
            head's size while the snake comes home, drawn opaque over
            it so there is only ever one set of eyes (Roger 2026-11-23) */
         {
-          const st = headSt[table - 2];
+          const st = headSt.find(h => h.t === table);
           if (st) {
             recvK += (1 - recvK) * 0.05;
             const sd = st.r * 2 *
@@ -1132,7 +1140,7 @@
          only ever one set of eyes: tracks the head while it swims,
          pins to the station once the tail starts feeding in */
       if (homeRun) {
-        const st = headSt[table - 2];
+        const st = headSt.find(h => h.t === table);
         if (st) {
           const sd = st.r * 2 *
             (1 + (HEAD_R * 2 / (st.r * 2) - 1) * recvK);

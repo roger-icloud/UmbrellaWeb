@@ -742,8 +742,11 @@
     }
     function syncChips() {
       const pm = partnerMode();
+      const av2 = window.UWG ? UWG.avail() : null;
+      const offer2 = av2 ? [...av2.active, ...av2.topped] : null;
       chipBtns.forEach((b, i) => {
         const t = i + 2, m = MADE_RING > 0 && made.includes(t);
+        b.style.display = offer2 && !offer2.includes(t) ? 'none' : '';
         /* only tables that genuinely cross with the played one are
            offered — e.g. ×7 has partners, ×11 has few (Roger 2026-11-19) */
         b.disabled = pm && !(t !== table && duoOk([table, t]));
@@ -770,8 +773,13 @@
     function stations() {
       const r = headR(), y = bY + bH + (H - (bY + bH)) * 0.52;
       const out = [];
-      for (let t = 2; t <= 12; t++)
-        out.push({ t, x: W * 0.07 + (t - 2) * (W * 0.86 / 10), y, r });
+      const av = window.UWG ? UWG.avail() : null;
+      const offer = av ? [...av.active, ...av.topped]
+        : [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+      const n = offer.length;
+      offer.forEach((t, i) =>
+        out.push({ t, x: n === 1 ? W / 2
+          : W * 0.07 + i * (W * 0.86 / (n - 1)), y, r }));
       return out;
     }
     /* the path a snake travels: station → its pose's tail, then along

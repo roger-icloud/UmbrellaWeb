@@ -395,6 +395,7 @@
     /* ---------- the deal ---------- */
     let runs = [], tables = [], state = 'idle', beatT0 = 0;
     let roundMisses = 0, lensUsed = false, lastFindT = 0;  // the round's evidence
+    let roundEv = {};             // per-table find intervals — the verdict's raw material
     let dealtTri = false;
 
     const isMember = (v, t) => v % t === 0 && v / t >= 1 && v / t <= MEMBERS;
@@ -586,7 +587,7 @@
       }
       cells.forEach(c => { if (c.v === null) c.v = distractor(); });
       lastT = null;
-      roundMisses = 0; lensUsed = false; lastFindT = performance.now();
+      roundMisses = 0; lensUsed = false; lastFindT = performance.now(); roundEv = {};
       state = 'play';
       label();
     }
@@ -695,7 +696,10 @@
           const nowF = performance.now();
           cell.ts.forEach(ti => {
             const tv = tables[ti];
-            if (cell.v % tv === 0) UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
+            if (cell.v % tv === 0) {
+              UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
+              (roundEv[tv] = roundEv[tv] || []).push(nowF - lastFindT);
+            }
           });
           lastFindT = nowF;
         }
@@ -704,7 +708,10 @@
           UW.completed('search', tables);
           if (window.UWG)
             tables.forEach(tv =>
-              UWG.run(tv, { clear: roundMisses === 0 && !lensUsed, game: 'honeycomb' }));
+              UWG.run(tv, { clear: roundMisses === 0 && !lensUsed, game: 'honeycomb',
+                verdict: UWG.verdict(tv, roundEv[tv] || [], roundMisses, lensUsed) }));
+            /* note: roundMisses is round-global, shared across the round's
+               tables — same first-pass imprecision as duo, recorded not hidden */
         }
         label();
       } else {

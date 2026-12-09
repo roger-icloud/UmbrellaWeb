@@ -240,7 +240,7 @@
     let trail = [];              // the head's recent path, newest first; the tail follows it
     let nums = [];               // {v, x, y, flashUntil}
     let nextIdx = 0;             // next multiple ordinal to collect
-    let startT = 0, doneMs = 0, misses = 0;
+    let startT = 0, doneMs = 0, misses = 0, roundMs = [];
     let autoTarget = null;       // numeral the snake is being steered to by tap
     let tiltBase = null;         // lean held when the tap landed — a deliberate
     //   re-tilt cancels the autopilot; the resting angle must not
@@ -444,6 +444,7 @@
       segs = []; trail = [];
       nextIdx = 0;
       misses = 0;
+      roundMs = [];
       layoutHeadSt();   // the avail set may have shifted since last round
       dealNumerals();
       nextBlinkAt = performance.now() + 2000 + Math.random() * 2000;
@@ -518,7 +519,8 @@
       autoTarget = null;
       logEvent('complete', { table, ms: doneMs, misses });
       gamesDone[table] = (gamesDone[table] || 0) + 1;
-      if (window.UWG) UWG.run(table, { clear: misses === 0, game: 'tilt' });
+      if (window.UWG) UWG.run(table, { clear: misses === 0, game: 'tilt',
+        verdict: UWG.verdict(table, roundMs, misses, false) });
       UW.completed('tilt', [table]);
       /* the celebration's last act is a homecoming: the snake slinks
          to its own button on the head row on its own swim drive and
@@ -899,7 +901,7 @@
             else { tx = -Math.cos(heading); ty = -Math.sin(heading); }
             segs.push({ x: lead.x + tx * SEG_GAP, y: lead.y + ty * SEG_GAP, v: n.v });
             nextIdx++;
-            if (window.UWG) UWG.fact(table, nextIdx, colMs, 0);
+            if (window.UWG) { UWG.fact(table, nextIdx, colMs, 0); roundMs.push(colMs); }
             logEvent('collect', { v: n.v, ord: nextIdx });
             if (nextIdx === 12) finish();
           } else if (!holdPhase && !sleepy && now > dazeUntil

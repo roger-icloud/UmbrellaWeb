@@ -78,6 +78,11 @@
     }
     if (opts && opts.verdict) r.lastVerdict = opts.verdict;
     r.last = Date.now();
+    /* the rhythm of play — rounds per day, so the adult report can
+       answer "do they come back" without a dialogue (Roger 2026-12-09) */
+    const day = new Date().toISOString().slice(0, 10);
+    r.days = r.days || {};
+    r.days[day] = (r.days[day] || 0) + 1;
     save();
   }
 

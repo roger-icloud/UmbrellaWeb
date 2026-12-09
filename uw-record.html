@@ -30,6 +30,38 @@ if (!keys.length) {
   out.innerHTML = '<div class="none">Nothing recorded on this device yet.</div>';
 } else {
   let h = '';
+  /* ---- summary first: the state of every table at a glance ---- */
+  h += '<h2>Summary</h2><table><tr><th>table</th><th>rounds</th><th>clears</th>' +
+    '<th>flag</th><th>fluent</th><th>blind spots</th><th>last verdict</th><th>breadth</th></tr>';
+  keys.forEach(t => {
+    const r = d.tables[t];
+    const blind = UWG.blindSpots(t);
+    const breadth = r.by ? Object.keys(r.by).filter(g => r.by[g].clear > 0).length : 0;
+    h += '<tr><th>×' + t + '</th><td>' + (r.runs || 0) + '</td><td>' + (r.clear || 0) +
+      '</td><td>' + Math.round(UWG.height(t) * 100) + '%</td><td>' +
+      Math.round(UWG.fluentFacts(t) * 100) + '%</td><td>' +
+      (blind.length ? blind.map(m => '×' + m).join(' ') : '—') + '</td><td>' +
+      (r.lastVerdict ? r.lastVerdict.reading : '—') + '</td><td>' +
+      breadth + '/2</td></tr>';
+  });
+  h += '</table>';
+  /* ---- the rhythm of play: rounds per day across all tables ---- */
+  const days = {};
+  keys.forEach(t => {
+    const r = d.tables[t];
+    if (r.days) Object.keys(r.days).forEach(day => {
+      days[day] = (days[day] || 0) + r.days[day];
+    });
+  });
+  const dk = Object.keys(days).sort();
+  if (dk.length) {
+    h += '<h2>Rhythm — rounds per day, all tables</h2><table><tr><th>day</th><th>rounds</th></tr>';
+    dk.forEach(day => {
+      h += '<tr><th>' + day + '</th><td>' + days[day] + '</td></tr>';
+    });
+    h += '</table>';
+  }
+  h += '<h2>Detail</h2>';
   keys.forEach(t => {
     const r = d.tables[t];
     const clears = r.clear || 0, runs = r.runs || 0;

@@ -839,8 +839,8 @@
         const hr = g.pitch * (HALO + 0.9);
         const grad = ctx.createRadialGradient(
           halo.x, halo.y, hr * 0.3, halo.x, halo.y, hr);
-        grad.addColorStop(0, 'rgba(120,160,200,' + 0.10 * la + ')');
-        grad.addColorStop(1, 'rgba(120,160,200,0)');
+        grad.addColorStop(0, 'hsla(210,8%,62%,' + 0.10 * la + ')');
+        grad.addColorStop(1, 'hsla(210,8%,62%,0)');
         ctx.fillStyle = grad;
         ctx.fillRect(halo.x - hr, halo.y - hr, 2 * hr, 2 * hr);
       }
@@ -979,9 +979,9 @@
         const R = g.pitch * (HALO + 0.62), band = g.pitch * 0.45;
         const edge = ctx.createRadialGradient(
           halo.x, halo.y, R - band, halo.x, halo.y, R + band);
-        edge.addColorStop(0, 'rgba(140,190,235,0)');
-        edge.addColorStop(0.5, 'rgba(140,190,235,' + 0.30 * la + ')');
-        edge.addColorStop(1, 'rgba(140,190,235,0)');
+        edge.addColorStop(0, 'hsla(210,8%,62%,0)');
+        edge.addColorStop(0.5, 'hsla(210,8%,62%,' + 0.30 * la + ')');
+        edge.addColorStop(1, 'hsla(210,8%,62%,0)');
         ctx.fillStyle = edge;
         ctx.fillRect(halo.x - R - band, halo.y - R - band,
           2 * (R + band), 2 * (R + band));

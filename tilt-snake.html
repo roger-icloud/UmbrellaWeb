@@ -1037,6 +1037,18 @@
         if (!n.collected) drawNum(n, t, t ? strength : 0);
       });
 
+      /* the doughnut, borrowed from the puzzle (Roger 2026-12-09):
+         while a finger steers, a wide ring at the touch point reads
+         as the coin the finger pushes — the same touch/drag
+         vocabulary everywhere */
+      if (touch && state === 'play') {
+        ctx.beginPath();
+        ctx.arc(touch.x, touch.y, NUM_R * 1.9, 0, 7);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.stroke();
+      }
+
       // the snake takes its table's colour — same table-coding as the
       // rest of the family (head gradient and body both derive from it)
       const hue = (table * 31 + 200) % 360;

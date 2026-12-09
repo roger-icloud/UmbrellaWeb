@@ -236,6 +236,11 @@
        never in long consecutive runs. Nothing reads as backwards. */
     const PRACTICE_BIAS = 0.6;  // chance a blank prefers a silent/blind fact
     const STRUGGLE_MAXRUN = 1;  // consecutive-run cap while struggling
+    /* a clear round must be substantial to count toward the summit:
+       five or more blanks completed with no errors or hints
+       (Roger 2026-12-09). Duo rounds are exempt pending their own
+       rule — three blanks per snake is by design, not thinness */
+    const MIN_BLANKS_CLEAR = 5;
     const DROP_TOL = 1.1;       // drop acceptance radius, in segment diameters
     const SPAWN_POS = { x: 0.88, y: 0.12 }; // normalized point the numbers appear at
     /* the number's arrival — a moment after the snake, with a pop
@@ -1218,8 +1223,10 @@
         /* the round verdict rides into the record — computed, never
            shown to the child. In duo the refusal count is shared
            between the tables (first-pass imprecision, noted) */
+        const substantial = blanks.length >= MIN_BLANKS_CLEAR;
         const v1 = UWG.verdict(table, roundEv[table] || [], misses, false);
-        UWG.run(table, { clear: misses === 0, game: 'puzzle', verdict: v1 });
+        UWG.run(table, { clear: misses === 0 && (duoOn || substantial),
+          game: 'puzzle', verdict: v1 });
         if (duoOn) {
           const v2 = UWG.verdict(table2, roundEv[table2] || [], misses, false);
           UWG.run(table2, { clear: misses === 0, game: 'puzzle', verdict: v2 });

@@ -960,22 +960,17 @@
       ctx.lineWidth = 1.5;
       ctx.stroke();
       if (isTarget && TARGET_GLOW && strength > HINT_HALO) {
-        /* the one hint grammar (Roger 2026-12-09): quiet silver-grey
-           halo, breathing slowly — it resembles the refusal in form
-           but silver where refusals are amber. Slower and softer than
-           the first pass, which Roger found too quick and obtrusive */
+        /* the hint IS the refusal's sibling (Roger 2026-12-09): same
+           form — a filled circle's background gently changing — but a
+           quiet silver-grey wash fading up where the refusal is amber.
+           No ring, no halo: the circle itself speaks, softly */
         const a = (Math.sin((performance.now() % 4800) / 4800 * Math.PI * 2
           - Math.PI / 2) * 0.5 + 0.5) * strength;   // breath × help owed
         if (a > 0.02) {
-          ctx.save();
-          ctx.shadowColor = 'hsla(210,8%,62%,0.7)';
-          ctx.shadowBlur = 8 * a + 3;
           ctx.beginPath();
-          ctx.arc(n.x, n.y, NUM_R + 3, 0, Math.PI * 2);
-          ctx.strokeStyle = 'hsla(210,8%,62%,' + (0.12 + 0.30 * a) + ')';
-          ctx.lineWidth = 3;
-          ctx.stroke();
-          ctx.restore();
+          ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
+          ctx.fillStyle = 'hsla(210,8%,62%,' + (0.10 + 0.22 * a) + ')';
+          ctx.fill();
         }
       }
       ctx.fillStyle = flash ? '#e0a53a' : PAL.ink;

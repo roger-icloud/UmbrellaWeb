@@ -59,17 +59,19 @@ The idle pulse (next cells shimmer after stillness) is machine-
 offered, so it never affects clear. Every round inherently covers
 all twelve multiples per table.
 
-**The one hint grammar (Roger 2026-12-09).** Every machine-offered
-hint in every game is the same thing: a quiet silver-grey halo that
-breathes slowly — resembling the refusal in form but silver where
-refusals are gentle amber. No more per-game diversity: no blue
-pulses, no coloured breathing. The desklamp is the ONE exception —
-it is user-invoked, a different species. Timings per game may still
-be tuned individually, but the visual is one. Implemented in puzzle,
-tilt snake, twist; honeycomb has no machine hint beyond the lens.
-Tilt's hint waits longer before speaking (WAIT_BASE 8s) and breathes
-more slowly; twist hints one table at a time in rotation; puzzle's
-ambient waiting rings are retired — the larger circle is touch/drag's
+**The one hint grammar — final form (Roger 2026-12-09).** The hint
+IS the refusal's sibling: same form — the shape's own background
+gently washing — silver-grey where the refusal is gentle amber.
+No rings, no halos, no blue pulses anywhere. Help is a circle
+quietly greying; a mistake is a circle gently ambering. Shapes
+follow the game (circles in snake/tilt, hexcells in twist, the
+elliptical mouth in tilt-ball) — colour and timing are the shared
+law, geometry is the game's own. The desklamp is the ONE exception —
+user-invoked, a different species — but it too wears silver-grey.
+Tilt's target numeral never recolours at all; help waits WAIT_BASE
+8s+ before speaking, fading with wins (hint.js holds the timing law).
+Twist hints one table at a time in rotation; puzzle's ambient
+waiting rings are retired — the larger circle is touch/drag's
 own vocabulary.
 
 **Skier.** Not a practice game — the fixed assessment. Triggered when

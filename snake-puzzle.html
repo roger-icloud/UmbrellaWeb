@@ -1609,9 +1609,9 @@
         }
       });
 
-      /* quiet hint: after a long still patch the piece's true home
-         beads wear the silver-grey halo — the one hint grammar
-         (Roger 2026-12-09). Discovery, not instruction. */
+      /* quiet hint: after a long still patch the home socket's own
+         background washes silver-grey — the refusal's sibling in form,
+         silver where refusals are amber (Roger 2026-12-09) */
       if (state === 'play' && spawned && now >= spawned.born &&
           !dragging && idleAge > HINT_IDLE) {
         const pulse = 0.5 + 0.5 * Math.sin(now / 1000 * 1.6);
@@ -1620,16 +1620,11 @@
           if (spawned.sn >= 0 && snI !== spawned.sn) return;
           const x = s.x + (wb ? wb[i].x : 0),
             y = s.y + (wb ? wb[i].y : 0);
-          ctx.save();
-          ctx.shadowColor = 'hsla(' + HINT_HUE + ',' + HINT_LIGHT + '%,0.7)';
-          ctx.shadowBlur = 6 + 8 * pulse;
           ctx.beginPath();
-          ctx.arc(x, y, segD * (0.62 + 0.06 * pulse), 0, 7);
-          ctx.strokeStyle = 'hsla(' + HINT_HUE + ',' + HINT_LIGHT + '%,' +
-            (0.10 + 0.28 * pulse) + ')';
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.restore();
+          ctx.arc(x, y, segD * 0.62, 0, 7);
+          ctx.fillStyle = 'hsla(' + HINT_HUE + ',' + HINT_LIGHT + '%,' +
+            (0.08 + 0.20 * pulse) + ')';
+          ctx.fill();
         });
         hunt(segs, wob, 0);
         if (duoOn) hunt(segs2, wob2, 1);

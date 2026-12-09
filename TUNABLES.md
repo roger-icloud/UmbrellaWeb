@@ -74,9 +74,15 @@ Twist hints one table at a time in rotation; puzzle's ambient
 waiting rings are retired — the larger circle is touch/drag's
 own vocabulary.
 
-**Skier.** Not a practice game — the fixed assessment. Triggered when
-a flag tops out. Pass marks the table graduated. Not adaptive,
-deliberately: it is the instrument the adaptive games are read against.
+**Skier.** Not a practice game — the fixed assessment. Not adaptive,
+deliberately: it is the instrument the adaptive games are read
+against. WIRED 2026-12-09: when a flag tops out with the breadth
+requirement met (5 clears in 2+ games), the pole's finial turns
+silver-grey and pulses softly — the invitation. Tapping the pole
+opens the test for that table. A FIRST-TIME clear run (the full
+celebration, not the repaired quiet salute) is the pass: the table
+is graduated, the finial turns table-coloured and still. Graduation
+is recorded in the guest record (r.grad timestamp).
 
 ## The agreed rules (not numbers)
 

@@ -151,6 +151,28 @@
     return vals.filter(f => f.state === 'fluent').length / vals.length;
   }
 
+  /* graduation: the skier pass — the objective confirmation at the
+     summit. summitReady = the flag is at the top AND the breadth
+     requirement is met AND the table isn't already graduated */
+  function breadth(t) {
+    const r = load().tables[t];
+    if (!r || !r.by) return 0;
+    return Object.keys(r.by).filter(g => r.by[g].clear > 0).length;
+  }
+  function graduated(t) {
+    const r = load().tables[t];
+    return !!(r && r.grad);
+  }
+  function summitReady(t) {
+    const r = load().tables[t];
+    if (!r) return false;
+    return (r.clear || 0) >= CLEARS_FOR_TOP && breadth(t) >= 2 && !graduated(t);
+  }
+  function graduate(t) {
+    const r = tab(t);
+    if (!r.grad) { r.grad = Date.now(); save(); }
+  }
+
   function blindSpots(t) {
     const st = factStates(t);
     return Object.keys(st).filter(m => st[m].state === 'blind').map(Number);
@@ -177,6 +199,7 @@
   window.UWG = {
     fact, run, avail, load,
     typical, factStates, fluentFacts, blindSpots, verdict,
+    breadth, graduated, summitReady, graduate,
     CLEARS_FOR_TOP, CAP_MS, MIN_READINGS, FLUENCY_BAND, BLIND_BAND, SCHOOL,
     clears(t) { const r = load().tables[t]; return r ? r.clear || 0 : 0; },
     height(t) {

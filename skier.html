@@ -3,6 +3,7 @@
 
 <head>
   <script src="palette.js?v=7"></script>
+  <script src="guest.js?v=2"></script>
   <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -725,6 +726,14 @@
          amplitude reads at any scale, so no small gestures needed */
       run.pose = everFailed ? 'quiet' : 'celebrate';
       run.lean = 0;
+      /* the assessment passes only on a first-time clear run — the
+         full celebration, not the repaired quiet salute. That is the
+         graduation: the objective confirmation the summit invited
+         (Roger's skier rule, wired 2026-12-09) */
+      if (window.UWG) {
+        UWG.run(TABLE, { clear: !everFailed, game: 'skier' });
+        if (!everFailed) UWG.graduate(TABLE);
+      }
       everFailed = false;
       for (let i = 0; i < 14; i++)
         spray.push({ x: run.pos.x + (Math.random() - .5) * 24,

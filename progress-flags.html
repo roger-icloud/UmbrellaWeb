@@ -53,7 +53,9 @@ const SEED = /[?&]seed=([^&]+)/.exec(location.search || '');
 if (SEED && window.UWG) {
   SEED[1].split(',').forEach(pair => {
     const [t, c] = pair.split(':').map(Number);
-    for (let i = 0; i < (c || 1); i++) UWG.run(t, { clear: true });
+    /* alternate games so the breadth rule is satisfied in seed data */
+    for (let i = 0; i < (c || 1); i++)
+      UWG.run(t, { clear: true, game: i % 2 ? 'puzzle' : 'tilt' });
     /* synthetic fluency evidence so the jigsaw shows: most facts
        fluent around 2s, ×7 dragging at 4s */
     for (let m = 1; m <= 12; m++) {
@@ -243,8 +245,26 @@ function drawPoleAt(x, gy, scale, frac, tc, table, t, tilt, alpha) {
   ctx.strokeStyle = PAL.inkSoft || '#5f6e7a';
   ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy - ph); ctx.stroke();
-  ctx.fillStyle = PAL.inkSoft || '#5f6e7a';
-  ctx.beginPath(); ctx.arc(x, gy - ph - 2, 2.5, 0, 7); ctx.fill();
+  /* the finial tells the summit story: silver-grey and softly pulsing
+     while the skier test awaits (summitReady), table-coloured and
+     still once graduated — the objective confirmation made visible */
+  const ready = window.UWG && UWG.summitReady && UWG.summitReady(table);
+  const grad = window.UWG && UWG.graduated && UWG.graduated(table);
+  if (ready) {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+    ctx.save();
+    ctx.shadowColor = 'hsla(210,8%,62%,0.9)';
+    ctx.shadowBlur = 5 + 6 * pulse;
+    ctx.fillStyle = 'hsla(210,8%,' + (55 + 12 * pulse) + '%,1)';
+    ctx.beginPath(); ctx.arc(x, gy - ph - 2, 3.5, 0, 7); ctx.fill();
+    ctx.restore();
+  } else if (grad) {
+    ctx.fillStyle = tc.a;
+    ctx.beginPath(); ctx.arc(x, gy - ph - 2, 3.5, 0, 7); ctx.fill();
+  } else {
+    ctx.fillStyle = PAL.inkSoft || '#5f6e7a';
+    ctx.beginPath(); ctx.arc(x, gy - ph - 2, 2.5, 0, 7); ctx.fill();
+  }
   drawFlagCloth(x, gy - ph, frac, tc, table, t, scale, table);
   ctx.restore();
 }
@@ -339,6 +359,13 @@ canvas.addEventListener('pointerdown', e => {
     if (d < bd) { bd = d; best = p.table; }
   });
   if (best && bd < 45) {
+    if (!DEMO_MODE && window.UWG && UWG.summitReady && UWG.summitReady(best)) {
+      /* the flag at the top with breadth invites the test — a tap
+         accepts. The skier is the fixed instrument: not adaptive,
+         deliberately (the summit rule, wired 2026-12-09) */
+      location.href = 'skier.html?t=' + best + '&eq=1';
+      return;
+    }
     if (DEMO_MODE) heights[best] = Math.min(1, heights[best] + 0.12);
   } else if (!newcomer && DEMO_MODE) {
     demoTimer = 0;

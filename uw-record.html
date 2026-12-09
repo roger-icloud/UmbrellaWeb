@@ -35,6 +35,8 @@ document.getElementById('wipe').addEventListener('click', () => {
   localStorage.removeItem('uw_guest');
   location.reload();
 });
+/* seconds, no more than 2 dp — Roger's ease of viewing (2026-12-09) */
+const sec = ms => ms == null ? '—' : (Math.round(ms / 10) / 100) + ' s';
 const out = document.getElementById('out');
 const d = UWG.load();
 const keys = Object.keys(d.tables).map(Number).sort((a, b) => a - b);
@@ -95,7 +97,7 @@ if (!keys.length) {
     const blind = UWG.blindSpots(t);
     const fl = UWG.fluentFacts(t);
     h += '<div class="quiet">interpretation: ' +
-      (typ ? 'typical ' + Math.round(typ) + ' ms — ' +
+      (typ ? 'typical ' + sec(typ) + ' — ' +
         Math.round(fl * 100) + '% of read facts fluent' +
         (blind.length ? ' — blind spot' + (blind.length > 1 ? 's' : '') +
           ' at ' + blind.map(m => '×' + m).join(', ')
@@ -104,10 +106,10 @@ if (!keys.length) {
     const st = UWG.factStates(t);
     const fk = Object.keys(r.facts || {}).map(Number).sort((a, b) => a - b);
     if (fk.length) {
-      h += '<table><tr><th>fact</th><th>typical ms</th><th>readings</th><th>refusals</th><th>state</th></tr>';
+      h += '<table><tr><th>fact</th><th>typical</th><th>readings</th><th>refusals</th><th>state</th></tr>';
       fk.forEach(m => {
         const f = r.facts[m];
-        h += '<tr><th>×' + m + '</th><td>' + (f.med || '—') + '</td><td>' +
+        h += '<tr><th>×' + m + '</th><td>' + sec(f.med) + '</td><td>' +
           (f.n || 0) + '</td><td>' + (f.wrong || 0) + '</td><td>' +
           (st[m] ? st[m].state : '—') + '</td></tr>';
       });

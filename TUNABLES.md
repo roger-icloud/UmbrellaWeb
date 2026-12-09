@@ -2,8 +2,66 @@
 
 *One page, current as of 2026-12-09. When a constant or rule changes,
 change it here too — this file is the answer to "what have we agreed",
-not the dialogue archive. Sources: guest.js, snake-puzzle.html, and
-ADAPTIVE-PACING-DRAFT.md (which holds the full reasoning).*
+not the dialogue archive. **The law is complete or it is nothing**
+(Roger 2026-12-09): if a rule exists in the code but not here, it is
+either a bug or an undocumented rule — both get fixed. Sources:
+guest.js, the game files, and ADAPTIVE-PACING-DRAFT.md (full reasoning).*
+
+## How a flag rises — general rules in plain language
+
+*These apply to every screen. Per-screen additions follow below.*
+
+1. The flag rises ONLY on clear rounds. Five clears in at least two
+   different games fly it at the top. Nothing else moves it — not
+   speed, not effort, not time played.
+2. A clear round means: finished the round, made zero mistakes
+   (refusals), and never asked for a hint. Speed never matters.
+3. Hints the machine offers on its own — breathing sockets, glowing
+   targets, pulsing cells — never affect clear, whether the child
+   uses them or not. The child cannot control what the machine
+   offers, so it cannot cost them.
+4. The machine watches and learns (how fast each fact is answered,
+   which facts drag) and quietly shapes what the next round looks
+   like — but it can never block a flag, veto a clear, or change
+   what counts. It shapes the journey, never the counting.
+5. The record is per-device and private to it. Nothing is sent
+   anywhere.
+
+## Per-screen rules — what a round is, and what clear means there
+
+**Snake puzzle.** A round is one snake assembled: all its blanks
+filled. Clear = zero wrong placements, plus the SUBSTANCE rule:
+at least five blanks must have been missing (a two-blank round
+proves little, so it fills the jigsaw but doesn't raise the flag).
+Duo rounds (two snakes at once) are exempt from the substance rule
+for now — their counting rule is undecided. Hint landscape: the
+machine's quiet hint (home socket breathes after stillness) is
+machine-offered, so it never affects clear. There is currently no
+way for the child to ASK for a hint in this game.
+
+**Tilt snake.** A round is collecting all twelve multiples in order.
+Clear = zero wrong numbers touched. The target glow is machine-
+offered (appears on its own), so it never affects clear. Every round
+is inherently substantial (all twelve facts), so no substance rule
+is needed.
+
+**Honeycomb.** A round is finding all the runs of the chosen table(s).
+Clear = zero wrong cells tapped AND never opening the lens — the
+lens is user-invoked (the child presses-and-drags it open), so it
+IS a asked-for hint and breaks clear. With several tables in one
+round, each table is scored on the round as a whole (shared misses —
+a known imprecision, since a wrong tap can't always be blamed on one
+table).
+
+**Tables twist.** A round is completing the path(s) of the chosen
+table(s). Clear for each table = zero refusals charged to that table.
+The idle pulse (next cells shimmer after stillness) is machine-
+offered, so it never affects clear. Every round inherently covers
+all twelve multiples per table.
+
+**Skier.** Not a practice game — the fixed assessment. Triggered when
+a flag tops out. Pass marks the table graduated. Not adaptive,
+deliberately: it is the instrument the adaptive games are read against.
 
 ## The agreed rules (not numbers)
 

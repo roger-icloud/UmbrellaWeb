@@ -22,7 +22,19 @@
 <body>
 <h1>Guest record — what this device has seen</h1>
 <div id="out"></div>
+<div style="margin-top: 28px">
+  <button id="wipe" style="font: inherit; padding: 6px 14px; border-radius: 8px;
+    border: 1px solid var(--pal-surfEdge, #ddd6c8); background: none;
+    color: inherit; cursor: pointer">Start with a clean slate</button>
+  <span class="quiet" id="wipeNote"> — wipes this device's record, for
+    watching one build from nothing. Asks first.</span>
+</div>
 <script>
+document.getElementById('wipe').addEventListener('click', () => {
+  if (!confirm('Wipe the whole guest record on this device?')) return;
+  localStorage.removeItem('uw_guest');
+  location.reload();
+});
 const out = document.getElementById('out');
 const d = UWG.load();
 const keys = Object.keys(d.tables).map(Number).sort((a, b) => a - b);

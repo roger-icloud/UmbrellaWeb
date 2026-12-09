@@ -865,10 +865,13 @@
                                  announcing the duet rung (Roger) */
     function beginEnter() {
       const st = stations();
+      /* stations() is the restricted offer — find by table value,
+         not by index (the ×5-never-came-home bug, 2026-12-09) */
+      const stOf = tv => st.find(o => o.t === tv);
       moves = duoOn
-        ? [{ list: segs,  path: buildPath(segs,  st[table - 2]) },
-           { list: segs2, path: buildPath(segs2, st[table2 - 2]) }]
-        : [{ list: segs, path: buildPath(segs, st[table - 2]) }];
+        ? [{ list: segs,  path: buildPath(segs,  stOf(table)) },
+           { list: segs2, path: buildPath(segs2, stOf(table2)) }]
+        : [{ list: segs, path: buildPath(segs, stOf(table)) }];
       moveMode = 'enter'; moveT0 = performance.now();
       headFade = { t: table, t0: moveT0 };
       if (duoOn) headFade.t2 = table2;
@@ -930,10 +933,11 @@
     }
     function beginLeave() {
       const st = stations();
+      const stOf = tv => st.find(o => o.t === tv);   // as enter — see there
       moves = duoOn
-        ? [{ list: segs,  path: buildPathHome(segs,  st[table - 2]) },
-           { list: segs2, path: buildPathHome(segs2, st[table2 - 2]) }]
-        : [{ list: segs, path: buildPathHome(segs, st[table - 2]) }];
+        ? [{ list: segs,  path: buildPathHome(segs,  stOf(table)) },
+           { list: segs2, path: buildPathHome(segs2, stOf(table2)) }]
+        : [{ list: segs, path: buildPathHome(segs, stOf(table)) }];
       moveMode = 'leave'; moveT0 = performance.now();
       if (ghost) ghost.t1 = moveT0;   // ghost fades out of the way home
       doneBar.classList.remove('show');

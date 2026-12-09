@@ -8,15 +8,37 @@ ADAPTIVE-PACING-DRAFT.md (which holds the full reasoning).*
 ## The agreed rules (not numbers)
 
 - **Clear round** — no user-invoked hints AND zero refusals. Speed
-  irrelevant. A machine-offered nudge the child ignores costs nothing;
-  only a hint actually USED (either kind) breaks clear.
+  irrelevant. Machine-offered nudges never break clear at all, whether
+  the child uses them or not — the child cannot control what the
+  machine offers. Only a hint the child ASKED FOR breaks clear.
+
+  Nudges, the full picture (pinned 2026-12-09 after Roger's question
+  exposed the fuzz): when the machine's quiet hint appears (the home
+  socket breathing in the puzzle), the child's next move is read as
+  one of four things —
+    TAKEN: correct placement soon after the hint (within a window
+           scaled to the child's own typical speed) — probably used it
+    IGNORED: correct placement but only after much longer than that
+           window — they were thinking, not waiting for help; the
+           deep thought the design protects
+    DIDN'T HELP: a wrong placement after the hint — evidence of
+           confusion despite support
+    UNKNOWN: the middling timings where taken vs ignored is genuinely
+           undecidable — the record admits it rather than guessing
+  All four are inference from timing, never certain knowledge — the
+  grain exists for the readiness picture only, and none of them
+  affects whether a round is clear. NOT YET RECORDED: the nudge
+  machinery is visual only; wiring it into the record is part of the
+  hint-ladder work.
 - **Summit rule** — five clear rounds in at least TWO different
   activities. The flag tops out; the skier test follows. This is the
   WHOLE rule — no hidden clauses; the adaptive machinery never gates
   the summit and never vetoes a clear.
-- **Substance rule (puzzle)** — a puzzle round counts as clear only if
-  it had five or more blanks. Readiness still grows from the first
-  round; proof requires substance. Duo rounds exempt pending their
+- **Substance rule (puzzle)** — a round only counts as "clear" toward
+  the summit if the child actually placed at least five missing
+  numbers. A round with only two or three blanks is too small to prove
+  anything, however perfectly played — so it fills the readiness
+  jigsaw but does not raise the flag. Duo rounds exempt pending their
   own rule (open question — Roger).
 - **Three-table restriction** — at most three tables in play at once:
   the first three non-graduated tables in school order. Graduated

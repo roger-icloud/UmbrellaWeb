@@ -78,3 +78,7 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   candidates for the completion moment.
 - Timely delivery flight (completed snake travels to the flag button)
   — logged awaiting implementation.
+- Named users upgrade: cross-device identity, export/sharing of
+  records, sync questions — all deferred until named users exist
+  (Roger 2026-12-09). Guest record stays per-device-per-browser,
+  keyed to the exact site address, and can be evicted by the browser.

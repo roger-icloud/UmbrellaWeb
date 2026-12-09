@@ -227,6 +227,15 @@
                                       // this rung brings the second snake
     ];
     const BIG_FROM = 7;         // "large" means ×7 and above
+    /* ---- adaptive placement (first connection, 2026-12-09) ----
+       the count never changes — challenge travels in placement
+       (draft principle 4). Two silent steerings, both evidence-driven:
+       PRACTICE_BIAS — blanks preferentially land on facts needing
+       evidence (silent) or practice (blind spots); STRUGGLE_MAXRUN —
+       a struggling child gets the same number of blanks but spread,
+       never in long consecutive runs. Nothing reads as backwards. */
+    const PRACTICE_BIAS = 0.6;  // chance a blank prefers a silent/blind fact
+    const STRUGGLE_MAXRUN = 1;  // consecutive-run cap while struggling
     const DROP_TOL = 1.1;       // drop acceptance radius, in segment diameters
     const SPAWN_POS = { x: 0.88, y: 0.12 }; // normalized point the numbers appear at
     /* the number's arrival — a moment after the snake, with a pop
@@ -622,7 +631,26 @@
         while (out.length < fixed && pool.length) out.push(take(any(pool)));
         return out;
       }
-      const r = LADDER[Math.min(rung, LADDER.length - 1)];
+      const r = Object.assign({}, LADDER[Math.min(rung, LADDER.length - 1)]);
+      /* ---- the evidence consults (invisible) ---- */
+      const rec = window.UWG && UWG.load().tables[table];
+      const lv = rec && rec.lastVerdict;
+      const st = window.UWG ? UWG.factStates(table) : {};
+      /* facts needing attention: silent (too few readings) or blind
+         (consistently slow) — blanks over-serve them, which gathers
+         evidence exactly where missing AND practises where needed */
+      const needy = Object.keys(st)
+        .filter(m => st[m].state === 'silent' || st[m].state === 'blind')
+        .map(Number);
+      /* every unmeasured multiplicand is needy too — absence of a
+         record entry means no evidence at all */
+      for (let i = 2; i < N; i++) if (!(i in st) && !needy.includes(i)) needy.push(i);
+      if (lv && lv.reading === 'struggle' && r.run > 1) {
+        /* support reshapes placement, never count: same blanks, spread */
+        r.run = Math.min(r.run, STRUGGLE_MAXRUN);
+        if (r.run <= 1) r.run = 0;   // the spread logic below already
+                                     // keeps single blanks apart
+      }
       if (r.run > 1) {
         const last = N - r.run;
         const lo = Math.random() < r.big ? Math.min(Math.max(2, BIG_FROM), last) : 2;
@@ -637,8 +665,14 @@
           ? pool.filter(i => !out.includes(i - 1) && !out.includes(i + 1))
           : pool;
         if (!free.length) free = pool;
-        const big = free.filter(i => i >= BIG_FROM);
-        out.push(take(any(big.length && Math.random() < r.big ? big : free)));
+        /* practice weighting: prefer facts needing evidence or practice */
+        const want = free.filter(i => needy.includes(i));
+        if (want.length && Math.random() < PRACTICE_BIAS) free = want;
+        else {
+          const big = free.filter(i => i >= BIG_FROM);
+          if (big.length && Math.random() < r.big) free = big;
+        }
+        out.push(take(any(free)));
       }
       return out;
     }

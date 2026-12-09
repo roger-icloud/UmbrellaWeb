@@ -954,10 +954,10 @@
       const flash = n.flashUntil > performance.now();
       ctx.beginPath();
       ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
-      ctx.fillStyle = flash ? '#5a4a28' : (isTarget ? PAL.targetFill : PAL.surf);
+      ctx.fillStyle = flash ? '#5a4a28' : PAL.surf;
       ctx.fill();
-      ctx.strokeStyle = flash ? '#e0a53a' : (isTarget ? 'hsla(210,8%,55%,0.85)' : PAL.surfEdge);
-      ctx.lineWidth = isTarget ? 2.5 : 1.5;
+      ctx.strokeStyle = flash ? '#e0a53a' : PAL.surfEdge;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
       if (isTarget && TARGET_GLOW && strength > HINT_HALO) {
         /* the one hint grammar (Roger 2026-12-09): quiet silver-grey

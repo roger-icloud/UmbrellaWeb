@@ -249,12 +249,18 @@
     const SPAWN_NEXT = 0.35;    // s after a placement before the next number
     const FLOURISH_SECS = 0.6;  // the pop: grows past full size, settles
     const RING_SECS = 0.9;      // the ring of light spreading from it
-    const READY_EVERY = 2.6;    // s between softer rings while it waits; 0 = none
+    const READY_EVERY = 0;      // no ambient rings — the larger circle is
+                                // touch/drag's own vocabulary (Roger 2026-12-09)
     const SHAKE_SECS = 0.45;    // refusal shake on the mistaken segment
     const RETURN_MS = 700;      // a missed piece glides home, not snaps
     const HESITATE_SECS = 5;    // a piece left waiting this long counts
                                 // as hesitation for the fluency jump
     const HINT_IDLE = 10;       // s of stillness before the quiet hint
+    /* one hint grammar for the whole family (Roger 2026-12-09): hints
+       resemble refusals in form — a soft breathing halo — but quiet
+       silver-grey where refusals are gentle amber. Same everywhere. */
+    const HINT_HUE = '210,8%';   // silver-grey: the hint family colour
+    const HINT_LIGHT = 62;       // lightness %
     const ROW_BACK = 3;         // refusals in a round that row you back
     const TOUCH_LIFT = 1.0;     // bead-widths the piece rides above a finger
     const TOUCH_RING = 0.95;    // the doughnut: a coin the finger pushes,
@@ -1604,23 +1610,26 @@
       });
 
       /* quiet hint: after a long still patch the piece's true home
-         beads breathe softly in their colour — discovery, not
-         instruction (Roger 2026-11-19) */
+         beads wear the silver-grey halo — the one hint grammar
+         (Roger 2026-12-09). Discovery, not instruction. */
       if (state === 'play' && spawned && now >= spawned.born &&
           !dragging && idleAge > HINT_IDLE) {
-        const pulse = 0.5 + 0.5 * Math.sin(now / 1000 * 3);
-        ctx.lineWidth = 2.5;
+        const pulse = 0.5 + 0.5 * Math.sin(now / 1000 * 1.6);
         const hunt = (L, wb, snI) => L.forEach((s, i) => {
           if (i === 0 || !s.blank || s.expected !== spawned.value) return;
           if (spawned.sn >= 0 && snI !== spawned.sn) return;
           const x = s.x + (wb ? wb[i].x : 0),
             y = s.y + (wb ? wb[i].y : 0);
+          ctx.save();
+          ctx.shadowColor = 'hsla(' + HINT_HUE + ',' + HINT_LIGHT + '%,0.7)';
+          ctx.shadowBlur = 6 + 8 * pulse;
           ctx.beginPath();
-          ctx.arc(x, y, segD * (0.62 + 0.10 * pulse), 0, 7);
-          ctx.strokeStyle = 'hsla(' +
-            ((snI ? table2 : table) * 31 + 200) % 360 +
-            ',70%,60%,' + (0.15 + 0.35 * pulse) + ')';
+          ctx.arc(x, y, segD * (0.62 + 0.06 * pulse), 0, 7);
+          ctx.strokeStyle = 'hsla(' + HINT_HUE + ',' + HINT_LIGHT + '%,' +
+            (0.10 + 0.28 * pulse) + ')';
+          ctx.lineWidth = 2.5;
           ctx.stroke();
+          ctx.restore();
         });
         hunt(segs, wob, 0);
         if (duoOn) hunt(segs2, wob2, 1);

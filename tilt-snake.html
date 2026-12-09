@@ -956,23 +956,24 @@
       ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
       ctx.fillStyle = flash ? '#5a4a28' : (isTarget ? PAL.targetFill : PAL.surf);
       ctx.fill();
-      ctx.strokeStyle = flash ? '#e0a53a' : (isTarget ? '#4da3ff' : PAL.surfEdge);
+      ctx.strokeStyle = flash ? '#e0a53a' : (isTarget ? 'hsla(210,8%,55%,0.85)' : PAL.surfEdge);
       ctx.lineWidth = isTarget ? 2.5 : 1.5;
       ctx.stroke();
       if (isTarget && TARGET_GLOW && strength > HINT_HALO) {
-        /* idle long enough to need prompting: a soft fuzzy halo that
-           breathes once every ~3s — it nudges, then backs off
-           (Roger 2026-11-16: static is too passive) */
-        const a = (Math.sin((performance.now() % 3000) / 3000 * Math.PI * 2
+        /* the one hint grammar (Roger 2026-12-09): quiet silver-grey
+           halo, breathing slowly — it resembles the refusal in form
+           but silver where refusals are amber. Slower and softer than
+           the first pass, which Roger found too quick and obtrusive */
+        const a = (Math.sin((performance.now() % 4800) / 4800 * Math.PI * 2
           - Math.PI / 2) * 0.5 + 0.5) * strength;   // breath × help owed
         if (a > 0.02) {
           ctx.save();
-          ctx.shadowColor = 'rgba(190,220,255,0.85)';
-          ctx.shadowBlur = 14 * a + 4;
+          ctx.shadowColor = 'hsla(210,8%,62%,0.7)';
+          ctx.shadowBlur = 8 * a + 3;
           ctx.beginPath();
           ctx.arc(n.x, n.y, NUM_R + 3, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(200,225,255,' + (0.25 + 0.45 * a) + ')';
-          ctx.lineWidth = 4;
+          ctx.strokeStyle = 'hsla(210,8%,62%,' + (0.12 + 0.30 * a) + ')';
+          ctx.lineWidth = 3;
           ctx.stroke();
           ctx.restore();
         }

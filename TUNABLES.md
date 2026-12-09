@@ -59,6 +59,19 @@ The idle pulse (next cells shimmer after stillness) is machine-
 offered, so it never affects clear. Every round inherently covers
 all twelve multiples per table.
 
+**The one hint grammar (Roger 2026-12-09).** Every machine-offered
+hint in every game is the same thing: a quiet silver-grey halo that
+breathes slowly — resembling the refusal in form but silver where
+refusals are gentle amber. No more per-game diversity: no blue
+pulses, no coloured breathing. The desklamp is the ONE exception —
+it is user-invoked, a different species. Timings per game may still
+be tuned individually, but the visual is one. Implemented in puzzle,
+tilt snake, twist; honeycomb has no machine hint beyond the lens.
+Tilt's hint waits longer before speaking (WAIT_BASE 8s) and breathes
+more slowly; twist hints one table at a time in rotation; puzzle's
+ambient waiting rings are retired — the larger circle is touch/drag's
+own vocabulary.
+
 **Skier.** Not a practice game — the fixed assessment. Triggered when
 a flag tops out. Pass marks the table graduated. Not adaptive,
 deliberately: it is the instrument the adaptive games are read against.

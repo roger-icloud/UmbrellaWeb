@@ -186,6 +186,9 @@
     const NUM_FONT = 0.30;   // numeral size as a fraction of pitch
     const FLASH_SECS = 0.6;   // refusal flash duration
     const HINT_AFTER = 12;   // s idle before the next cells pulse
+    const HINT_ROTATE = 4;   // s each table's turn at the one-at-a-time
+                             // hint lasts (Roger 2026-12-09: simultaneous
+                             // pulsing was noise, not help)
     const MAX_TABLES = 3;    // chips selectable at once (one to three)
     const DECOY_MAX = 72;    // filler values drawn from 1..DECOY_MAX,
     // excluding multiples of every selected
@@ -1067,8 +1070,14 @@
         const isFlash = cell.flashUntil > now;
         const isFoothold = state === 'play' && tables.some((t, ti) =>
           idx[ti] === 0 && onPath[ti].get(k) === 0);
-        const isHint = state === 'play' && idle > HINT_AFTER &&
-          tables.some((t, ti) => idx[ti] < 12 && onPath[ti].get(k) === idx[ti]);
+        /* one hint at a time (Roger 2026-12-09): the incomplete tables
+           take turns — a few seconds each — rather than all pulsing
+           at once */
+        const inc = tables.map((t, ti) => ti).filter(ti => idx[ti] < 12);
+        const hintTi = inc.length
+          ? inc[Math.floor(now / (HINT_ROTATE * 1000)) % inc.length] : -1;
+        const isHint = state === 'play' && idle > HINT_AFTER && hintTi >= 0 &&
+          onPath[hintTi].get(k) === idx[hintTi];
         const rr = rad * (1 + pop * RIPPLE_SCALE);
 
         ctx.globalAlpha = isFound ? 1 : latticeAlpha;
@@ -1108,7 +1117,8 @@
           ctx.arc(ctr.x, ctr.y,
             rr + 5 + Math.sin(now / 300) * 3, 0, Math.PI * 2);
           ctx.strokeStyle = isFoothold
-            ? 'rgba(77,163,255,0.55)' : 'rgba(77,163,255,0.7)';
+            ? 'rgba(77,163,255,0.55)'
+            : 'hsla(210,8%,62%,' + (0.25 + 0.3 * (0.5 + 0.5 * Math.sin(now / 1000 * 1.6))) + ')';   // the silver-grey hint grammar
           ctx.lineWidth = isFoothold ? 2.5 : 3;
           ctx.stroke();
         }

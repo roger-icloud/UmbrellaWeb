@@ -31,6 +31,7 @@
     { type: 'sep' },
     ...(standalone || !fsCapable ? [] : [{ label: 'Fullscreen', action: 'fullscreen' }]),
     { label: 'Feedback', href: 'feedback.html' },
+    { label: 'Records', href: 'uw-record.html' },
     { label: 'Help', href: 'help.html' },
     { label: 'Rationale', href: 'rationale.html' },
     { label: 'Settings', href: 'settings.html' },

@@ -1706,7 +1706,7 @@
         : duo ? 215 : hue;
       const sFill = own ? tableColour(spawned.sn ? table2 : table)
         : duo ? 'hsl(215,18%,45%)' : tableColour(table);
-      const held = slowest || (demo && demo.phase === 'carry');
+      const held = dragging || (demo && demo.phase === 'carry');
       /* the doughnut: while a finger drags, a wide ring around the
          bead reads as a coin the finger pushes from beneath — the
          fingertip sits just under its rim (Roger, 2026-11-16) */

@@ -220,6 +220,14 @@
     const SLEEP_BAND = 60;      // how near the wall it must slide before it starts
     const SLEEP_LEAD = 40;      // design-px ahead on the path it steers for
     const SLEEP_EYES = 0.5;     // drowsy eyelids, as a share of open
+    /* sleepwalking retired from live play (Roger 2026-12-10): near the
+       downhill wall the snake took the steering and wandered its
+       figure-of-eight — charming as character, but it read as the head
+       EVADING targets, making a perfect score difficult for the wrong
+       reasons. The steering belongs to the player whenever they are
+       driving. Kept behind the switch for the standalone/joystick
+       conversation, where idle character may matter again */
+    const SLEEP_ON = false;
     const BLINK_MIN = 2.4, BLINK_MAX = 6;  // s between blinks
     const BLINK_SECS = 0.28;               // lid dip duration
 
@@ -791,7 +799,7 @@
         target = bumpTarget + BUMP_WOBBLE * Math.sin(4 * Math.PI * k) * (1 - k);
         drive = BUMP_DRIVE;
       } else if (tiltOn) {
-        const st = sleepwalk(fresh);
+        const st = SLEEP_ON ? sleepwalk(fresh) : null;
         if (st !== null) {
           sleepy = true;
           target = st;

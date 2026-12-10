@@ -173,6 +173,11 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 
 ## Parked / open questions (the red-pen pile)
 
+- **Install hint, once only (logged 2026-12-10, unbuilt)** — iOS
+  permits no programmatic Add-to-Home-Screen; the page may only teach
+  the two taps (share → Add to Home Screen), once, quietly, and never
+  again. Build with the tilt-snake manifest identity work.
+
 - **Refusals belong to rounds, never facts (agreed 2026-12-10)** — a
   wrong touch in a motion game is in principle undecidable: cognitive,
   motor or circumstantial look identical in the data, and motor error

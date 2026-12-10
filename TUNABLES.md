@@ -173,6 +173,20 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 
 ## Parked / open questions (the red-pen pile)
 
+- **Refusals belong to rounds, never facts (agreed 2026-12-10)** — a
+  wrong touch in a motion game is in principle undecidable: cognitive,
+  motor or circumstantial look identical in the data, and motor error
+  is commonest in exactly the youngest learners. No path-recording
+  finesse fixes this — it is not a hard problem but an impossible one.
+  Refusals count toward the round verdict and clear, attach to no
+  fact, and the record viewer says so plainly. FOR ROGER'S PARENTS
+  TEXT: worth saying — mistakes are information, not failure; the
+  machine never judges a single error.
+- **FOR ROGER'S PARENTS TEXT: Add to Home Screen** — "for the
+  cleanest experience, add to home screen" strips the browser chrome,
+  ending stray-knuckle dialogs and edge-gesture interruptions (raised
+  2026-12-10).
+
 - **Per-game evidence (agreed direction, 2026-12-10)** — a fact's
   timings currently pool across games and input methods, but puzzle
   flight-time, tilt travel-time, mouse and touch are different

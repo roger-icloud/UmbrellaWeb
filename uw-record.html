@@ -105,15 +105,16 @@ if (!keys.length) {
     const st = UWG.factStates(t);
     const fk = Object.keys(r.facts || {}).map(Number).sort((a, b) => a - b);
     if (fk.length) {
-      h += '<table><tr><th>fact</th><th>typical</th><th>readings</th><th>refusals</th><th>state</th></tr>';
+      h += '<table><tr><th>fact</th><th>typical</th><th>readings</th><th>state</th></tr>';
       fk.forEach(m => {
         const f = r.facts[m];
         h += '<tr><th>×' + m + '</th><td>' + sec(f.med) + '</td><td>' +
-          (f.n || 0) + '</td><td>' + (f.wrong || 0) + '</td><td>' +
+          (f.n || 0) + '</td><td>' +
           (st[m] ? st[m].state : '—') + '</td></tr>';
       });
       h += '</table>';
     }
+    h += '<div class="quiet" style="margin-top:.5em">a note on what this record cannot know: a wrong touch in a motion game may be motor (still learning the steering), circumstantial (a bump, a tickle) or cognitive — and the three are indistinguishable from timing. Mistakes are counted per round, where they affect clear honestly, and never attached to facts, because the machine cannot know what they mean. Pattern over instance: a fact slow across different games is real evidence; one wrong touch is noise.</div>';
     if (r.lastVerdict) h += '<div class="quiet">last round read: ' +
       r.lastVerdict.reading + ' (' + r.lastVerdict.speed + ', ' +
       (r.lastVerdict.clean ? 'clean' : 'messy') + ')</div>';

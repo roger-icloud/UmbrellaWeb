@@ -1,0 +1,242 @@
+# Tunables and agreed rules — the reference card
+
+*One page, current as of 2026-12-09. When a constant or rule changes,
+change it here too — this file is the answer to "what have we agreed",
+not the dialogue archive. **The law is complete or it is nothing**
+(Roger 2026-12-09): if a rule exists in the code but not here, it is
+either a bug or an undocumented rule — both get fixed. Sources:
+guest.js, the game files, and ADAPTIVE-PACING-DRAFT.md (full reasoning).*
+
+## How a flag rises — general rules in plain language
+
+*These apply to every screen. Per-screen additions follow below.*
+
+1. The flag rises ONLY on clear rounds. Five clears in at least two
+   different games fly it at the top. Nothing else moves it — not
+   speed, not effort, not time played.
+2. A clear round means: finished the round, made zero mistakes
+   (refusals), and never asked for a hint. Speed never matters.
+3. Hints the machine offers on its own — breathing sockets, glowing
+   targets, pulsing cells — never affect clear, whether the child
+   uses them or not. The child cannot control what the machine
+   offers, so it cannot cost them.
+4. The machine watches and learns (how fast each fact is answered,
+   which facts are slowest) and quietly shapes what the next round looks
+   like — but it can never block a flag, veto a clear, or change
+   what counts. It shapes the journey, never the counting.
+5. The record is per-device and private to it. Nothing is sent
+   anywhere.
+   The spectator rule: the index page's animated tiles run the real
+   games as attract loops — a machine playing itself is NOT evidence
+   and never enters the record (guest.js spectator gate, 2026-12-10).
+6. The jigsaw cloth shows reliably-recalled facts: twelve pieces, one
+   per multiple, filled in the table colour or not at all — no half
+   measures. A piece fills when the fact is fluent against the child's
+   own typical AND inside the absolute ceiling (FLUENT_CEILING). The
+   child can count what they have earned; the uncertain middle stays
+   in the adult record, off the flag.
+   THE LATCH (2026-12-10): once earned, a piece is permanent — earned
+   isn't deductible (Roger). The rolling measurement flutters at its
+   boundaries, but nothing visible ever goes backwards. Support for
+   genuine gaps takes the form of extra support/extension work at the
+   next level, never subtraction — strategies held in anticipation,
+   not yet built, pending real-world testing.
+
+## Per-screen rules — what a round is, and what clear means there
+
+**Snake puzzle.** A round is one snake assembled: all its blanks
+filled. Clear = zero wrong placements, plus the SUBSTANCE rule:
+at least five blanks must have been missing (a two-blank round
+proves little, so it fills the jigsaw but doesn't raise the flag).
+Duo rounds (two snakes at once) are exempt from the substance rule
+for now — their counting rule is undecided. Hint landscape: the
+machine's quiet hint (home socket breathes after stillness) is
+machine-offered, so it never affects clear. There is currently no
+way for the child to ASK for a hint in this game.
+
+**Tilt snake.** A round is collecting all twelve multiples in order.
+Clear = zero wrong numbers touched. The target glow is machine-
+offered (appears on its own), so it never affects clear. Every round
+is inherently substantial (all twelve facts), so no substance rule
+is needed.
+
+**Honeycomb.** A round is finding all the runs of the chosen table(s).
+Clear = zero wrong cells tapped AND never opening the lens — the
+lens is user-invoked (the child presses-and-drags it open), so it
+IS a asked-for hint and breaks clear. With several tables in one
+round, each table is scored on the round as a whole (shared misses —
+a known imprecision, since a wrong tap can't always be blamed on one
+table).
+
+**Tables twist.** A round is completing the path(s) of the chosen
+table(s). Clear for each table = zero refusals charged to that table.
+The idle pulse (next cells shimmer after stillness) is machine-
+offered, so it never affects clear. Every round inherently covers
+all twelve multiples per table.
+
+**The one hint grammar — final form (Roger 2026-12-09).** The hint
+IS the refusal's sibling: same form — the shape's own background
+gently washing — silver-grey where the refusal is gentle amber.
+No rings, no halos, no blue pulses anywhere. Help is a circle
+quietly greying; a mistake is a circle gently ambering. Shapes
+follow the game (circles in snake/tilt, hexcells in twist, the
+elliptical mouth in tilt-ball) — colour and timing are the shared
+law, geometry is the game's own. The desklamp is the ONE exception —
+user-invoked, a different species — but it too wears silver-grey.
+Tilt's target numeral never recolours at all; help waits WAIT_BASE
+8s+ before speaking, fading with wins (hint.js holds the timing law).
+Twist hints one table at a time in rotation; puzzle's ambient
+waiting rings are retired — the larger circle is touch/drag's
+own vocabulary.
+
+**Skier.** Not a practice game — the fixed assessment. Not adaptive,
+deliberately: it is the instrument the adaptive games are read
+against. WIRED 2026-12-09: when a flag tops out with the breadth
+requirement met (5 clears in 2+ games), the pole's finial turns
+silver-grey and pulses softly — the invitation. Tapping the pole
+opens the test for that table. A FIRST-TIME clear run (the full
+celebration, not the repaired quiet salute) is the pass: the table
+is graduated, the finial turns table-coloured and still. Graduation
+is recorded in the guest record (r.grad timestamp).
+
+## The agreed rules (not numbers)
+
+- **Clear round** — no user-invoked hints AND zero refusals. Speed
+  irrelevant. Machine-offered nudges never break clear at all, whether
+  the child uses them or not — the child cannot control what the
+  machine offers. Only a hint the child ASKED FOR breaks clear.
+
+  Nudges, the full picture (pinned 2026-12-09 after Roger's question
+  exposed the fuzz): when the machine's quiet hint appears (the home
+  socket breathing in the puzzle), the child's next move is read as
+  one of four things —
+    TAKEN: correct placement soon after the hint (within a window
+           scaled to the child's own typical speed) — probably used it
+    IGNORED: correct placement but only after much longer than that
+           window — they were thinking, not waiting for help; the
+           deep thought the design protects
+    DIDN'T HELP: a wrong placement after the hint — evidence of
+           confusion despite support
+    UNKNOWN: the middling timings where taken vs ignored is genuinely
+           undecidable — the record admits it rather than guessing
+  All four are inference from timing, never certain knowledge — the
+  grain exists for the readiness picture only, and none of them
+  affects whether a round is clear. NOT YET RECORDED: the nudge
+  machinery is visual only; wiring it into the record is part of the
+  hint-ladder work.
+- **Summit rule** — five clear rounds in at least TWO different
+  activities. The flag tops out; the skier test follows. This is the
+  WHOLE rule — no hidden clauses; the adaptive machinery never gates
+  the summit and never vetoes a clear.
+- **Substance rule (puzzle)** — a round only counts as "clear" toward
+  the summit if the child actually placed at least five missing
+  numbers. A round with only two or three blanks is too small to prove
+  anything, however perfectly played — so it fills the readiness
+  jigsaw but does not raise the flag. Duo rounds exempt pending their
+  own rule (open question — Roger).
+- **Three-table restriction** — at most three tables in play at once:
+  the first three non-graduated tables in school order. Graduated
+  (topped) tables stay playable forever; unlocking never blocks.
+- **School order** — 2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12.
+- **Evidence is per-table, never per-child** — no ability label exists.
+  Fluency is self-referenced: a fact's speed is judged against the
+  child's own typical for that table, never a clock or another child.
+- **Count constant, challenge travels in placement** — support never
+  reduces the number of blanks; it reshapes where they are. Nothing
+  visible ever goes backwards.
+- **One decision per round, sized by the evidence** — a stride for the
+  clearly fluent, a step for the probably-ready; support is a silent
+  reshaping, not a step.
+
+## guest.js — the record + interpretation layer
+
+| constant | value | meaning |
+|---|---|---|
+| CLEARS_FOR_TOP | 5 | clear rounds to fly the flag at the summit |
+| CAP_MS | 20000 | longer intervals are interruptions, not evidence |
+| MIN_READINGS | 4 | readings before a fact's median means anything |
+| THREE_ACTIVE | 3 | tables offered at once |
+| FLUENCY_BAND | 1.3 | med within 1.3× typical = fluent |
+| BLIND_BAND | 1.8 | med beyond 1.8× typical = slowest |
+| FLUENT_CEILING | 3000 ms | a fact whose median lies beyond this is never "reliably recalled", whatever its company — absolute anchor, same for everyone; provisional pending calibration |
+
+Fact states: **silent** (< MIN_READINGS), **fluent**, **middling**,
+**slowest** — all self-referenced against the table's own typical.
+Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
+**thinking** (slow+clean — protected, deep thought), **struggle**
+(slow+messy — attracts support).
+
+## snake-puzzle.html — the proving ground
+
+| constant | value | meaning |
+|---|---|---|
+| MIN_BLANKS_CLEAR | 5 | blanks a round needs for its clear to count |
+| PRACTICE_BIAS | 0.6 | chance a blank prefers a silent/slowest fact |
+| STRUGGLE_MAXRUN | 1 | consecutive-blank-run cap after a struggle verdict |
+| BIG_FROM | 7 | "large multiplicand" means ×7 and above |
+| LADDER | 8 rungs | gaps/big/run per rung — the crude pre-adaptive
+  progression; **awaiting the joint overhaul** |
+
+## Parked / open questions (the red-pen pile)
+
+- **Joystick option for tilt snake (logged 2026-12-10, unbuilt)** —
+  possibly worth reinstating for the standalone version; the standalone
+  itself waits until motion is truly perfected (Roger).
+
+- **Install hint, once only (logged 2026-12-10, unbuilt)** — iOS
+  permits no programmatic Add-to-Home-Screen; the page may only teach
+  the two taps (share → Add to Home Screen), once, quietly, and never
+  again. Build with the tilt-snake manifest identity work.
+
+- **Refusals belong to rounds, never facts (agreed 2026-12-10)** — a
+  wrong touch in a motion game is in principle undecidable: cognitive,
+  motor or circumstantial look identical in the data, and motor error
+  is commonest in exactly the youngest learners. No path-recording
+  finesse fixes this — it is not a hard problem but an impossible one.
+  Refusals count toward the round verdict and clear, attach to no
+  fact, and the record viewer says so plainly. FOR ROGER'S PARENTS
+  TEXT: worth saying — mistakes are information, not failure; the
+  machine never judges a single error.
+- **FOR ROGER'S PARENTS TEXT: Add to Home Screen** — "for the
+  cleanest experience, add to home screen" strips the browser chrome,
+  ending stray-knuckle dialogs and edge-gesture interruptions (raised
+  2026-12-10).
+
+- **Per-game evidence (agreed direction, 2026-12-10)** — a fact's
+  timings currently pool across games and input methods, but puzzle
+  flight-time, tilt travel-time, mouse and touch are different
+  instruments measuring the same recall. The clean version: evidence
+  kept per game (and, in time, per device class), fluency judged
+  within its own context. A significant record-shape change — agreed
+  in direction, deliberately not rushed; more use will inform it.
+- **The ×1 round-start artefact** — tilt snake times the first
+  collection from round start, so ×1 carries snake-wake-up time, not
+  recall (observed: ×1 at 7.8 s vs ~2.2 s typical, Roger's run
+  2026-12-10). Agreed it wants fixing; timing the interval from the
+  moment collection *becomes possible* is the likely shape.
+- The MIN_READINGS cliff: evidence counts for nothing below four
+  readings, then everything at once — fluent% can jump 0→100 in a
+  single round (observed 2026-12-10). Honest but abrupt; softening
+  reintroduces half measures, so the cliff may be the price of binary
+  honesty. Noted as a known property, not yet a decision.
+
+- Duo counting rule: three blanks per snake is by design — how should
+  duo rounds count toward the summit? (Roger flagged 2026-12-08)
+- The ladder overhaul — replace single-round jump logic with
+  consecutive-round evidence readings. Joint work, Roger's call when.
+- Flag acknowledgement flutter / jigsaw-piece fleeting prominence —
+  logged garnish, parked until the mechanism proves itself (2026-12-09).
+- Help button: question mark, possibly appearing only where help
+  exists. Parked awaiting feedback.
+- Evidence decay: a fact fluent in October and untouched since still
+  reads fluent — should medians decay? Open.
+- Whether twist and honeycomb share one evidence pool or keep
+  separate currencies (draft §4).
+- The checkerboard / expanding-stars completion transitions — logged
+  candidates for the completion moment.
+- Timely delivery flight (completed snake travels to the flag button)
+  — logged awaiting implementation.
+- Named users upgrade: cross-device identity, export/sharing of
+  records, sync questions — all deferred until named users exist
+  (Roger 2026-12-09). Guest record stays per-device-per-browser,
+  keyed to the exact site address, and can be evicted by the browser.

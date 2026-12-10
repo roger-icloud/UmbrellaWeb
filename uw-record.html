@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="palette.js?v=7"></script>
+  <script src="guest.js?v=6"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Guest record — adult view</title>
+  <style>
+    body { margin: 0; padding: 24px; font-family: Andika, -apple-system, sans-serif;
+           background: var(--pal-page, #f2f2f0); color: var(--pal-ink, #1e262e); }
+    h1 { font-size: 20px; } h2 { font-size: 16px; margin: 18px 0 6px; }
+    table { border-collapse: collapse; margin: 6px 0 14px; }
+    td, th { border: 1px solid var(--pal-surfEdge, #ddd6c8); padding: 4px 10px;
+             font-size: 14px; text-align: right; }
+    th { text-align: left; }
+    .quiet { opacity: .6; font-size: 13px; }
+    .none { font-size: 15px; opacity: .7; margin-top: 30px; }
+  </style>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+<body>
+<h1>Guest record — what this device has seen</h1>
+<div id="out"></div>
+<div style="margin-top: 28px">
+  <button id="wipe" style="font: inherit; padding: 6px 14px; border-radius: 8px;
+    border: 1px solid var(--pal-surfEdge, #ddd6c8); background: none;
+    color: inherit; cursor: pointer">Start with a clean slate</button>
+  <span class="quiet" id="wipeNote"> — wipes this device's record, for
+    watching one build from nothing. Asks first.</span>
+</div>
+<script>
+document.getElementById('wipe').addEventListener('click', () => {
+  if (!confirm('Wipe the whole guest record on this device?')) return;
+  localStorage.removeItem('uw_guest');
+  location.reload();
+});
+/* seconds, no more than 2 dp — Roger's ease of viewing (2026-12-09) */
+const sec = ms => ms == null ? '—' : (Math.round(ms / 10) / 100) + ' s';
+const out = document.getElementById('out');
+const d = UWG.load();
+const keys = Object.keys(d.tables).map(Number).sort((a, b) => a - b);
+if (!keys.length) {
+  out.innerHTML = '<div class="none">Nothing recorded on this device yet.</div>';
+} else {
+  let h = '';
+  /* ---- summary first: the state of every table at a glance ---- */
+  h += '<h2>Summary</h2><table><tr><th>table</th><th>rounds</th><th>clears</th>' +
+    '<th>flag</th><th>fluent</th><th>slowest</th><th>last verdict</th><th>breadth</th></tr>';
+  keys.forEach(t => {
+    const r = d.tables[t];
+    const slow = UWG.slowestFacts(t);
+    const breadth = r.by ? Object.keys(r.by).filter(g => r.by[g].clear > 0).length : 0;
+    h += '<tr><th>×' + t + '</th><td>' + (r.runs || 0) + '</td><td>' + (r.clear || 0) +
+      '</td><td>' + Math.round(UWG.height(t) * 100) + '%</td><td>' +
+      Math.round(UWG.fluentFacts(t) * 100) + '%</td><td>' +
+      (slow.length ? slow.map(m => '×' + m).join(' ') : '—') + '</td><td>' +
+      (r.lastVerdict ? r.lastVerdict.reading : '—') + '</td><td>' +
+      breadth + '/2</td></tr>';
+  });
+  h += '</table>';
+  /* ---- the rhythm of play: rounds per day across all tables ---- */
+  const days = {};
+  keys.forEach(t => {
+    const r = d.tables[t];
+    if (r.days) Object.keys(r.days).forEach(day => {
+      days[day] = (days[day] || 0) + r.days[day];
+    });
+  });
+  const dk = Object.keys(days).sort();
+  if (dk.length) {
+    h += '<h2>Rhythm — rounds per day, all tables</h2><table><tr><th>day</th><th>rounds</th></tr>';
+    dk.forEach(day => {
+      h += '<tr><th>' + day + '</th><td>' + days[day] + '</td></tr>';
+    });
+    h += '</table>';
+  }
+  h += '<h2>Detail</h2>';
+  keys.forEach(t => {
+    const r = d.tables[t];
+    const clears = r.clear || 0, runs = r.runs || 0;
+    h += '<h2>×' + t + ' — ' + runs + ' round' + (runs === 1 ? '' : 's') +
+      ', ' + clears + ' clear ' +
+      '<span class="quiet">(' + (clears >= UWG.CLEARS_FOR_TOP ? 'summit' :
+        clears + ' of ' + UWG.CLEARS_FOR_TOP + ' to the summit') + ')</span></h2>';
+    /* per-game breakdown — summit breadth evidence (2026-12-08) */
+    if (r.by) {
+      const games = Object.keys(r.by);
+      h += '<div class="quiet">in: ' + games.map(g =>
+        g + ' ' + r.by[g].clear + '/' + r.by[g].runs + ' clear').join(', ') +
+        ' — breadth ' + games.filter(g => r.by[g].clear > 0).length + ' of 2</div>';
+    }
+    /* the interpretation layer, adult-visible only: the child's own
+       typical, the fluency proportion, and any slowest facts — all
+       self-referenced, silent until the evidence exists */
+    const typ = UWG.typical(t);
+    const slow = UWG.slowestFacts(t);
+    const fl = UWG.fluentFacts(t);
+    h += '<div class="quiet">interpretation: ' +
+      (typ ? 'typical ' + sec(typ) + ' — ' +
+        Math.round(fl * 100) + '% of read facts fluent' +
+        (slow.length ? ' — slowest at ' + slow.map(m => '×' + m).join(', ')
+                      : ' — none notably slow')
+        : 'no baseline yet (too few readings)') + '</div>';
+    const st = UWG.factStates(t);
+    const fk = Object.keys(r.facts || {}).map(Number).sort((a, b) => a - b);
+    if (fk.length) {
+      h += '<table><tr><th>fact</th><th>typical</th><th>readings</th><th>state</th></tr>';
+      fk.forEach(m => {
+        const f = r.facts[m];
+        h += '<tr><th>×' + m + '</th><td>' + sec(f.med) + '</td><td>' +
+          (f.n || 0) + '</td><td>' +
+          (st[m] ? st[m].state : '—') + '</td></tr>';
+      });
+      h += '</table>';
+    }
+    h += '<div class="quiet" style="margin-top:.5em">a note on what this record cannot know: a wrong touch in a motion game may be motor (still learning the steering), circumstantial (a bump, a tickle) or cognitive — and the three are indistinguishable from timing. Mistakes are counted per round, where they affect clear honestly, and never attached to facts, because the machine cannot know what they mean. Pattern over instance: a fact slow across different games is real evidence; one wrong touch is noise.</div>';
+    if (r.lastVerdict) h += '<div class="quiet">last round read: ' +
+      r.lastVerdict.reading + ' (' + r.lastVerdict.speed + ', ' +
+      (r.lastVerdict.clean ? 'clean' : 'messy') + ')</div>';
+    if (r.last) h += '<div class="quiet">last played ' + new Date(r.last).toLocaleString() + '</div>';
+  });
+  out.innerHTML = h;
+}
+</script>
+</body>
+</html>

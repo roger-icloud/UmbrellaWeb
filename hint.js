@@ -21,12 +21,14 @@ const Hint = {
   /* WAIT grows a little per game won — help is ever less hasty.
      CAP  sinks a quarter per game won — help is ever softer-spoken,
           reaching silence on the fifth win. */
+  WAIT_BASE: 8,         // seconds before help speaks at all, even day one
+                        // (Roger 2026-12-09: instant help was too quick)
   WAIT_PER_GAME: 3.5,   // seconds extra patience each win
   CAP_PER_GAME: 0.25,   // quarter-voice lost each win
-  RAMP: 6,              // seconds to swell from whisper to full strength
+  RAMP: 8,              // seconds to swell from whisper to full strength
 
   strength(idle, gamesDone) {
-    const wait = gamesDone * this.WAIT_PER_GAME;
+    const wait = this.WAIT_BASE + gamesDone * this.WAIT_PER_GAME;
     const cap = Math.max(0, 1 - gamesDone * this.CAP_PER_GAME);
     if (cap <= 0 || idle <= wait) return 0;
     return Math.min(cap, (idle - wait) / this.RAMP);

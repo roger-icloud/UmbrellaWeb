@@ -1,0 +1,1224 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="gate.js?v=3"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#101418">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Flagpole ×9 — Any Number of Times</title>
+  <meta name="description" content="Raise the flag with a donkey and some carrots.">
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: #101418; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+    canvas { display: block; position: fixed; inset: 0; }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    'use strict';
+    /* 9-flag — the ×9 table's flagpole (Roger's redesign 2026-12-01).
+       Two machines chained by a gate: the halyard reeves flag →
+       over the wheel → down to a fairlead pulley at the pole base
+       → straight out to the donkey's collar; the weight hangs on a
+       rig over the pen's gate. Tap the weight — it falls, the gate
+       lifts, and the donkey walks out after the carrots laid
+       outside, wandering UP the screen, dragging the rope behind
+       it. The flag rises by exactly the rope the donkey pays out.
+       Carrots must be placed at their spots — a missing piece
+       leaves a bored donkey stalled mid-climb. Reeve it wrong
+       (straight to the donkey, skipping the wheel) and it still
+       walks and eats — but the rope just trails and the flag never
+       moves. Tap the rope to un-reeve: the donkey backs home down
+       its own path, slackening the line as it goes. */
+
+    /* ---------- tunables ---------- */
+    const POLE_X = 0.40;       // pole across the screen
+    const POLE_TOP = 0.30;     // pulley height (fraction of H) —
+                             // a shorter pole: the donkey climbs
+                             // past where the flag can park
+    const PULLEY_R = 14;       // the little wheel at the top
+    const BASE_R = 13;         // the fairlead wheel at the base
+    const GROUND = 0.88;
+    const FLAG_W = 104, FLAG_H = 68;
+    const TRAY_H = 96;         // parts shelf at the bottom
+    const SNAP_R = 50;         // anchor acceptance radius
+    const REFUSE_R = 40;       // near-enough-to-mean-it radius
+    const TAP_R = 52;          // tap target radius on the reeve nodes
+    const BREATHE = 1.6;       // faint sway of the flag
+    const ANCHOR_PULSE = 1.6;  // s per anchor glow cycle
+    const RETURN_MS = 600;     // a rejected part glides home
+    const EAT_MS = 900;        // time at each carrot
+    const WALK_PX = 92;        // donkey's pace, px per second
+    const HOME_PX = 120;       // backing home, px per second
+    const WT_DROP = 58;        // weight falls this far; gate rises same
+    /* the donkey's wander — pen → out the gate → up the right edge.
+       Fractions of W,H. */
+    const PATH_F = [
+      [0.81, 0.845], [0.65, 0.830], [0.78, 0.70],
+      [0.90, 0.545], [0.80, 0.37], [0.90, 0.235],
+    ];
+    const CARROT_FR = [0.40, 0.64, 1.0];   // spots along the path —
+                                  // the last sits where the rope
+                                  // runs out: eat it, flag done, rest
+    /* the morning sun — the sky's own completion beat: it rises only
+       for a true hoist (never for the shortcut), then stays */
+    const SUN_X = 0.14;      // across the sky, clear of the machine
+    const SUN_TOP = 0.42;    // resting height, fraction of H
+    const SUN_R = 26;
+    const SUN_RAYS = 12;
+    const SUN_RISE = 2600;   // ms, horizon to station
+
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      const vv = window.visualViewport;
+      W = vv ? vv.width : window.innerWidth;
+      H = vv ? vv.height : window.innerHeight;
+      if (W < 50 || H < 50) return;
+      DPR = Math.min(window.devicePixelRatio || 1, 3);
+      cv.width = W * DPR; cv.height = H * DPR;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      layout();
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport)
+      window.visualViewport.addEventListener('resize', resize);
+
+
+    /* ---------- geometry ---------- */
+    let px = 0, pTop = 0, gy = 0;
+    let baseX = 0, baseY = 0;            // the fairlead wheel
+    let penL = 0, penR = 0, penT = 0, penB = 0;   // the pen
+    let gateY = 0, pegX = 0, pegY = 0;   // gate gap + weight peg
+    let flagBotY = 0, flagTopY = 0, stroke = 0;
+    let pathPts = [], pathLens = [], pathTotal = 0;
+    const parts = {};
+    const ORDER = ['flag', 'pulley', 'halyard', 'weight',
+                   'carrot1', 'carrot2', 'carrot3'];
+    const LABEL = {
+      flag: 'flag', pulley: 'pulley', halyard: 'halyard',
+      weight: 'weight', carrot1: 'carrot', carrot2: 'carrot',
+      carrot3: 'carrot',
+    };
+
+    /* the wander path, parametrised by arc length — bead on a wire */
+    function buildPath() {
+      pathPts = PATH_F.map(f => ({ x: f[0] * W, y: f[1] * H }));
+      pathLens = [0]; pathTotal = 0;
+      for (let i = 1; i < pathPts.length; i++) {
+        pathTotal += Math.hypot(pathPts[i].x - pathPts[i - 1].x,
+                                pathPts[i].y - pathPts[i - 1].y);
+        pathLens.push(pathTotal);
+      }
+    }
+    function pathAt(s) {
+      s = Math.max(0, Math.min(pathTotal, s));
+      for (let i = 1; i < pathPts.length; i++) {
+        if (s <= pathLens[i] || i === pathPts.length - 1) {
+          const a = pathPts[i - 1], b = pathPts[i];
+          const L = pathLens[i] - pathLens[i - 1] || 1;
+          const t = Math.max(0, Math.min(1, (s - pathLens[i - 1]) / L));
+          return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t,
+                   dx: (b.x - a.x) / L, dy: (b.y - a.y) / L };
+        }
+      }
+      const a = pathPts[0]; return { x: a.x, y: a.y, dx: 0, dy: 0 };
+    }
+    function carrotPt(i) { return pathAt(CARROT_FR[i] * pathTotal); }
+
+    function anchors() {
+      const a = {
+        flag:   { x: px, y: flagBotY },        // pole base
+        pulley: { x: px, y: pTop },            // the summit
+        weight: { x: pegX, y: pegY },          // the gate peg
+      };
+      for (const cid of ['carrot1', 'carrot2', 'carrot3'])
+        a[cid] = carrotPt(+cid.slice(-1) - 1);
+      return a;
+    }
+    function anchorOf(id) { return anchors()[id]; }
+
+    function layout() {
+      px = W * POLE_X; pTop = H * POLE_TOP; gy = H * GROUND;
+      flagTopY = pTop + 54;                    // parks below the rim
+      flagBotY = gy - FLAG_H / 2 - 8;          // planted at the base
+      stroke = flagBotY - flagTopY;
+      baseX = px + 8; baseY = gy - 16;
+      penL = W * 0.64; penR = W * 0.97;
+      penT = gy - 64; penB = gy - 6;
+      gateY = gy - 40;                         // gate gap on the left edge
+      pegX = penL - 2; pegY = penT - 44;       // peg above the gate
+      buildPath();
+      /* the donkey pays out what the wander can reach — on wide
+         screens that's less cord, so the flag parks a little shy
+         of the rim rather than outliving its rope */
+      {
+        const ex = baseX + BASE_R + 2, ey = baseY;
+        const d0 = Math.hypot(pathPts[0].x - ex, pathPts[0].y - ey);
+        const dN = Math.hypot(pathPts[pathPts.length - 1].x - ex,
+                              pathPts[pathPts.length - 1].y - ey);
+        stroke = Math.min(stroke, Math.max(120, dN - d0 - 8));
+        flagTopY = flagBotY - stroke;
+      }
+      const n = ORDER.length, gap = Math.min(96, (W - 40) / n);
+      ORDER.forEach((id, i) => {
+        const p = parts[id];
+        p.home = { x: W / 2 + (i - (n - 1) / 2) * gap, y: H - TRAY_H / 2 };
+        if (!p.placed && !p.dragging) {
+          p.x = p.retT ? p.x : p.home.x;
+          p.y = p.retT ? p.y : p.home.y;
+        }
+      });
+    }
+    ORDER.forEach(id => parts[id] = {
+      x: 0, y: 0, placed: false, dragging: false, carried: false,
+      retT: 0, retFrom: null, flash: 0, shake: 0, eaten: false,
+    });
+
+    /* ---------- machine state ---------- */
+    let sPos = 0;                // the donkey's arc position on the path
+    let flyK = 0;                // rope paid out / stroke
+    let walk = 0;                // leg-cycle clock
+    let mode = 'idle';           // idle | walk | eat | halt | done
+    let haltedAt = null;         // 'snagged' — why it stopped
+    let eatT = 0;                // eating-pause start
+    let wtK = 0, wtT = 0;        // the gate weight's drop
+    let travelSign = 1;          // which way the hooves are going
+    let gateK = 0;               // gate raised 0..1
+    let recockT = 0, recockFrom = 0;   // backing home
+    let markK = 0;
+    let sunT = -1;               // sunrise start, -1 = not yet
+    const Q = new URLSearchParams(location.search);
+
+    /* the halyard's reeve — free threading through four live points:
+       flag, top wheel, fairlead at the base, donkey. Tap them in any
+       order; every completed lacing is a real machine with its own
+       honest outcome:
+         flag→top→base→donkey   the true hoist
+         flag→top→donkey        the wheel turns, but the donkey walks
+                               TOWARD it — the rope just goes slack
+         flag→base→…→donkey     the flag's leg runs through the
+                               fairlead first — the flag is dragged
+                               into the base and the donkey snags fast
+         flag→donkey            the arranged mistake: tied straight,
+                               the rope goes taut and the donkey TOWS
+                               the flag up the hill — no dawn.
+       Wheels must be mounted and the flag planted to count — tap an
+       empty point and it refuses amber. */
+    const conn = { armed: false, seq: [], kind: null, exit: null,
+                   d0: 0, a0: null };
+    let towK = 0;                          // the flag being dragged off
+    function normSeq() {                   // read the route from the flag's end
+      return conn.seq[0] === 'donkey' ? conn.seq.slice().reverse()
+                                      : conn.seq;
+    }
+    function flagY() {
+      return flagBotY - (conn.kind === 'full' ? flyK * stroke : 0);
+    }
+    function flagXOff() {     // a 'drag' reeve tugs the flag into the fairlead
+      return conn.kind === 'drag'
+        ? Math.min(Math.max(payout(), 0) / 60, 1) * 14 : 0;
+    }
+    function flagDrawPos() {              // where the planted flag shows
+      if (conn.kind === 'direct' && parts.halyard.placed) {
+        const t = pathAt(Math.max(0, sPos - conn.d0));
+        return { x: conn.a0.x + (t.x - conn.a0.x) * towK,
+                 y: conn.a0.y + (t.y - conn.a0.y) * towK };
+      }
+      return { x: px - 2 + flagXOff(), y: flagY() - FLAG_H / 2 + 6 };
+    }
+    function donkeyPos() { return pathAt(sPos); }
+    function donkeyTie() {             // the collar, where the rope ties
+      const d = donkeyPos();
+      return { x: d.x, y: d.y - 22 };
+    }
+    /* the rope's accounting: how far the collar is from its last
+       wheel's exit, minus where it stood when tied — the payout */
+    function payout() {
+      if (!conn.exit) return 0;
+      const c = donkeyTie();
+      return Math.hypot(c.x - conn.exit.x, c.y - conn.exit.y) - conn.d0;
+    }
+    function canWalk() {
+      const carrots = ['carrot1', 'carrot2', 'carrot3']
+        .filter(c => parts[c].placed && !parts[c].eaten);
+      return parts.flag.placed && parts.halyard.placed &&
+             carrots.length > 0;
+    }
+    /* the nearest uneaten placed carrot — the donkey smells it,
+       ahead or behind */
+    function nextCarrot() {
+      let best = null;
+      for (const cid of ['carrot1', 'carrot2', 'carrot3']) {
+        if (!parts[cid].placed || parts[cid].eaten) continue;
+        const s = CARROT_FR[+cid.slice(-1) - 1] * pathTotal;
+        if (!best || Math.abs(s - sPos) < Math.abs(best.s - sPos))
+          best = { id: cid, s };
+      }
+      return best;
+    }
+    /* all four points are live all through the threading */
+    function wantNodes() {
+      if (!conn.armed || parts.halyard.placed) return [];
+      return ['flag', 'top', 'base', 'donkey'];
+    }
+    function nodeAvail(id) {
+      if (id === 'flag') return parts.flag.placed;
+      if (id === 'top') return parts.pulley.placed;
+      return true;                          // fairlead and donkey are resident
+    }
+    function nodePos(id) {
+      if (id === 'flag') return flagDrawPos();
+      if (id === 'donkey') return donkeyTie();
+      if (id === 'top') return { x: px, y: pTop };
+      return { x: baseX, y: baseY };
+    }
+    function finishReeve() {
+      const s = normSeq();
+      const wheels = s.filter(n => n === 'top' || n === 'base');
+      conn.kind = wheels.length === 0 ? 'direct'
+                : wheels[0] !== 'top' ? 'drag'
+                : wheels.length === 1 ? 'diagonal' : 'full';
+      /* the rope's reach is measured from its LAST wheel — or from the
+         flag's knot itself when no wheel was threaded at all */
+      const last = wheels.length
+        ? (wheels[wheels.length - 1] === 'base'
+            ? { x: baseX + BASE_R + 2, y: baseY }
+            : { x: px + PULLEY_R + 1, y: pTop })
+        : { x: px - 2, y: flagBotY - FLAG_H / 2 + 6 };
+      conn.exit = last;
+      conn.a0 = { x: px - 2, y: flagBotY - FLAG_H / 2 + 6 };
+      const c = donkeyTie();
+      conn.d0 = Math.hypot(c.x - last.x, c.y - last.y);
+      parts.halyard.placed = true;
+      parts.halyard.carried = false;
+      disarmHalyard();
+    }
+    const nodeFlashes = {};                  // node id → flash time
+    function nodeFlash(id) { nodeFlashes[id] = performance.now(); }
+
+    /* untying: a tap on the laid cord (not near the donkey, which is
+       the walking switch) takes the rope back in hand */
+    function segDist(x0, y0, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1, L = dx * dx + dy * dy;
+      const t = L ? Math.max(0, Math.min(1,
+        ((x0 - x1) * dx + (y0 - y1) * dy) / L)) : 0;
+      return Math.hypot(x0 - (x1 + dx * t), y0 - (y1 + dy * t));
+    }
+    function nearCord(p) {
+      if (!parts.halyard.placed) return false;
+      const C = donkeyTie();
+      if (Math.hypot(p.x - C.x, p.y - C.y) < 44) return false;  // donkey zone
+      const seq = conn.seq;
+      for (let i = 1; i < seq.length; i++) {
+        const a = nodePos(seq[i - 1]), b = nodePos(seq[i]);
+        if (segDist(p.x, p.y, a.x, a.y, b.x, b.y) < 20) return true;
+      }
+      return false;
+    }
+    function unreeve() {
+      /* a run happened: the donkey backs home first — keep the kind
+         set till it arrives or the flag would leap up mid-reset */
+      if (sPos > 0) {
+        recockFrom = sPos;
+        recockT = performance.now();
+        mode = 'halt';
+      } else { conn.kind = null; conn.seq = []; }
+      ORDER.forEach(id => parts[id].eaten = false);
+      haltedAt = null; towK = 0;
+      parts.halyard.placed = false;
+      conn.armed = true;
+      parts.halyard.carried = true; carried = 'halyard';
+    }
+
+    /* ---------- input ----------
+       Two gestures for every part, on every device (Roger 2026-12-01):
+         drag      — press, move, release, the classic.
+         tap-carry — tap to pick up; the part follows the cursor
+                     (mouse) or waits for your next tap (touch);
+                     tap again to put it down where you tapped.
+       The halyard's carry IS the reeve: its drops are node taps —
+       an end, the wheel, the other end — OR, the arranged mistake:
+       skip the wheel and tie straight to the donkey. The donkey
+       still walks and eats — but the rope just trails and the flag
+       does nothing. Tap the rope to un-reeve it and lay it again.
+       You can only hold one thing: picking up another part puts
+       the first one back. */
+    let drag = null, touch = false, poss = null;
+    let carried = null;               // part being tap-carried
+    const mouse = { x: 0, y: 0, seen: false };
+    function pt(e) {
+      const r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    }
+
+    /* shared drop resolution: snap to your anchor, amber on a
+       foreign one, glide home on a miss — same for drag-release
+       and for the second tap of a carry */
+    function dropAt(id, x, y) {
+      const s = parts[id], a = anchorOf(id);
+      if (Math.hypot(x - a.x, y - a.y) < SNAP_R) {
+        s.placed = true; s.x = a.x; s.y = a.y; s.carried = false;
+        return;
+      }
+      for (const oid of ORDER) {
+        if (oid === id || oid === 'halyard') continue;
+        const o = anchorOf(oid);
+        if (Math.hypot(x - o.x, y - o.y) < REFUSE_R) {
+          s.flash = performance.now();
+          break;
+        }
+      }
+      s.carried = false;
+      s.retT = performance.now(); s.retFrom = { x: s.x, y: s.y };
+    }
+    function disarmHalyard() {
+      conn.armed = false;
+      if (!parts.halyard.placed) conn.seq = [];   // mid-thread: forget the lacing
+      parts.halyard.carried = false;
+      if (carried === 'halyard') carried = null;
+    }
+
+    cv.addEventListener('pointerdown', e => {
+      const p = pt(e);
+      if (e.pointerType !== 'touch') { mouse.seen = true; mouse.x = p.x; mouse.y = p.y; }
+
+      /* something in hand — this tap is its drop */
+      if (carried === 'halyard') {
+        for (const nid of ['flag', 'top', 'base', 'donkey']) {
+          const n = nodePos(nid);
+          if (Math.hypot(p.x - n.x, p.y - n.y) > TAP_R) continue;
+          const isEnd = nid === 'flag' || nid === 'donkey';
+          if (!nodeAvail(nid) || conn.seq.includes(nid) ||
+              (conn.seq.length === 0 && !isEnd)) {
+            nodeFlash(nid);           // refuse: not mounted, already
+            return;                   // laced, or an end hasn't been tied
+          }
+          conn.seq.push(nid);
+          if (isEnd && conn.seq.length > 1) finishReeve();
+          return;
+        }
+        const h = parts.halyard;
+        if (Math.hypot(p.x - h.x, p.y - h.y) < 40) { disarmHalyard(); return; }
+        if (p.y < H - TRAY_H) return;                // air: stays in hand
+        disarmHalyard();                             // shelf tap: put it down
+        /* fall through — the same tap may pick up a shelf part */
+      } else if (carried) {
+        dropAt(carried, p.x, p.y);                 // you tapped where you want it
+        carried = null;
+        return;
+      }
+
+      /* a tap on the laid rope takes it back — untie and re-reeve */
+      if (nearCord(p)) { unreeve(); return; }
+
+      /* the pegged weight is the gate's switch: tap to drop it —
+         the gate lifts by what it falls */
+      const wt = parts.weight;
+      if (wt.placed && wtK === 0 &&
+          Math.hypot(p.x - pegX, p.y - (pegY + 12)) < 46) {
+        wtT = performance.now();
+        return;
+      }
+
+      /* a tap on the donkey sends it off too — if the world is ready */
+      const d = donkeyPos();
+      if (parts.halyard.placed &&
+          Math.hypot(p.x - d.x, p.y - (d.y - 18)) < 48) {
+        if (mode === 'idle' || mode === 'halt' || mode === 'rest') {
+          if (canWalk() && gateK >= 1) mode = 'walk';
+          else parts.halyard.shake = performance.now();
+        }
+        return;
+      }
+
+      for (const id of ORDER.slice().reverse()) {
+        const q = parts[id];
+        if (q.placed || q.carried ||
+            Math.hypot(p.x - q.x, p.y - q.y) > 40) continue;
+        poss = { id, x: p.x, y: p.y };
+        touch = e.pointerType === 'touch';
+        cv.setPointerCapture(e.pointerId);
+        e.preventDefault();
+        return;
+      }
+    });
+    cv.addEventListener('pointermove', e => {
+      const p = pt(e);
+      if (e.pointerType !== 'touch') { mouse.seen = true; mouse.x = p.x; mouse.y = p.y; }
+      if (carried && mouse.seen && carried !== 'halyard') {
+        parts[carried].x = p.x; parts[carried].y = p.y;
+      }
+      if (poss && !drag) {
+        /* moved enough to mean a drag — unless it's the rope,
+           which isn't dragged at all */
+        if (Math.hypot(p.x - poss.x, p.y - poss.y) > 7) {
+          const id = poss.id; poss = null;
+          if (id === 'halyard') return;
+          drag = id; const s = parts[id];
+          s.dragging = true; s.retT = 0; s.carried = false;
+        }
+        return;
+      }
+      if (!drag) return;
+      const s = parts[drag];
+      s.x = p.x;
+      s.y = p.y - (touch ? 40 : 0);
+    });
+    cv.addEventListener('pointerup', e => {
+      const p = pt(e);
+      if (drag) {
+        const s = parts[drag], id = drag;
+        drag = null; s.dragging = false;
+        const dy = p.y - (touch ? 40 : 0);
+        touch = false;
+        dropAt(id, p.x, dy);
+        return;
+      }
+      if (poss) {
+        const id = poss.id; poss = null;
+        /* a clean tap picks the part up into carry mode;
+           for the halyard that begins the reeve */
+        if (id === 'halyard') {
+          conn.armed = true; conn.seq = [];
+        }
+        parts[id].carried = true; parts[id].retT = 0;
+        carried = id;
+      }
+    });
+    cv.addEventListener('pointercancel', () => {
+      if (poss) poss = null;
+      if (!drag) return;
+      const s = parts[drag];
+      drag = null; s.dragging = false;
+      s.retT = performance.now(); s.retFrom = { x: s.x, y: s.y };
+    });
+
+    /* ---------- the flag ---------- */
+    const FLAG_T = parseInt(Q.get('t') || '9', 10);
+    const FLAG_HUE = (FLAG_T * 31 + 200) % 360;
+    let flagTex = null, markTex = null;
+    function flagTextures() {
+      if (flagTex) return;
+      const S = 2;
+      flagTex = document.createElement('canvas');
+      flagTex.width = FLAG_W * S; flagTex.height = FLAG_H * S;
+      const c2 = flagTex.getContext('2d'); c2.scale(S, S);
+      c2.beginPath();
+      c2.moveTo(FLAG_W - 1, 1); c2.lineTo(FLAG_W - 1, FLAG_H - 1);
+      c2.lineTo(1, FLAG_H / 2); c2.closePath();
+      const g = c2.createLinearGradient(FLAG_W, 0, 0, 0);
+      g.addColorStop(0, 'hsl(' + FLAG_HUE + ',62%,56%)');
+      g.addColorStop(1, 'hsl(' + FLAG_HUE + ',55%,42%)');
+      c2.fillStyle = g; c2.fill();
+      c2.lineWidth = 2; c2.strokeStyle = 'hsl(' + FLAG_HUE + ',45%,30%)';
+      c2.stroke();
+      markTex = document.createElement('canvas');
+      markTex.width = FLAG_W * S; markTex.height = FLAG_H * S;
+      const c3 = markTex.getContext('2d'); c3.scale(S, S);
+      c3.fillStyle = 'rgba(255,255,255,.95)';
+      c3.font = '700 30px Andika, system-ui, sans-serif';
+      c3.textAlign = 'center'; c3.textBaseline = 'middle';
+      c3.fillText(String(FLAG_T), FLAG_W * 0.66, FLAG_H / 2);
+    }
+
+    function drawPennant(x, y, amp, phase) {
+      flagTextures();
+      const N = 18;
+      for (let i = 0; i < N; i++) {
+        const k = i / (N - 1);
+        const grow = 1 - k;
+        const w = amp * grow * grow;
+        const ph = phase - grow * 2.6;
+        const dy = Math.sin(ph) * w;
+        const shade = Math.cos(ph) * 0.5 + 0.5;
+        const sx = i * (FLAG_W / N), sw = FLAG_W / N + 1;
+        ctx.globalAlpha = 0.9 + 0.1 * shade;
+        ctx.drawImage(flagTex, sx * 2, 0, sw * 2, FLAG_H * 2,
+          x + sx, y + dy, sw, FLAG_H);
+        if (markK > 0.02) {
+          ctx.globalAlpha = markK * (0.7 + 0.3 * shade);
+          ctx.drawImage(markTex, sx * 2, 0, sw * 2, FLAG_H * 2,
+            x + sx, y + dy, sw, FLAG_H);
+        }
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    /* ---------- part drawing ---------- */
+    function drawPulley(x, y, r, rot) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.fillStyle = '#6b7d8c';
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); ctx.fill();
+      ctx.fillStyle = '#46545f';
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.65, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const a = i * Math.PI / 2 + 0.4 + rot;
+        ctx.beginPath(); ctx.moveTo(0, 0);
+        ctx.lineTo(Math.cos(a) * r * 0.6, Math.sin(a) * r * 0.6);
+        ctx.stroke();
+      }
+      /* the rim stud — a symmetric wheel can't show its own turn */
+      ctx.fillStyle = '#e0a53a';
+      ctx.beginPath();
+      ctx.arc(Math.cos(rot) * r * 0.85, Math.sin(rot) * r * 0.85, 3, 0, 7);
+      ctx.fill();
+      ctx.beginPath(); ctx.arc(0, 0, 2.5, 0, 7); ctx.fill();
+      ctx.restore();
+    }
+    function drawCoil(x, y, armed) {
+      ctx.save(); ctx.translate(x, y);
+      if (armed) {
+        ctx.strokeStyle = 'rgba(53,199,149,.8)'; ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 26, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, 14, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(0, 0, 7, 0, 7); ctx.stroke();
+      ctx.restore();
+    }
+    function drawWeight(x, y, shake, scale) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(scale || 1, scale || 1);
+      if (shake) {
+        const t = performance.now() - shake;
+        if (t < 450) ctx.translate(Math.sin(t / 28) * 4 * (1 - t / 450), 0);
+      }
+      ctx.strokeStyle = '#8ea0ae'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, -14, 5, 0, 7); ctx.stroke();
+      ctx.fillStyle = '#3a4450';
+      const r = 6;
+      ctx.beginPath();
+      ctx.moveTo(-16, -8); ctx.lineTo(16, -8);
+      ctx.lineTo(14, 34 - r); ctx.quadraticCurveTo(14, 34, 14 - r, 34);
+      ctx.lineTo(-14 + r, 34); ctx.quadraticCurveTo(-14, 34, -14, 34 - r);
+      ctx.lineTo(-16, -8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#4d5a68'; ctx.fillRect(-16, -8, 32, 6);
+      ctx.restore();
+    }
+    function drawCarrot(x, y, scale, eaten) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(scale || 1, scale || 1);
+      if (eaten) {                               // only the top remains
+        ctx.strokeStyle = '#4d7a4a'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-4, -6); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(4, -6); ctx.stroke();
+        ctx.restore(); return;
+      }
+      ctx.rotate(-0.9);
+      ctx.fillStyle = '#d97a3a';
+      ctx.beginPath();
+      ctx.moveTo(-4, -2); ctx.lineTo(4, -2);
+      ctx.lineTo(1, 15); ctx.lineTo(-1, 15); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#4d7a4a'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(-5, -9); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(2, -10); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, -2); ctx.lineTo(6, -7); ctx.stroke();
+      ctx.restore();
+    }
+
+    /* the donkey — feet at local (0,0). Faces left by default;
+       o.dir = -1 mirrors. o.gait: leg-cycle phase, 0 when standing.
+       o.head: 'up' | 'down' (eating). */
+    function drawDonkey(x, y, o) {
+      ctx.save(); ctx.translate(x, y);
+      ctx.scale(o.dir || 1, 1);
+      const g = o.gait || 0;
+      const legA = g ? Math.sin(g) * 5 : 0;
+      const legB = g ? Math.sin(g + Math.PI) * 5 : 0;
+      /* legs: two visible pairs, alternating */
+      ctx.strokeStyle = '#7a7d82'; ctx.lineWidth = 3.4; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-11, -14); ctx.lineTo(-11 + legA, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-5, -14); ctx.lineTo(-5 + legB, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(8, -14); ctx.lineTo(8 + legB, 0); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(13, -14); ctx.lineTo(13 + legA, 0); ctx.stroke();
+      /* tail, tufted */
+      ctx.strokeStyle = '#6f7276'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(18, -30);
+      ctx.quadraticCurveTo(24, -22, 22, -14); ctx.stroke();
+      ctx.strokeStyle = '#4a4640'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(22, -14); ctx.lineTo(24, -9); ctx.stroke();
+      /* body */
+      ctx.fillStyle = '#8a8d90';
+      ctx.beginPath(); ctx.ellipse(0, -28, 20, 13, 0, 0, 7); ctx.fill();
+      /* belly shade */
+      ctx.fillStyle = '#7c7f83';
+      ctx.beginPath(); ctx.ellipse(2, -24, 16, 8, 0, 0, 7); ctx.fill();
+      /* neck and head — head lowers when grazing/eating */
+      const down = o.head === 'down';
+      ctx.save();
+      ctx.translate(-16, -34);
+      ctx.rotate(down ? 0.95 : 0.28);
+      ctx.fillStyle = '#8a8d90';
+      ctx.beginPath(); ctx.ellipse(-9, 0, 11, 6.5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.arc(-20, -3, 7, 0, 7); ctx.fill();
+      /* muzzle */
+      ctx.fillStyle = '#b5b0a4';
+      ctx.beginPath(); ctx.ellipse(-26, -1, 5, 4, 0, 0, 7); ctx.fill();
+      /* the long ears */
+      ctx.fillStyle = '#7c7f83';
+      ctx.save(); ctx.translate(-18, -9); ctx.rotate(-0.25);
+      ctx.beginPath(); ctx.ellipse(-1, -8, 3, 9, 0, 0, 7); ctx.fill();
+      ctx.restore();
+      ctx.save(); ctx.translate(-22, -9); ctx.rotate(-0.45);
+      ctx.beginPath(); ctx.ellipse(-1, -8, 3, 9, 0, 0, 7); ctx.fill();
+      ctx.restore();
+      /* mane along the neck */
+      ctx.strokeStyle = '#4a4640'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(-14, -8); ctx.lineTo(-4, -7); ctx.stroke();
+      /* eye, blinking now and then */
+      if (o.blink) {
+        ctx.strokeStyle = '#1c1510'; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.moveTo(-22, -6); ctx.lineTo(-19, -6); ctx.stroke();
+      } else {
+        ctx.fillStyle = '#1c1510';
+        ctx.beginPath(); ctx.arc(-20, -6, 1.8, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+      /* the collar — where the halyard ties */
+      ctx.strokeStyle = '#a97b4a'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-14, -38); ctx.lineTo(-8, -24); ctx.stroke();
+      ctx.restore();
+    }
+
+    /* ---------- the halyard ---------- */
+    /* the rope traces whatever was laced: straight legs between the
+       tapped points, an arc around each wheel between the directions
+       its neighbours lie. The top wheel always wraps over its crown;
+       the fairlead takes the short bend. A partial threading ends in
+       a free tip reaching for the pointer (or dangling). */
+    function wheelR(id) { return id === 'top' ? PULLEY_R + 1 : BASE_R + 1; }
+    function arcDelta(a0, a1, through) {
+      const TAU = Math.PI * 2;
+      let d = ((a1 - a0) % TAU + TAU) % TAU;      // 0..TAU turning positive
+      if (through === undefined)
+        return d <= Math.PI ? d : d - TAU;         // shortest way
+      const rel = ((through - a0) % TAU + TAU) % TAU;
+      return rel <= d ? d : d - TAU;               // the way that wraps `through`
+    }
+    function drawHalyard(now) {
+      const seq = conn.seq;
+      if (!seq.length) return;
+      const done = parts.halyard.placed;
+      const pts = seq.map(nodePos);
+      const knots = [pts[0]];
+      const sway = Math.sin(now / 650) * 5;
+      ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, pts[0].y);
+      for (let i = 1; i < seq.length; i++) {
+        const id = seq[i];
+        const isEnd = id === 'flag' || id === 'donkey';
+        if (!isEnd) {
+          /* a wheel: land on the rim facing the previous point, then
+             arc around to the rim facing the next */
+          const c = nodePos(id), r = wheelR(id);
+          const prev = pts[i - 1], next = pts[i + 1];
+          const aIn = Math.atan2(prev.y - c.y, prev.x - c.x);
+          const aOut = next
+            ? Math.atan2(next.y - c.y, next.x - c.x)
+            : aIn + Math.PI / 2;
+          ctx.lineTo(c.x + Math.cos(aIn) * r, c.y + Math.sin(aIn) * r);
+          const th = id === 'top' ? -Math.PI / 2 : undefined;
+          const d = arcDelta(aIn, aOut, th);
+          ctx.arc(c.x, c.y, r, aIn, aIn + d, d < 0);
+          continue;
+        }
+        /* an end — the last leg sags when the route is slack: a
+           'diagonal' lacing goes limp as the donkey nears the wheel,
+           a 'direct' one drags a lazy loop until the tow goes taut */
+        knots.push(pts[i]);
+        const a = pts[i - 1], b = pts[i];
+        const slack = !done ? 0
+          : conn.kind === 'direct'
+            ? Math.max(0, conn.d0 - Math.hypot(b.x - conn.a0.x,
+                                               b.y - conn.a0.y))
+          : conn.kind === 'diagonal'
+            ? Math.max(0, -payout()) : 0;
+        if (slack > 4) {
+          const drop = Math.min(gy - 8, (a.y + b.y) / 2
+                        + 30 + slack * 0.9 + sway);
+          ctx.quadraticCurveTo((a.x + b.x) / 2, drop, b.x, b.y);
+        } else ctx.lineTo(b.x, b.y);
+      }
+      /* mid-thread: the free end reaches for the pointer, or dangles */
+      if (!done) {
+        const tip = mouse.seen ? mouse : null;
+        const last = seq[seq.length - 1];
+        const c = nodePos(last);
+        ctx.lineTo(tip ? tip.x : c.x + 12 + sway,
+                   tip ? tip.y : c.y + 62 + sway);
+      }
+      ctx.stroke();
+      ctx.fillStyle = '#b89a6a';
+      for (const t of knots) {
+        ctx.beginPath(); ctx.arc(t.x, t.y, 4, 0, 7); ctx.fill();
+      }
+    }
+
+    /* pulse rings on the nodes the reeve wants next */
+    function drawWanted(now) {
+      const want = wantNodes();
+      if (!want.length) return;
+      const p = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 / ANCHOR_PULSE);
+      for (const id of want) {
+        const n = nodePos(id);
+        ctx.beginPath();
+        ctx.arc(n.x, n.y, TAP_R * 0.8, 0, 7);
+        ctx.strokeStyle = 'rgba(53,199,149,' + (0.3 + 0.4 * p) + ')';
+        ctx.lineWidth = 2; ctx.setLineDash([6, 7]);
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+    }
+
+    function drawTray() {
+      ctx.fillStyle = 'rgba(22,33,28,.85)';
+      ctx.fillRect(0, H - TRAY_H, W, TRAY_H);
+      ctx.beginPath(); ctx.moveTo(0, H - TRAY_H); ctx.lineTo(W, H - TRAY_H);
+      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+      for (const id of ORDER) {
+        const s = parts[id];
+        ctx.fillStyle = '#5f6e7c';
+        ctx.font = '600 10px Andika, system-ui, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(LABEL[id], s.home.x, s.home.y + 36);
+      }
+    }
+
+    function drawPart(id, s) {
+      ctx.save(); ctx.translate(s.x, s.y);
+      if (s.carried) {                             // "in hand"
+        ctx.strokeStyle = 'rgba(53,199,149,.8)'; ctx.lineWidth = 2.5;
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath(); ctx.arc(0, 0, 32, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (s.flash && performance.now() - s.flash < 500) {
+        ctx.strokeStyle = '#e0a53a'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(0, 0, 30, 0, 7); ctx.stroke();
+      }
+      if (id === 'flag') {
+        ctx.translate(FLAG_W * 0.3, FLAG_H * 0.3 - 10);
+        ctx.scale(0.45, 0.45);
+        ctx.translate(-FLAG_W, -FLAG_H / 2);
+        drawPennant(0, 0, 1.5, 0);
+      } else if (id === 'pulley') {
+        drawPulley(0, 0, PULLEY_R, 0);
+      } else if (id === 'halyard') {
+        drawCoil(0, 0, conn.armed);
+      } else if (id === 'weight') {
+        drawWeight(0, 14, 0, 0.8);
+      } else {
+        drawCarrot(0, 4, 1.1, false);
+      }
+      ctx.restore();
+    }
+
+    function drawAnchor(id, now) {
+      if (parts[id].placed || id === 'halyard') return;
+      const a = anchorOf(id);
+      const p = 0.5 + 0.5 * Math.sin(now / 1000 * Math.PI * 2 / ANCHOR_PULSE);
+      const carrying = drag === id || carried === id;
+      const a2 = (carrying ? 0.55 : 0.18) + 0.25 * p;
+      ctx.beginPath();
+      ctx.arc(a.x, a.y, SNAP_R * (carrying ? 1 : 0.7), 0, 7);
+      ctx.strokeStyle = 'rgba(53,199,149,' + a2 + ')';
+      ctx.lineWidth = carrying ? 2.5 : 1.5;
+      ctx.setLineDash([6, 7]);
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    /* ---------- the pen ----------
+       a plain paddock of posts and rails; back + right + left edges
+       behind the donkey, the front rail over its hooves. The gate
+       gap is cut out of the left edge. */
+    function fenceRect() {
+      const posts = [];
+      const add = (x0, y0, x1, y1) => {
+        const n = Math.max(2, Math.round(Math.hypot(x1 - x0, y1 - y0) / 24));
+        for (let i = 0; i <= n; i++)
+          posts.push({ x: x0 + (x1 - x0) * i / n, y: y0 + (y1 - y0) * i / n });
+      };
+      add(penL, penT, penR, penT);          // back edge
+      add(penR, penT, penR, penB);          // right edge
+      /* left edge, minus the gate gap */
+      add(penL, penT, penL, gateY - 24);
+      add(penL, gateY + 20, penL, penB);
+      ctx.strokeStyle = '#5c4a30'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(penL, penT); ctx.lineTo(penR, penT); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(penL, penT + 26); ctx.lineTo(penR, penT + 26); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(penR, penT); ctx.lineTo(penR, penB); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(penL, penT); ctx.lineTo(penL, gateY - 24); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(penL, gateY + 20); ctx.lineTo(penL, penB); ctx.stroke();
+      ctx.fillStyle = '#6b5638';
+      for (const q of posts) ctx.fillRect(q.x - 1.5, q.y - 24, 3, 28);
+    }
+    function fenceFront() {
+      ctx.strokeStyle = '#5c4a30'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(penL, penB); ctx.lineTo(penR, penB); ctx.stroke();
+      const n = Math.max(2, Math.round((penR - penL) / 24));
+      ctx.fillStyle = '#6b5638';
+      for (let i = 0; i <= n; i++) {
+        const fx = penL + (penR - penL) * i / n;
+        ctx.fillRect(fx - 1.5, penB - 24, 3, 28);
+      }
+    }
+
+    /* ---------- the hill ----------
+       the donkey's wander climbs a rise on the right — a darker
+       shoulder of ground with a worn track along the path, so its
+       hooves always stand on something */
+    function drawHill() {
+      /* the shoulder: a smooth edge passing just under the wander,
+         filled down to the ground line and the right edge */
+      const pts = [{ x: W * 0.52, y: gy + 4 }, { x: penL + 6, y: gy - 4 }];
+      for (let i = 1; i < pathPts.length; i++)
+        pts.push({ x: pathPts[i].x, y: pathPts[i].y + 34 });
+      pts.push({ x: W + 40, y: pathPts[pathPts.length - 1].y + 6 });
+      ctx.beginPath();
+      ctx.moveTo(pts[0].x, gy + 2);
+      ctx.lineTo(pts[0].x, pts[0].y);
+      for (let i = 0; i < pts.length - 1; i++) {
+        const p = pts[i], q = pts[i + 1];
+        ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2);
+      }
+      ctx.lineTo(pts[pts.length - 1].x, pts[pts.length - 1].y);
+      ctx.lineTo(W + 40, gy + 2);
+      ctx.closePath();
+      ctx.fillStyle = '#141f19';
+      ctx.fill();
+      /* the track the hooves follow */
+      ctx.strokeStyle = 'rgba(34,52,40,.9)';
+      ctx.lineWidth = 30; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(pathPts[0].x, pathPts[0].y);
+      for (let i = 0; i < pathPts.length - 1; i++) {
+        const p = pathPts[i], q = pathPts[i + 1];
+        ctx.quadraticCurveTo(p.x, p.y, (p.x + q.x) / 2, (p.y + q.y) / 2);
+      }
+      ctx.lineTo(pathPts[pathPts.length - 1].x,
+                 pathPts[pathPts.length - 1].y);
+      ctx.stroke();
+    }
+
+    /* ---------- the sun ----------
+       climbs out of the ground line to a low morning station, throws
+       a warm wash over the sky and a slow shimmer of rays — the
+       machine's work, answered by the weather */
+    function drawSun(now, k) {
+      if (k <= 0) return;
+      const rise = k * k * (3 - 2 * k);
+      const x = W * SUN_X;
+      const y = (gy - SUN_R * 0.15)
+              + (H * SUN_TOP - (gy - SUN_R * 0.15)) * rise;
+      const a = Math.min(1, k * 1.5);      // light gathers ahead of the disc
+      const glow = ctx.createRadialGradient(
+        x, y, SUN_R * 0.4, x, y, SUN_R * 5.5);
+      glow.addColorStop(0, 'rgba(242,193,78,' + (0.3 * a) + ')');
+      glow.addColorStop(1, 'rgba(242,193,78,0)');
+      ctx.fillStyle = glow;
+      ctx.fillRect(0, 0, W, gy);
+      ctx.strokeStyle = 'rgba(232,176,74,' + (0.7 * a) + ')';
+      ctx.lineWidth = 3; ctx.lineCap = 'round';
+      for (let i = 0; i < SUN_RAYS; i++) {
+        const ang2 = i * Math.PI * 2 / SUN_RAYS + now / 26000;
+        const r2 = SUN_R + 13 + Math.sin(now / 1100 + i * 2.1) * 4;
+        ctx.beginPath();
+        ctx.moveTo(x + Math.cos(ang2) * (SUN_R + 4),
+                   y + Math.sin(ang2) * (SUN_R + 4));
+        ctx.lineTo(x + Math.cos(ang2) * r2, y + Math.sin(ang2) * r2);
+        ctx.stroke();
+      }
+      const dg = ctx.createRadialGradient(
+        x - SUN_R * 0.3, y - SUN_R * 0.35, 2, x, y, SUN_R);
+      dg.addColorStop(0, '#f7d478');
+      dg.addColorStop(1, '#e8b04a');
+      ctx.fillStyle = dg;
+      ctx.beginPath(); ctx.arc(x, y, SUN_R, 0, 7); ctx.fill();
+    }
+
+    /* ---------- frame ---------- */
+    let last = 0, diagDone = false;
+    function draw(now) {
+      const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+      ctx.clearRect(0, 0, W, H);
+
+      /* ?flag — diagnostic: machine built, donkey up the hill, flag up
+         ?direct — diagnostic: the arranged mistake, run and failed
+         ?thread=a,b,c — diagnostic: any other lacing, run to the end */
+      const diagSeq = Q.get('thread');
+      if (!diagDone && (Q.has('flag') || diagSeq)) {
+        ORDER.forEach(id => parts[id].placed = true);
+        parts.carrot1.eaten = parts.carrot2.eaten = parts.carrot3.eaten = true;
+        wtK = 1; gateK = 1;
+        conn.seq = diagSeq ? diagSeq.split(',')
+                           : ['flag', 'top', 'base', 'donkey'];
+        parts.halyard.placed = true;
+        const s = conn.seq[0] === 'donkey' ? conn.seq.slice().reverse()
+                                           : conn.seq;
+        const w = s.filter(n => n === 'top' || n === 'base');
+        conn.kind = w.length === 0 ? 'direct'
+                  : w[0] !== 'top' ? 'drag'
+                  : w.length === 1 ? 'diagonal' : 'full';
+        conn.a0 = { x: px - 2, y: flagBotY - FLAG_H / 2 + 6 };
+        conn.exit = w.length === 0 ? conn.a0
+          : w[w.length - 1] === 'top'
+            ? { x: px + PULLEY_R + 1, y: pTop }
+            : { x: baseX + BASE_R + 2, y: baseY };
+        const c0 = pathAt(0);
+        conn.d0 = Math.hypot(c0.x - conn.exit.x,
+                             (c0.y - 22) - conn.exit.y);
+        sPos = pathTotal; mode = 'rest';
+        flyK = conn.kind === 'full' ? 1 : 0;
+        markK = flyK; towK = conn.kind === 'direct' ? 1 : 0;
+        sunT = conn.kind === 'full' ? -SUN_RISE : -1;
+        diagDone = true;
+      }
+      if (!diagDone && Q.has('direct')) {   // legacy alias
+        location.replace('9-flag.html?thread=flag,donkey&key=mika');
+      }
+
+      /* the gate weight: tapped, it falls and the gate rises by
+         exactly what it drops */
+      if (wtT) {
+        const k = Math.min((now - wtT) / 700, 1);
+        wtK = 1 - (1 - k) * (1 - k);
+        gateK = wtK;
+        if (k >= 1) wtT = 0;
+      }
+
+      /* the trigger: gate open, rope tied, a carrot in sight —
+         the donkey doesn't need telling twice. A resting donkey wakes
+         the moment something new is laid out for it. */
+      if ((mode === 'idle' || mode === 'rest')
+          && canWalk() && gateK >= 1) { mode = 'walk'; haltedAt = null; }
+
+      /* the donkey's wander is carrot-driven: it walks toward the
+         nearest one it can smell — ahead OR behind, so a late carrot
+         earns an honest backtrack (and the flag dips while it does).
+         An empty hillside earns a rest; it doesn't climb for nothing. */
+      const target = nextCarrot();
+      if (mode === 'eat' && now - eatT > EAT_MS)
+        mode = target ? 'walk' : 'rest';
+      if (mode === 'walk') {
+        if (!target) { mode = 'rest'; }
+        else {
+          const dirW = target.s > sPos ? 1 : -1;
+          sPos += dirW * WALK_PX * dt;
+          walk += dt * 9; travelSign = dirW;
+          if (conn.kind === 'full')
+            flyK = Math.max(0, Math.min(payout() / stroke, 1));
+          if (dirW > 0 ? sPos >= target.s : sPos <= target.s) {
+            sPos = target.s;
+            parts[target.id].eaten = true;
+            mode = 'eat'; eatT = now;
+          }
+        }
+        /* a 'drag' threading snags: the flag's leg is short, the
+           fairlead jams, and the tethered donkey can go no further */
+        if (conn.kind === 'drag' && payout() > 60) {
+          mode = 'halt'; haltedAt = 'snagged';
+        }
+      }
+      /* a straight tie goes taut and tows the flag off its base —
+         the donkey makes off with it up the hill */
+      if (conn.kind === 'direct' && parts.halyard.placed) {
+        const c = donkeyTie();
+        const taut = Math.hypot(c.x - conn.a0.x, c.y - conn.a0.y)
+                     > conn.d0 + 4;
+        towK += ((taut ? 1 : 0) - towK) * dt / 0.8;
+      }
+      /* un-reeving after a run: the donkey backs down its own path,
+         slackening the line as it goes */
+      if (recockT) {
+        const span = recockFrom / HOME_PX * 1000 || 1;
+        const k = Math.min((now - recockT) / span, 1);
+        sPos = recockFrom * (1 - k);
+        if (conn.kind === 'full')
+          flyK = Math.max(0, Math.min(payout() / stroke, 1));
+        walk += dt * 9; travelSign = -1;
+        if (k >= 1) {
+          recockT = 0; conn.kind = null; conn.seq = [];
+          mode = 'idle'; flyK = 0; towK = 0;
+        }
+      }
+      /* the numeral, once bloomed, is learned — it doesn't fade just
+         because the donkey stepped back down for a carrot */
+      if (flyK >= 1 && parts.flag.placed && conn.kind === 'full')
+        markK += (1 - markK) * dt / 1.2;
+      /* a true hoist brings the sun up; the mistakes earn no dawn */
+      if (flyK >= 1 && parts.flag.placed && conn.kind === 'full' &&
+          sunT === -1)
+        sunT = now;
+      const sunK = sunT === -1 ? 0 : Math.min((now - sunT) / SUN_RISE, 1);
+
+      /* sky — the sun's arrival lifts the whole sky, not just its
+         own halo: night deep-navy eases to a slate dawn */
+      const dawn = sunK * sunK * (3 - 2 * sunK);
+      ctx.fillStyle = 'rgb(' + (13 + 33 * dawn | 0) + ','
+                            + (20 + 43 * dawn | 0) + ','
+                            + (26 + 56 * dawn | 0) + ')';
+      ctx.fillRect(0, 0, W, gy);
+      drawSun(now, sunK);                  // ground masks its submerged rim
+      ctx.fillStyle = '#16211c';
+      ctx.fillRect(0, gy, W, H - gy);
+      ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy);
+      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+      drawHill();
+
+      /* the pole */
+      ctx.beginPath(); ctx.moveTo(px, pTop + 10); ctx.lineTo(px, gy);
+      ctx.lineWidth = 7; ctx.strokeStyle = '#5a6f80'; ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#7a8fa0'; ctx.stroke();
+
+      /* the fairlead at the base — a wheel that was threaded turns
+         with the cord that passes it */
+      const travel = Math.abs(payout());
+      drawPulley(baseX, baseY, BASE_R,
+                 conn.seq.includes('base') ? travel / BASE_R : 0);
+
+      /* the pen, behind its occupant */
+      fenceRect();
+
+      /* the wheel turns by the cord that passes over it */
+      if (parts.pulley.placed)
+        drawPulley(px, pTop, PULLEY_R,
+                   conn.seq.includes('top') ? travel / PULLEY_R : 0);
+      drawHalyard(now);
+      drawWanted(now);
+
+      /* the flag — at the hoist, or dragged off its base by a
+         straight-tied donkey making off with it */
+      if (parts.flag.placed) {
+        const fp = flagDrawPos();
+        ctx.save();
+        ctx.translate(fp.x, fp.y);
+        ctx.rotate(towK * 1.5);        // towed flags trail behind
+        drawPennant(-FLAG_W + 4, -8, BREATHE, now / 900);
+        ctx.restore();
+      }
+
+      /* the carrots, at their spots along the wander */
+      for (const cid of ['carrot1', 'carrot2', 'carrot3']) {
+        const s = parts[cid];
+        if (s.placed) {
+          const a = anchorOf(cid);
+          drawCarrot(a.x, a.y, 1.1, s.eaten);
+        }
+      }
+
+      /* the donkey — walking, eating, halted, or grazing done */
+      {
+        const d = donkeyPos();
+        const walking = mode === 'walk' || recockT !== 0;
+        const head = (mode === 'eat' || (mode === 'rest' &&
+                       (now % 4300) / 4300 < 0.12)) ? 'down' : 'up';
+        ctx.save();
+        if (parts.halyard.shake && now - parts.halyard.shake < 450) {
+          const t = now - parts.halyard.shake;
+          ctx.translate(Math.sin(t / 28) * 4 * (1 - t / 450), 0);
+        }
+        drawDonkey(d.x, d.y, {
+          dir: travelSign * d.dx < 0 ? 1 : -1,
+          gait: walking ? walk : 0,
+          head: head,
+          blink: !walking && (now % 3900) < 110,
+        });
+        ctx.restore();
+      }
+
+      /* the front rail — over the donkey's hooves */
+      fenceFront();
+
+      /* the gate: a portcullis in the left-edge gap, lifted by
+         the weight's fall */
+      {
+        const lift = gateK * WT_DROP;
+        const gTop = gateY - 26, gBot = gateY + 22;
+        ctx.strokeStyle = '#7a6248'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(penL - 8, gTop - lift);
+        ctx.lineTo(penL + 10, gTop - lift); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(penL - 8, gTop + 14 - lift);
+        ctx.lineTo(penL + 10, gTop + 14 - lift); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(penL - 8, gTop + 28 - lift);
+        ctx.lineTo(penL + 10, gTop + 28 - lift); ctx.stroke();
+        for (let i = 0; i <= 2; i++) {
+          ctx.beginPath(); ctx.moveTo(penL - 8 + i * 9, gTop - lift);
+          ctx.lineTo(penL - 8 + i * 9, gBot - lift); ctx.stroke();
+        }
+        /* its frame, and the peg the counterweight hangs from */
+        ctx.strokeStyle = '#5a6f80'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(penL - 10, penB);
+        ctx.lineTo(penL - 10, pegY - 18); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(penL + 12, penB);
+        ctx.lineTo(penL + 12, penT + 30); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(penL - 10, pegY - 18);
+        ctx.lineTo(pegX + 6, pegY - 26); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(pegX - 8, pegY - 26);
+        ctx.lineTo(pegX + 8, pegY - 26); ctx.stroke();
+        /* the thin line over the frame to the weight */
+        if (parts.weight.placed) {
+          ctx.strokeStyle = '#b89a6a'; ctx.lineWidth = 1.8;
+          const wy = pegY + 12 + wtK * WT_DROP;
+          ctx.beginPath(); ctx.moveTo(penL - 2, gTop - lift);
+          ctx.lineTo(pegX - 4, pegY - 24); ctx.lineTo(pegX, wy - 14);
+          ctx.stroke();
+        }
+      }
+      if (parts.weight.placed)
+        drawWeight(pegX, pegY + 12 + wtK * WT_DROP, parts.weight.shake, 0.8);
+
+      drawTray();
+      for (const id of ORDER) {
+        const s = parts[id];
+        if (!s.placed) {
+          if (s.retT) {
+            const k = Math.min((now - s.retT) / RETURN_MS, 1);
+            const e = 1 - (1 - k) * (1 - k);
+            s.x = s.retFrom.x + (s.home.x - s.retFrom.x) * e;
+            s.y = s.retFrom.y + (s.home.y - s.retFrom.y) * e;
+            if (k >= 1) s.retT = 0;
+          }
+          drawPart(id, s);
+        }
+        drawAnchor(id, now);
+      }
+      /* refusal flashes on the reeve nodes themselves */
+      for (const id in nodeFlashes) {
+        if (now - nodeFlashes[id] < 500) {
+          const n = nodePos(id);
+          ctx.strokeStyle = '#e0a53a'; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.arc(n.x, n.y, 34, 0, 7); ctx.stroke();
+        }
+      }
+    }
+    function frame(now) { draw(now); requestAnimationFrame(frame); }
+    resize();   /* a resize event may never come on some loads */
+    requestAnimationFrame(frame);
+  </script>
+
+  <script src="nav.js?v=33"></script>
+</body>
+
+</html>

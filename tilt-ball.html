@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -1322,6 +1322,18 @@
       if (encore)
         for (const b of encore.balls) drawBall(b.x, b.y, BALL_R, b.v, 1);
 
+      /* the doughnut, borrowed from the puzzle (Roger 2026-12-09):
+         while a finger steers, a wide ring at the touch point — the
+         same touch/drag vocabulary everywhere */
+      if (touch) {
+        ctx.globalAlpha = 1;
+        ctx.beginPath();
+        ctx.arc(touch.x, touch.y, BALL_R * 1.9, 0, 7);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.stroke();
+      }
+
       /* the ball — fades/scales in on deal, shrinks away on sinking */
       if (!ballNum) return;
       const age = (now - ballBorn) / 1000;
@@ -1456,7 +1468,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=27"></script>
+  <script src="nav.js?v=33"></script>
     <div id="mstat"></div>
     <script>
       /* motion diagnostic — one line, bottom-left, so a home-screen

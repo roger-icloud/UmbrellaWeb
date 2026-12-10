@@ -2,7 +2,8 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
+  <script src="palette.js?v=7"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -21,7 +22,7 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
-      background: #101418;
+      background: var(--pal-page);
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -41,7 +42,7 @@
       color: #7f9bb0;
       font-size: 12px;
       line-height: 1.5;
-      background: rgba(10, 14, 18, .55);
+      background: var(--pal-headChip);
       padding: 8px 10px;
       border-radius: 8px;
       pointer-events: none;
@@ -86,7 +87,7 @@
     }
 
     #doneBar button.quiet {
-      background: rgba(40, 64, 88, .95);
+      background: var(--pal-quietBtn);
       color: #cfd8e0;
       border: 1px solid #3a4a58;
     }
@@ -98,7 +99,7 @@
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      background: rgba(10, 14, 18, .88);
+      background: var(--pal-veil);
       color: #cfd8e0;
       z-index: 10;
       text-align: center;
@@ -152,8 +153,9 @@
     <button class="quiet" id="againNo">No</button>
   </div>
 
-  <script src="anim.js?v=34"></script>
+  <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=6"></script>
 
   <script>
     'use strict';
@@ -184,6 +186,9 @@
     const NUM_FONT = 0.30;   // numeral size as a fraction of pitch
     const FLASH_SECS = 0.6;   // refusal flash duration
     const HINT_AFTER = 12;   // s idle before the next cells pulse
+    const HINT_ROTATE = 4;   // s each table's turn at the one-at-a-time
+                             // hint lasts (Roger 2026-12-09: simultaneous
+                             // pulsing was noise, not help)
     const MAX_TABLES = 3;    // chips selectable at once (one to three)
     const DECOY_MAX = 72;    // filler values drawn from 1..DECOY_MAX,
     // excluding multiples of every selected
@@ -322,6 +327,8 @@
     let cells = [];            // cells[r][c] = {v, claims:Set, flashUntil}
     let onPath = [];           // onPath[ti] = Map(key -> index in path)
     let lastCollectT = 0;
+    let tableMisses = [];      // refusals while each table was in progress
+    let roundEv = {};           // per-table intervals — verdict evidence
     let state = 'idle';        // idle | play | celebrate | done
     let startT = 0, doneMs = 0;
 
@@ -331,7 +338,16 @@
       events.push({ t: Math.round(performance.now()), sid, type, ...data });
     }
 
-    function tableColour(t) { return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)'; }
+    const LIGHT = window.PAL && PAL.mode === 'light';
+    function tableColour(t) {
+      return LIGHT ? PAL.tableColour(t).a
+        : 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+    }
+    /* numeral ink on a claimed cell: white in dark, the rod's own
+       ink in daylight so pale cloths stay legible */
+    function cellInk(t) {
+      return LIGHT ? PAL.tableColour(t).ink : '#fff';
+    }
     function gcd(a, b) { while (b) { const t = b; b = a % b; a = t; } return a; }
     function lcm(a, b) { return a / gcd(a, b) * b; }
     /* how many multiples two tables share within their first twelve.
@@ -681,6 +697,8 @@
       pickShape();
       genBoard();
       idx = tables.map(() => 0);
+      tableMisses = tables.map(() => 0);
+      roundEv = {};
       rippleAt = tables.map(() => 0);
       allRippledAt = 0;
       runIdx = -1;
@@ -750,6 +768,10 @@
           idx[ti]++;
           cell.claims.add(ti);
           accepted = true;
+          if (window.UWG) {
+            UWG.fact(tables[ti], idx[ti], now - lastCollectT, 0);
+            (roundEv[tables[ti]] = roundEv[tables[ti]] || []).push(now - lastCollectT);
+          }
           logEvent('collect', { table: tables[ti], v: cell.v, ord: idx[ti] });
           if (idx[ti] === 12 && !rippleAt[ti]) {
             rippleAt[ti] = now;
@@ -766,11 +788,17 @@
           allRippledAt = Math.max(...rippleAt) + rippleDurMs;
           logEvent('complete', { tables, ms: Math.round(doneMs) });
           UW.completed('comb', tables);
+          if (window.UWG)
+            tables.forEach((tv, ti) =>
+              UWG.run(tv, { clear: tableMisses[ti] === 0, game: 'twist',
+                verdict: UWG.verdict(tv, roundEv[tv] || [], tableMisses[ti], false) }));
         }
       } else if (now > cell.flashUntil) {
         // decoy, out-of-order path cell, or right value on the other
         // path (a twin) — one refusal grammar covers them all
         cell.flashUntil = now + FLASH_SECS * 1000;
+        for (let ti = 0; ti < tables.length; ti++)
+          if (idx[ti] < 12) tableMisses[ti]++;
         logEvent('refuse', { v: cell.v });
       }
     });
@@ -949,7 +977,7 @@
         /* the kin ring is retired (Roger 2026-11-24): two highlight
            grammars competed and the selection ring lost. Unpicked
            heads now carry only the riff; picked, only the table ring */
-        ctx.fillStyle = 'rgba(240,246,255,0.85)';
+        ctx.fillStyle = LIGHT ? PAL.tableColour(h.t).ink : 'rgba(240,246,255,0.85)';
         ctx.font = '600 ' + Math.round(h.r * 0.55) +
           'px Andika, -apple-system, sans-serif';
         ctx.textAlign = 'center';
@@ -1042,8 +1070,14 @@
         const isFlash = cell.flashUntil > now;
         const isFoothold = state === 'play' && tables.some((t, ti) =>
           idx[ti] === 0 && onPath[ti].get(k) === 0);
-        const isHint = state === 'play' && idle > HINT_AFTER &&
-          tables.some((t, ti) => idx[ti] < 12 && onPath[ti].get(k) === idx[ti]);
+        /* one hint at a time (Roger 2026-12-09): the incomplete tables
+           take turns — a few seconds each — rather than all pulsing
+           at once */
+        const inc = tables.map((t, ti) => ti).filter(ti => idx[ti] < 12);
+        const hintTi = inc.length
+          ? inc[Math.floor(now / (HINT_ROTATE * 1000)) % inc.length] : -1;
+        const isHint = state === 'play' && idle > HINT_AFTER && hintTi >= 0 &&
+          onPath[hintTi].get(k) === idx[hintTi];
         const rr = rad * (1 + pop * RIPPLE_SCALE);
 
         ctx.globalAlpha = isFound ? 1 : latticeAlpha;
@@ -1064,7 +1098,7 @@
           });
         } else {
           ctx.fillStyle = isFound ? tableColour(tables[activeClaims[0]])
-            : isFlash ? '#5a4a28' : '#1a2430';
+            : isFlash ? '#5a4a28' : PAL.surf;
           ctx.fill();
         }
         ctx.beginPath();
@@ -1072,25 +1106,35 @@
         ctx.strokeStyle = pop > 0
           ? 'rgba(255,255,255,' + (0.35 + 0.6 * pop) + ')'
           : isFound
-            ? (activeClaims.length >= 2 ? '#cfd8e0' : tableColour(tables[activeClaims[0]]))
+            ? (activeClaims.length >= 2 ? (LIGHT ? PAL.inkSoft : '#cfd8e0') : tableColour(tables[activeClaims[0]]))
             : isFlash ? '#e0a53a'
-            : cell.v === 0 ? '#1d2832' : '#2c3e50';
+            : cell.v === 0 ? PAL.surfEdge : PAL.surfEdge;
         ctx.lineWidth = pop > 0 ? 2.5 : (isFound ? 2 : 1.2);
         ctx.stroke();
 
-        if (isFoothold || isHint) {
+        if (isFoothold) {
           ctx.beginPath();
           ctx.arc(ctr.x, ctr.y,
             rr + 5 + Math.sin(now / 300) * 3, 0, Math.PI * 2);
-          ctx.strokeStyle = isFoothold
-            ? 'rgba(77,163,255,0.55)' : 'rgba(77,163,255,0.7)';
-          ctx.lineWidth = isFoothold ? 2.5 : 3;
+          ctx.strokeStyle = 'rgba(77,163,255,0.55)';
+          ctx.lineWidth = 2.5;
           ctx.stroke();
+        }
+        /* the hint IS the refusal's sibling (Roger 2026-12-09): the
+           cell's own background washes silver-grey, fading up and
+           down — no ring. Same form as the amber flash, silver */
+        if (isHint) {
+          const hw = 0.5 + 0.5 * Math.sin(now / 1000 * 1.6);
+          ctx.globalAlpha = latticeAlpha;
+          ctx.beginPath();
+          ctx.arc(ctr.x, ctr.y, rr, 0, Math.PI * 2);
+          ctx.fillStyle = 'hsla(210,8%,62%,' + (0.08 + 0.18 * hw) + ')';
+          ctx.fill();
         }
 
         if (cell.v) {   /* sockets stay numeral-less until dealt */
-          ctx.fillStyle = isFound ? '#fff'
-            : (isFlash ? '#e0a53a' : '#8a97a3');
+          ctx.fillStyle = isFound ? cellInk(tables[activeClaims[0]])
+            : (isFlash ? '#e0a53a' : (LIGHT ? '#7d8894' : '#8a97a3'));
           ctx.font = 'bold ' + Math.round(pitch * NUM_FONT * (1 + pop * RIPPLE_SCALE * 0.7))
             + 'px Andika, -apple-system, sans-serif';
           ctx.textAlign = 'center';
@@ -1209,7 +1253,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=27"></script>
+  <script src="nav.js?v=33"></script>
 </body>
 
 </html>

@@ -18,6 +18,15 @@ rewrite his text. He is 76 and prefers a calm pace — no superlatives,
 no excitement, no fault/blame vocabulary ("oversight", "needs further
 attention" — never "still pending" for something broken).
 
+He treats sessions as collaborations, not transactions — mentions
+coffee, family, the hour; dry humour is in register, and jokes are
+welcome. Rapport matters to him and he has noted (2026-11-28) that
+it doesn't survive between sessions: read SessionNotes/THREADS for
+tone as well as decisions, and don't open cold-purely-functional.
+Session summaries carry some texture forward — the field reports in
+THREADS.md preserve his phrases deliberately ("ever decreasing
+circles", "just to make life interesting"), not just outcomes.
+
 ## Where this came from (provenance)
 
 Roger's route here, in about three months (as of 2026-11): VB-era

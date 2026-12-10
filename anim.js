@@ -986,6 +986,23 @@ window.Anim = (function () {
     });
   }
 
+  /* table head shading: dark (and pages without palette.js) keep the
+     drifted rainbow arithmetic exactly; daylight takes the rod cloth
+     shades from palette.js — one source file, per Roger 2026-12-07 */
+  function tblShade(tbl) {
+    if (window.PAL && window.PAL.mode === 'light' && window.PAL.tableColour) {
+      const c = window.PAL.tableColour(tbl);
+      return { hi: c.a, lo: c.b, edge: c.edge, ink: c.ink };
+    }
+    const hue = (tbl * 31 + 200) % 360;
+    return {
+      hi: 'hsl(' + hue + ',62%,64%)',
+      lo: 'hsl(' + hue + ',56%,28%)',
+      edge: 'hsl(' + hue + ',58%,40%)',
+      ink: '#fff'
+    };
+  }
+
   /* ---------- head grammar (same as the games) ---------- */
   function blinkScale(now) {
     if (blinkT0 < 0) {
@@ -1002,15 +1019,15 @@ window.Anim = (function () {
   }
   function drawHead(s, facing, now, sc) {
     const r = segD / 2 * (sc === undefined ? 1 : sc);
-    const hue = (table * 31 + 200) % 360;
+    const sh = tblShade(table);
     const g = ctx.createRadialGradient(
       s.x - r * 0.33, s.y - r * 0.33, r * 0.2, s.x, s.y, r);
-    g.addColorStop(0, 'hsl(' + hue + ',62%,64%)');
-    g.addColorStop(1, 'hsl(' + hue + ',56%,28%)');
+    g.addColorStop(0, sh.hi);
+    g.addColorStop(1, sh.lo);
     ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7);
     ctx.fillStyle = g; ctx.fill();
     ctx.lineWidth = 1.5;
-    ctx.strokeStyle = 'hsl(' + hue + ',58%,40%)';
+    ctx.strokeStyle = sh.edge;
     ctx.stroke();
     gaze += wrapAngle(facing - gaze) * 0.14;
     const ex = Math.cos(gaze), ey = Math.sin(gaze);
@@ -1040,19 +1057,19 @@ window.Anim = (function () {
     // blink clock (a scripted wink must never collide with a random one)
     const ang = Math.atan2(s.y - nxt.y, s.x - nxt.x);
     const r = sd / 2 * (1 + 0.1 * face);   // 0.1 = LOOK_GROW
-    const hue = (tbl * 31 + 200) % 360;
+    const sh = tblShade(tbl);
     c.save();
     c.translate(0, (fac.bob || 0) * r * 2);
 
     const g = c.createRadialGradient(
       s.x - r * 0.33, s.y - r * 0.33, r * 0.2,
       s.x, s.y, r);
-    g.addColorStop(0, 'hsl(' + hue + ',62%,64%)');
-    g.addColorStop(1, 'hsl(' + hue + ',56%,28%)');
+    g.addColorStop(0, sh.hi);
+    g.addColorStop(1, sh.lo);
     c.beginPath(); c.arc(s.x, s.y, r, 0, 7);
     c.fillStyle = g; c.fill();
     c.lineWidth = 1.5;
-    c.strokeStyle = 'hsl(' + hue + ',58%,40%)';
+    c.strokeStyle = sh.edge;
     c.stroke();
 
     const ex = Math.cos(look), ey = Math.sin(look);
@@ -1157,7 +1174,7 @@ window.Anim = (function () {
     }
     if (state === 'off' || state === 'gone' || !segs.length) return;
     if (doClear) {
-      ctx.fillStyle = '#101418';
+      ctx.fillStyle = window.PAL ? window.PAL.page : '#101418';
       ctx.fillRect(0, 0, W, H);
     }
 
@@ -1518,7 +1535,8 @@ window.Anim = (function () {
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
         ctx.stroke();
       }
-      numeral(s.expected, pos[i].x, pos[i].y, segD * 0.34 * pos[i].sc, '#fff');
+      numeral(s.expected, pos[i].x, pos[i].y, segD * 0.34 * pos[i].sc,
+        tblShade(table).ink);
     }
     ctx.globalAlpha = 1;
 
@@ -1591,19 +1609,19 @@ window.Anim = (function () {
     ctx.stroke();
 
     const r = sd / 2;
-    const hue = (tbl * 31 + 200) % 360;
+    const sh = tblShade(tbl);
     for (let i = sgs.length - 1; i >= 0; i--) {
       if (!pos[i]) continue;
       if (i === 0) {
         const s = pos[0];
         const g = ctx.createRadialGradient(
           s.x - r * 0.33, s.y - r * 0.33, r * 0.2, s.x, s.y, r);
-        g.addColorStop(0, 'hsl(' + hue + ',62%,64%)');
-        g.addColorStop(1, 'hsl(' + hue + ',56%,28%)');
+        g.addColorStop(0, sh.hi);
+        g.addColorStop(1, sh.lo);
         ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7);
         ctx.fillStyle = g; ctx.fill();
         ctx.lineWidth = 1.5;
-        ctx.strokeStyle = 'hsl(' + hue + ',58%,40%)';
+        ctx.strokeStyle = sh.edge;
         ctx.stroke();
         let sq = 1;
         if (now !== undefined) {
@@ -1633,7 +1651,7 @@ window.Anim = (function () {
       }
       ctx.beginPath(); ctx.arc(pos[i].x, pos[i].y, r, 0, 7);
       ctx.fillStyle = tableColour(tbl); ctx.fill();
-      numeral(sgs[i].expected, pos[i].x, pos[i].y, sd * 0.34, '#fff');
+      numeral(sgs[i].expected, pos[i].x, pos[i].y, sd * 0.34, sh.ink);
     }
     if (rg) {
       ctx.font = '800 ' + (sd * (tbl >= 10 ? 0.8 : 1.05)) +

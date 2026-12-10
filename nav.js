@@ -31,10 +31,24 @@
     { type: 'sep' },
     ...(standalone || !fsCapable ? [] : [{ label: 'Fullscreen', action: 'fullscreen' }]),
     { label: 'Feedback', href: 'feedback.html' },
+    { label: 'Records', href: 'uw-record.html' },
     { label: 'Help', href: 'help.html' },
     { label: 'Rationale', href: 'rationale.html' },
     { label: 'Settings', href: 'settings.html' },
   ];
+
+  /* palette-aware chrome (2026-12-05): pages that include palette.js
+     get light chips on the daylight scheme; unmigrated pages keep the
+     dark set — one nav, two coats, same rule as the scenes */
+  const lite = !!(window.PAL && PAL.mode === 'light');
+  const chip = lite ? 'rgba(255,255,255,.72)' : 'rgba(20, 28, 36, .65)';
+  const chipEdge = lite ? '#8a97a1' : '#3a4a58';
+  const panelBg = lite ? 'rgba(252,250,246,.97)' : 'rgba(14, 20, 26, .96)';
+  const panelEdge = lite ? '#c9c2b2' : '#2c3e50';
+  const panelText = lite ? '#33414d' : '#cfd8e0';
+  const panelSub = lite ? '#6d7a85' : '#9fb0bd';
+  const panelActive = lite ? 'rgba(0,0,0,.07)' : '#24303c';
+  const panelCur = lite ? '#1a7fb5' : '#4da3ff';
 
   const css = `
     /* top offset: env(safe-area-inset-top) clears notches when the browser
@@ -47,8 +61,8 @@
       right: 8px;
       width: 40px; height: 40px;
       border-radius: 10px;
-      border: 1px solid #3a4a58;
-      background: rgba(20, 28, 36, .65);
+      border: 1px solid ${chipEdge};
+      background: ${chip};
       z-index: 40;
       display: flex; flex-direction: column;
       align-items: center; justify-content: center;
@@ -66,8 +80,8 @@
       right: 56px;
       width: 40px; height: 40px;
       border-radius: 10px;
-      border: 1px solid #3a4a58;
-      background: rgba(20, 28, 36, .65);
+      border: 1px solid ${chipEdge};
+      background: ${chip};
       z-index: 40;
       display: flex; align-items: center; justify-content: center;
       padding: 0; cursor: pointer;
@@ -87,7 +101,7 @@
       /* the pilot-assist rectangle (Roger 2026-11-27): starts at the
          icon's bounds, floats to a centred frame — geometry animated,
          so the border is real and visible throughout */
-      border: 2px solid #3a4a58;
+      border: 2px solid ${chipEdge};
       border-radius: 8px;
       box-sizing: border-box;
       transition: left 1.1s cubic-bezier(.4, 0, .2, 1),
@@ -113,8 +127,8 @@
       top: calc(env(safe-area-inset-top, 0px) + 70px);
       right: 8px;
       min-width: 170px;
-      background: rgba(14, 20, 26, .96);
-      border: 1px solid #2c3e50;
+      background: ${panelBg};
+      border: 1px solid ${panelEdge};
       border-radius: 12px;
       padding: 6px;
       z-index: 39;
@@ -124,17 +138,17 @@
     #navPanel a, #navPanel button, #navPanel .group {
       display: block; width: 100%;
       padding: 12px 14px;
-      color: #cfd8e0; font-size: 15px;
+      color: ${panelText}; font-size: 15px;
       text-align: left; text-decoration: none;
       background: none; border: none;
       border-radius: 8px; cursor: pointer;
       box-sizing: border-box;
       font-family: inherit;
     }
-    #navPanel a:active, #navPanel button:active { background: #24303c; }
-    #navPanel .sub { padding-left: 28px; font-size: 14px; color: #9fb0bd; }
-    #navPanel .sep { border-top: 1px solid #2c3e50; margin: 6px 4px; }
-    #navPanel .cur { color: #4da3ff; font-weight: 600; }
+    #navPanel a:active, #navPanel button:active { background: ${panelActive}; }
+    #navPanel .sub { padding-left: 28px; font-size: 14px; color: ${panelSub}; }
+    #navPanel .sep { border-top: 1px solid ${panelEdge}; margin: 6px 4px; }
+    #navPanel .cur { color: ${panelCur}; font-weight: 600; }
   `;
   const style = document.createElement('style');
   style.textContent = css;
@@ -163,10 +177,11 @@
     '<path d="M22 5 l1.7-0.8 M22 5 l1.7 0.6" stroke="#e0a53a" stroke-width="1"/>' +
     '</svg>';
 
-  /* the pennant window: which flagpole page the overlay carries.
-     flagpole.html exists on main today; point at flagpole-1.html or a
-     dedicated strand view when the machine settles */
-  const PENNANT_URL = 'flagpole.html';
+  /* the pennant window: which page the overlay carries. Now the
+     thermometer-flagpoles mock (Roger 2026-12-07) — the triangular
+     pennant retired with the golf read: the icon is a miniature of
+     the real thing, a simple rectangular cloth on a sawn-off pole */
+  const PENNANT_URL = 'progress-flags.html';
 
   const panel = document.createElement('nav');
   panel.id = 'navPanel';
@@ -177,9 +192,14 @@
   pennantBtn.setAttribute('aria-label', 'Your pennants');
   pennantBtn.innerHTML =
     '<svg viewBox="0 0 24 24" fill="none" stroke-linecap="round">' +
-    '<path d="M15 3.5v17" stroke="#7a8fa0" stroke-width="2.4"/>' +
-    '<path d="M15 5.5 L4.5 9.5 L15 13.5 Z" fill="hsl(150,62%,50%)" ' +
-    'stroke="hsl(150,45%,35%)" stroke-width="1"/></svg>';
+    '<path d="M7 4.5v16.5" stroke="#7a8fa0" stroke-width="2.2"/>' +
+    '<circle cx="7" cy="3.6" r="1.7" fill="#7a8fa0"/>' +
+    /* the cloth mid-flap: top and bottom edges ripple together, the
+       fly end a touch lower as a waving cloth falls (Roger's
+       reference, 2026-12-07) */
+    '<path d="M7 4.6 C 11 3.2, 13 6.6, 16.5 5.2 C 18.3 4.5, 19.8 5, 21 5.8' +
+    ' L 21 15.2 C 19.8 14.4, 18.3 13.9, 16.5 14.6 C 13 16, 11 12.8, 7 14.2 Z"' +
+    ' fill="hsl(150,62%,50%)" stroke="hsl(150,45%,35%)" stroke-width="0.8"/></svg>';
 
   /* overlay created up front (cheap div); the flagpole page itself is
      fetched lazily — only if the pennant is ever tapped */

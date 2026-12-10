@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -21,7 +21,7 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
-      background: #101418;
+      background: var(--pal-page);
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -41,8 +41,8 @@
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      background: rgba(10, 14, 18, .88);
-      color: #cfd8e0;
+      background: var(--pal-veil);
+      color: var(--pal-ink);
       z-index: 10;
       text-align: center;
       padding: 24px;
@@ -54,7 +54,7 @@
 
     .overlay .sub {
       font-size: 13px;
-      color: #8a97a3;
+      color: var(--pal-inkSoft);
       margin-top: 14px;
       max-width: 340px;
     }
@@ -75,9 +75,9 @@
     }
 
     .overlay button.quiet {
-      background: rgba(40, 64, 88, .95);
-      color: #cfd8e0;
-      border: 1px solid #3a4a58;
+      background: var(--pal-quietBtn);
+      color: var(--pal-ink);
+      border: 1px solid var(--pal-tipEdge);
     }
 
     /* the end-bar fades up in the bottom strip while the coiled snake
@@ -93,7 +93,7 @@
       gap: 16px;
       padding: 10px 18px;
       z-index: 12;
-      color: #cfd8e0;
+      color: var(--pal-ink);
       opacity: 0;
       pointer-events: none;
       transition: opacity 0.6s ease;
@@ -120,9 +120,9 @@
     }
 
     #doneBar button.quiet {
-      background: rgba(40, 64, 88, .95);
-      color: #cfd8e0;
-      border: 1px solid #3a4a58;
+      background: var(--pal-quietBtn);
+      color: var(--pal-ink);
+      border: 1px solid var(--pal-tipEdge);
     }
 
     .hidden {
@@ -162,9 +162,11 @@
     <button class="quiet" id="againNo">No</button>
   </div>
 
-  <script src="anim.js?v=34"></script>
+  <script src="palette.js?v=7"></script>
+  <script src="anim.js?v=35"></script>
   <script src="hint.js"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=6"></script>
 
   <script>
     'use strict';
@@ -238,7 +240,7 @@
     let trail = [];              // the head's recent path, newest first; the tail follows it
     let nums = [];               // {v, x, y, flashUntil}
     let nextIdx = 0;             // next multiple ordinal to collect
-    let startT = 0, doneMs = 0, misses = 0;
+    let startT = 0, doneMs = 0, misses = 0, roundMs = [];
     let autoTarget = null;       // numeral the snake is being steered to by tap
     let tiltBase = null;         // lean held when the tap landed — a deliberate
     //   re-tilt cancels the autopilot; the resting angle must not
@@ -309,15 +311,24 @@
        settles back to rail size (Roger 2026-11-23) */
     let recvK = 0;
     function layoutHeadSt() {
-      const n = 11, edge = 6;
+      /* the rail offers only the tables in play: the active three
+         plus any graduated table — unlocking never blocks
+         (Roger 2026-12-08) */
+      const av = window.UWG ? UWG.avail() : null;
+      const offer = av ? [...av.active, ...av.topped]
+        : [2, 5, 10];   /* fail closed — a missing record module must
+                           never open the whole school (Roger saw a full
+                           rail when guest.js failed to load, 2026-12-08) */
+      const n = offer.length, edge = 6;
       const spacing = (Wd - edge * 2) / n;
       const r = Math.min(HEAD_R, spacing / 2 - 1.5);
       const y = Hd - r - 5;
       const prev = headSt;
       headSt = [];
       for (let i = 0; i < n; i++) {
-        const h = { t: i + 2, x: edge + spacing * (i + 0.5), y, r };
-        if (prev[i]) { h.b0 = prev[i].b0; h.bA = prev[i].bA; }
+        const h = { t: offer[i], x: edge + spacing * (i + 0.5), y, r };
+        const pv = prev.find(p => p.t === h.t);
+        if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
         headSt.push(h);
       }
     }
@@ -342,7 +353,7 @@
       /* a tap wakes it: blink first, then the table is dealt — same
          move the DOM headchip made */
       blinkT0 = performance.now();
-      const wh = headSt[t - 2];
+      const wh = headSt.find(h => h.t === t);
       if (wh) wh.b0 = performance.now();   // the tapped head blinks awake
       chosenT = t;
       reset(t);
@@ -433,6 +444,8 @@
       segs = []; trail = [];
       nextIdx = 0;
       misses = 0;
+      roundMs = [];
+      layoutHeadSt();   // the avail set may have shifted since last round
       dealNumerals();
       nextBlinkAt = performance.now() + 2000 + Math.random() * 2000;
       blinkT0 = -1;
@@ -506,13 +519,15 @@
       autoTarget = null;
       logEvent('complete', { table, ms: doneMs, misses });
       gamesDone[table] = (gamesDone[table] || 0) + 1;
+      if (window.UWG) UWG.run(table, { clear: misses === 0, game: 'tilt',
+        verdict: UWG.verdict(table, roundMs, misses, false) });
       UW.completed('tilt', [table]);
       /* the celebration's last act is a homecoming: the snake slinks
          to its own button on the head row on its own swim drive and
          the body feeds into the head. When the head stands alone the
          row fades back up and the DOM head under it takes over */
       /* the landing station is the head's own rail spot */
-      const st = headSt[table - 2];
+      const st = headSt.find(h => h.t === table);
       const tx = st ? st.x : Wd / 2;
       const ty = st ? st.y : Hd - 30;
       /* the run home IS the free swim (Roger 2026-11-24): handing the
@@ -602,17 +617,22 @@
     // desktops exempt — a wide window is legitimate there
     const handheld = matchMedia('(pointer: coarse)').matches;
     function checkOrientation() {
-      // viewport dims, not the orientation label: during a rotation iOS
-      // fires the events while matchMedia/orientation still report the
-      // OLD facing — dims tell the truth at call time
-      const portrait = H >= W;
-      paused = handheld && !portrait;
+      // live dims, not the resize-cached ones: a reload or a browser
+      // that drops orientation events (Roger's iPad, DuckDuckGo,
+      // 2026-12-08 — the overlay stuck) must self-heal. during a
+      // rotation iOS reports the OLD facing on the label — dims tell
+      // the truth at call time
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
+      paused = handheld && h < w;
       rotOverlay.classList.toggle('hidden', !paused);
     }
     function scheduleOrientationCheck() {
       checkOrientation();
       setTimeout(checkOrientation, 350);   // re-read once the turn settles
     }
+    setInterval(checkOrientation, 1200);   // events are not always delivered
     window.addEventListener('orientationchange', scheduleOrientationCheck);
     window.addEventListener('resize', scheduleOrientationCheck);
     checkOrientation();
@@ -870,6 +890,7 @@
               tiltBase = { x: smX, y: smY };
             }
             autoTarget = null;
+            const colMs = now - lastCollectT;
             lastCollectT = now;
             // lowest multiple stays behind the head (index 0); newest capture
             // joins the tail end, stepped one SEG_GAP behind the current tip
@@ -880,6 +901,7 @@
             else { tx = -Math.cos(heading); ty = -Math.sin(heading); }
             segs.push({ x: lead.x + tx * SEG_GAP, y: lead.y + ty * SEG_GAP, v: n.v });
             nextIdx++;
+            if (window.UWG) { UWG.fact(table, nextIdx, colMs, 0); roundMs.push(colMs); }
             logEvent('collect', { v: n.v, ord: nextIdx });
             if (nextIdx === 12) finish();
           } else if (!holdPhase && !sleepy && now > dazeUntil
@@ -932,30 +954,26 @@
       const flash = n.flashUntil > performance.now();
       ctx.beginPath();
       ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
-      ctx.fillStyle = flash ? '#5a4a28' : (isTarget ? '#1d3a4f' : '#1a2430');
+      ctx.fillStyle = flash ? '#5a4a28' : PAL.surf;
       ctx.fill();
-      ctx.strokeStyle = flash ? '#e0a53a' : (isTarget ? '#4da3ff' : '#2c3e50');
-      ctx.lineWidth = isTarget ? 2.5 : 1.5;
+      ctx.strokeStyle = flash ? '#e0a53a' : PAL.surfEdge;
+      ctx.lineWidth = 1.5;
       ctx.stroke();
       if (isTarget && TARGET_GLOW && strength > HINT_HALO) {
-        /* idle long enough to need prompting: a soft fuzzy halo that
-           breathes once every ~3s — it nudges, then backs off
-           (Roger 2026-11-16: static is too passive) */
-        const a = (Math.sin((performance.now() % 3000) / 3000 * Math.PI * 2
+        /* the hint IS the refusal's sibling (Roger 2026-12-09): same
+           form — a filled circle's background gently changing — but a
+           quiet silver-grey wash fading up where the refusal is amber.
+           No ring, no halo: the circle itself speaks, softly */
+        const a = (Math.sin((performance.now() % 4800) / 4800 * Math.PI * 2
           - Math.PI / 2) * 0.5 + 0.5) * strength;   // breath × help owed
         if (a > 0.02) {
-          ctx.save();
-          ctx.shadowColor = 'rgba(190,220,255,0.85)';
-          ctx.shadowBlur = 14 * a + 4;
           ctx.beginPath();
-          ctx.arc(n.x, n.y, NUM_R + 3, 0, Math.PI * 2);
-          ctx.strokeStyle = 'rgba(200,225,255,' + (0.25 + 0.45 * a) + ')';
-          ctx.lineWidth = 4;
-          ctx.stroke();
-          ctx.restore();
+          ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
+          ctx.fillStyle = 'hsla(210,8%,62%,' + (0.10 + 0.22 * a) + ')';
+          ctx.fill();
         }
       }
-      ctx.fillStyle = flash ? '#e0a53a' : '#cfd8e0';
+      ctx.fillStyle = flash ? '#e0a53a' : PAL.ink;
       ctx.font = 'bold ' + (NUM_R - 2) + 'px Andika, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -981,7 +999,7 @@
            head's size while the snake comes home, drawn opaque over
            it so there is only ever one set of eyes (Roger 2026-11-23) */
         {
-          const st = headSt[table - 2];
+          const st = headSt.find(h => h.t === table);
           if (st) {
             recvK += (1 - recvK) * 0.05;
             const sd = st.r * 2 *
@@ -1014,21 +1032,42 @@
         if (!n.collected) drawNum(n, t, t ? strength : 0);
       });
 
+      /* the doughnut, borrowed from the puzzle (Roger 2026-12-09):
+         while a finger steers, a wide ring at the touch point reads
+         as the coin the finger pushes — the same touch/drag
+         vocabulary everywhere */
+      if (touch && state === 'play') {
+        ctx.beginPath();
+        ctx.arc(touch.x, touch.y, NUM_R * 1.9, 0, 7);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.stroke();
+      }
+
       // the snake takes its table's colour — same table-coding as the
       // rest of the family (head gradient and body both derive from it)
       const hue = (table * 31 + 200) % 360;
+      /* daylight coathooks — dark keeps every legacy literal exact;
+         light reads the rod cloth from palette.js (Roger 2026-12-07) */
+      const L = PAL.mode === 'light';
+      const segFill = L ? PAL.tableColour(table).a : 'hsl(' + hue + ',60%,45%)';
+      const segEdge = L ? PAL.tableColour(table).edge : 'hsl(' + hue + ',55%,36%)';
+      const segNum = L ? PAL.tableColour(table).ink : '#fff';
+      const headHi = L ? PAL.tableColour(table).a : 'hsl(' + hue + ',62%,64%)';
+      const headLo = L ? PAL.tableColour(table).b : 'hsl(' + hue + ',56%,28%)';
+      const headEdge = L ? PAL.tableColour(table).edge : 'hsl(' + hue + ',58%,40%)';
 
       // tail, drawn back-to-front
       for (let i = segs.length - 1; i >= 0; i--) {
         const sg = segs[i];
         ctx.beginPath();
         ctx.arc(sg.x, sg.y, SEG_R, 0, Math.PI * 2);
-        ctx.fillStyle = 'hsl(' + hue + ',60%,45%)';
+        ctx.fillStyle = segFill;
         ctx.fill();
-        ctx.strokeStyle = 'hsl(' + hue + ',55%,36%)';
+        ctx.strokeStyle = segEdge;
         ctx.lineWidth = 1.5;
         ctx.stroke();
-        ctx.fillStyle = '#fff';
+        ctx.fillStyle = segNum;
         ctx.font = 'bold 15px Andika, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
@@ -1046,11 +1085,11 @@
         const grd = ctx.createRadialGradient(
           head.x - HEAD_R * 0.33, head.y - HEAD_R * 0.33, HEAD_R * 0.2,
           head.x, head.y, HEAD_R);
-        grd.addColorStop(0, 'hsl(' + hue + ',62%,64%)');
-        grd.addColorStop(1, 'hsl(' + hue + ',56%,28%)');
+        grd.addColorStop(0, headHi);
+        grd.addColorStop(1, headLo);
         ctx.fillStyle = grd;
         ctx.fill();
-        ctx.strokeStyle = 'hsl(' + hue + ',58%,40%)';
+        ctx.strokeStyle = headEdge;
         ctx.lineWidth = 1.5;
         ctx.stroke();
         const ex = Math.cos(heading), ey = Math.sin(heading);
@@ -1078,6 +1117,7 @@
         for (const h of headSt) {
           const mk = marks[h.t];
           const hue = (h.t * 31 + 200) % 360;
+          const rl = PAL.mode === 'light' ? PAL.tableColour(h.t) : null;
           /* the landed snake's head IS this station's head — it stands
              at full alpha once it's home; the others fade up to join
              it */
@@ -1094,11 +1134,11 @@
           ctx.font = '700 ' + Math.round(h.r * 0.55) +
             'px Andika, -apple-system, sans-serif';
           ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.fillStyle = 'rgba(235,242,248,.9)';
+          ctx.fillStyle = rl ? rl.ink : 'rgba(235,242,248,.9)';
           ctx.fillText(h.t, h.x, h.y + h.r * 0.42);
           if (mk === 'made') {
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
-            ctx.strokeStyle = 'hsla(' + hue + ',60%,55%,.55)';
+            ctx.strokeStyle = rl ? rl.a : 'hsla(' + hue + ',60%,55%,.55)';
             ctx.lineWidth = 2; ctx.stroke();
           } else if (mk === 'suggest') {
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
@@ -1107,7 +1147,7 @@
           }
           if (h.t === chosenT) {
             ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 4, 0, 7);
-            ctx.strokeStyle = 'hsla(' + hue + ',65%,60%,.7)';
+            ctx.strokeStyle = rl ? rl.edge : 'hsla(' + hue + ',65%,60%,.7)';
             ctx.lineWidth = 2; ctx.stroke();
           }
           ctx.restore();
@@ -1118,7 +1158,7 @@
          only ever one set of eyes: tracks the head while it swims,
          pins to the station once the tail starts feeding in */
       if (homeRun) {
-        const st = headSt[table - 2];
+        const st = headSt.find(h => h.t === table);
         if (st) {
           const sd = st.r * 2 *
             (1 + (HEAD_R * 2 / (st.r * 2) - 1) * recvK);
@@ -1219,7 +1259,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=27"></script>
+  <script src="nav.js?v=33"></script>
     <div id="mstat"></div>
     <script>
       /* motion diagnostic — one line, bottom-left, so a home-screen

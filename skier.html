@@ -1,0 +1,1535 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="palette.js?v=7"></script>
+  <script src="guest.js?v=6"></script>
+  <script src="gate.js?v=3"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#0f1a3e">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Skier — Any Number of Times</title>
+  <meta name="description" content="Dress for the slope, plan the line, run it.">
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: #0f1a3e; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+    canvas { display: block; position: fixed; inset: 0; touch-action: none; }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    'use strict';
+    /* skier — draft of the assemble→predict→test spine (Roger 2026-11-27).
+       assemble: dress the skier (hat, goggles, skis dragged onto the
+       body — clothes are separate parts). The dressed figure shrinks
+       into the slalom landscape. predict: tap numbered gates in table
+       order to plan the line; the slope is a real-scale world taller
+       than the screen — drag the snow to look down the mountain.
+       test: tap the skier; he runs the tapped line faithfully — the
+       run never cheats. A wrong plan ends off-piste in deep snow,
+       quietly; a true line earns a controlled braking stop and salute.
+       The scroll
+       itself is the score: the mountain you see is the mountain you
+       earned. ?eq=1 audition: five out-of-sequence gates carry formal
+       equations. The amber-ringed question is the implicit target; tap
+       a bank numeral once and it flies there, then the camera glides
+       to the next empty question. The run is the marking.
+       Questions are banners slung between two poles in the table's
+       colour, equations written multiplicand-first (3×7 — the table
+       is the constant). The run is uninterrupted: a wrong numeral
+       knocks its banner over as the skier passes, and that is the
+       only verdict. Repair is a separate act afterwards — replacing
+       an incorrect numeral with the correct one rights its marker.
+       When every banner stands, the skier poles back up to the start
+       and a fresh run waits. A flawed run earns no celebration; a
+       repaired clear run the quiet single-pole salute; a first-time
+       clear run, jumping with both arms waving.
+       Diagnostics: ?t=N ?dressed ?plan[=wrong] ?run[=wrong]
+       ?fill[=wrong] ?hold[=bad] */
+
+    /* ---------- tunables ---------- */
+    const SLOPE_LEN = 3;        // world height = SLOPE_LEN × screen H
+    const SLOPE_LEN_EQ = 2.3;   // honest rounding needs vertical room: banners are 62px tall
+    const N_DISTRACT = 9;       // non-member gates on the hill
+    const START_Y = 0.55;       // skier waits here (× H, world coords)
+    const FIRST_GATE = 0.95;    // first member gate (× H)
+    const RUNOUT = 380;         // flat at the bottom for the finish
+    const GATE_DX = 27;         // half-gap between a numeral gate's poles
+    const POLE_H = 42;          // numeral pole height
+    const EQ_DX = 46;           // half-span of an equation banner's poles
+    const EQ_PH = 62;           // equation banner pole height
+    const CLOTH_H = 34;         // banner cloth: one line — 3×7=patch
+    const EQ_FONT = 15;         // equation font size (clarity dial)
+    const ACTIVE_SC = 1.18;     // the question being asked grows a little
+    const LEAN_K = 1.7;         // carve lean: amplitude is the message
+    const ZIG = 0.27;           // slalom sway half-amplitude (× W)
+    const SKI_SPEED = 250;      // px/s along the plan
+    const LOOKAHEAD = 52;       // steering lookahead along the path
+    const HOLD_OK = 2.8;        // linger on the salute (s)
+    const HOLD_BAD = 1.9;       // sit in deep snow (s)
+    const TRAY_H = 96;          // dressing shelf
+    const BANK_H = 86;          // numeral bank in equation mode
+    const DRESS_SCALE = 3.1;    // dressing-room figure size
+    const SNAP_R = 64;          // clothing zone acceptance radius
+    const REFUSE_R = 46;        // near-enough-to-mean-it radius
+    const TAP_MS = 700, TAP_MOVE = 16;
+    const PULSE_S = 1.6;        // zone / skier glow cycle
+
+    const Q = new URLSearchParams(location.search);
+    const EQ = Q.has('eq');     // formal-equation assignment audition
+    const TABLE = Math.min(12, Math.max(2, +Q.get('t') || 7));
+    /* colours come from palette.js — daylight default, ?dark for
+       the old night. TC is this table's cloth: Cuisenaire rod in
+       daylight (fine edge carries white 1), rainbow in the dark. */
+    const TC = tableColour(TABLE);
+    const TCOL = TC.a;
+    const SKY = PAL.sky, SNOW = PAL.snow, SNOW_SH = PAL.snowSh;
+    const DARK = PAL.page, AMBER = '#e0a53a';
+
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, DPR = 1, SLOPE_H = 0;
+
+    /* ---------- seeded rng (layout is stable per table) ---------- */
+    function mulberry(a) {
+      return function () {
+        a |= 0; a = a + 0x6D2B79F5 | 0;
+        let t = Math.imul(a ^ a >>> 15, 1 | a);
+        t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+        return ((t ^ t >>> 14) >>> 0) / 4294967296;
+      };
+    }
+    /* ---------- the mountain ---------- */
+    let gates = [];   // {x,y,v,member,bloom,wobble,tapped-order}
+    let trees = [];   // {x,y,s}
+    const members = [];
+
+    function buildSlope() {
+      const rnd = mulberry(7919 + TABLE);   // reseeded → identical layout on rebuild
+      const priorAnswers = new Map(members.filter(g => g.answer)
+        .map(g => [g.v, g.answer]));
+      const priorFallen = new Set(members.filter(g => g.fallen).map(g => g.v));
+      gates = []; trees = []; members.length = 0;
+      const y0 = (EQ ? 0.72 : FIRST_GATE) * H, y1 = SLOPE_H - RUNOUT - 60;
+      let mults = [];
+      if (EQ) {
+        const pool = [];
+        for (let i = 1; i <= 12; i++) pool.push(i);
+        const srnd = mulberry(1319 + TABLE);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(srnd() * (i + 1));
+          const v = pool[i]; pool[i] = pool[j]; pool[j] = v;
+        }
+        mults = pool.slice(0, 5);       // five questions, deliberately out of sequence
+      } else {
+        for (let i = 1; i <= 12; i++) mults.push(i);
+      }
+      let prevSide = 1;
+      mults.forEach((mult, ix) => {
+        const spacing = (y1 - y0) / Math.max(1, mults.length - 1);
+        const y = y0 + (y1 - y0) * ix / Math.max(1, mults.length - 1) +
+                  (ix ? (rnd() - 0.5) * spacing * 0.44 : 0);
+        let side = ix % 2 ? 1 : -1;
+        /* same-side pairs bring variety; the mirror pass below rejects
+           the ones too close to round honestly */
+        if (rnd() < 0.3) side = prevSide;
+        prevSide = side;
+        /* the harder the question, the tighter the turn — amplitude
+           narrows as the multiplicand climbs */
+        const hardF = (mult - 1) / 11;
+        const amp = (0.45 + 0.95 * rnd()) * (1 - 0.42 * hardF);
+        const x = W / 2 + side * ZIG * W * amp;
+        const g = { x: Math.min(W - 48, Math.max(48, x)), y,
+                    v: TABLE * mult, mult, member: true,
+                    bloom: 0, wobble: 0, pop: 0, answer: null,
+                    fallen: priorFallen.has(TABLE * mult),
+                    fallenT: priorFallen.has(TABLE * mult) ? 1 : 0 };
+        members.push(g); gates.push(g);
+      });
+      if (EQ) {
+        /* wide banners (×11) must not hang offscreen — clamp with the
+           banner's own half-width, and leave room to round the outside */
+        for (const g of members) {
+          const hw = bannerLayout(g).hw + 6;
+          g.x = Math.min(W - hw - 4, Math.max(hw + 4, g.x));
+        }
+        /* variety returns: same-side pairs are welcome where the vertical
+           gap leaves room to round both honestly; mirror the tighter ones */
+        for (let i = 1; i < members.length; i++) {
+          const a = members[i - 1], b = members[i];
+          const sameSide = (a.x - W / 2) * (b.x - W / 2) > 0;
+          if (sameSide && Math.abs(b.y - a.y) < 130) {
+            b.x = Math.min(W - 60, Math.max(60, W - b.x));
+          }
+        }
+        if (!answers.length) initAnswers();
+        for (const g of members) {
+          const a = priorAnswers.get(g.v);
+          if (a) { g.answer = a; a.gate = g; }
+        }
+      }
+      const used = new Set(members.map(g => g.v));
+      let tries = 0;
+      while (!EQ && gates.length < 12 + N_DISTRACT && tries++ < 300) {
+        const k = 1 + Math.floor(rnd() * 12);
+        let v = TABLE * k + (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(rnd() * 2));
+        if (v < 2 || v > 150 || used.has(v)) continue;
+        const yi = 1 + Math.floor(rnd() * 11);
+        const y = y0 + (y1 - y0) * (yi - 1 + 0.35 + 0.3 * rnd()) / 11;
+        const side = rnd() < 0.5 ? -1 : 1;
+        const x = W / 2 + side * ZIG * W * (1.5 + 0.7 * rnd());
+        used.add(v);
+        gates.push({ x: Math.min(W - 55, Math.max(55, x)), y,
+                     v, member: false, bloom: 0, wobble: 0, pop: 0 });
+      }
+      /* no two gates may overlap — nudge colliders down the fall line */
+      for (let i = 1; i < gates.length; i++)
+        for (let j = 0; j < i; j++)
+          if (Math.abs(gates[i].x - gates[j].x) < 95 &&
+              Math.abs(gates[i].y - gates[j].y) < 75)
+            gates[i].y = gates[j].y + 78;
+      for (let i = 0; i < 26; i++) {
+        const side = rnd() < 0.5 ? -1 : 1;
+        trees.push({
+          x: W / 2 + side * (W * (0.34 + 0.14 * rnd())),
+          y: 0.5 * H + rnd() * (SLOPE_H - H),
+          s: 0.6 + rnd() * 0.9
+        });
+      }
+    }
+
+    /* ---------- the skier ---------- */
+    /* local space: origin at the feet, ~64 px tall at s=1 */
+    function drawSkier(x, y, s, o) {
+      // o: {lean, pose:'stand'|'ski'|'sit'|'buried'|'celebrate', hat,goggles,skis}
+      ctx.save();
+      ctx.translate(x, y); ctx.scale(s, s);
+      const lean = (o.lean || 0);
+      if (o.pose === 'buried') {
+        ctx.fillStyle = SNOW; ctx.strokeStyle = SNOW_SH; ctx.lineWidth = 1.5;
+        ctx.beginPath(); ctx.ellipse(0, 0, 46, 13, 0, 0, 7); ctx.fill(); ctx.stroke();
+      }
+      if (o.pose === 'sit') {
+        ctx.rotate(lean * 0.4);
+        ctx.strokeStyle = '#2c3e50'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-4, -14); ctx.lineTo(-16, -4); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(4, -14); ctx.lineTo(18, -6); ctx.stroke();
+        ctx.fillStyle = '#3a7ca5';
+        ctx.beginPath(); ctx.ellipse(0, -22, 10, 13, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = SNOW;
+        ctx.beginPath(); ctx.ellipse(0, -2, 30, 9, 0, 0, 7); ctx.fill();
+        ctx.fillStyle = '#e8ccab';
+        ctx.beginPath(); ctx.arc(0, -42, 8.5, 0, 7); ctx.fill();
+        if (o.goggles) {
+          ctx.fillStyle = '#22303c';
+          ctx.fillRect(-8, -46, 16, 5.5);
+          ctx.fillStyle = 'rgba(255,255,255,.5)';
+          ctx.fillRect(-5, -44.5, 3.5, 2); ctx.fillRect(2, -44.5, 3.5, 2);
+        }
+        if (o.hat) {
+          ctx.fillStyle = TCOL;
+          ctx.beginPath(); ctx.arc(0, -48, 8, Math.PI, 0); ctx.fill();
+          ctx.fillRect(-8, -49.5, 16, 3);
+          ctx.beginPath(); ctx.arc(0, -57, 3.5, 0, 7); ctx.fill();
+        }
+        ctx.restore(); return;
+      }
+      const buried = o.pose === 'buried';
+      ctx.rotate(lean * 0.55);
+      const hipY = buried ? 6 : -22, shY = buried ? -8 : -44;
+      if (!buried) {
+        // skis
+        if (o.skis) {
+          ctx.strokeStyle = o.skiCol || AMBER; ctx.lineWidth = 4; ctx.lineCap = 'round';
+          ctx.save(); ctx.rotate(o.skiA || 0);
+          ctx.beginPath(); ctx.moveTo(-26, -1); ctx.quadraticCurveTo(0, -4, 28, -1); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(-26, 3); ctx.quadraticCurveTo(0, 0, 28, 3); ctx.stroke();
+          ctx.restore();
+        }
+        // legs
+        ctx.strokeStyle = '#2c3e50'; ctx.lineWidth = 7; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-3, hipY); ctx.lineTo(-7, -3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(3, hipY); ctx.lineTo(8, -3); ctx.stroke();
+      }
+      // torso
+      ctx.strokeStyle = '#3a7ca5'; ctx.lineWidth = 13; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(0, hipY); ctx.lineTo(0, shY); ctx.stroke();
+      // arms out a touch — or both hands and poles up once the run is earned
+      ctx.lineWidth = 5.5;
+      if (o.pose === 'celebrate') {
+        ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-17, shY - 10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(17, shY - 10); ctx.stroke();
+        ctx.strokeStyle = '#6e7d88'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(-17, shY - 10); ctx.lineTo(-25, shY - 35); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(17, shY - 10); ctx.lineTo(25, shY - 35); ctx.stroke();
+      } else if (o.pose === 'quiet') {
+        /* the muted salute: one arm and pole raised, the other resting */
+        ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-14, shY + 15); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(17, shY - 10); ctx.stroke();
+        ctx.strokeStyle = '#6e7d88'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.moveTo(17, shY - 10); ctx.lineTo(25, shY - 35); ctx.stroke();
+      } else {
+        ctx.beginPath(); ctx.moveTo(-2, shY + 6); ctx.lineTo(-14, shY + 15); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(2, shY + 6); ctx.lineTo(14, shY + 15); ctx.stroke();
+      }
+      // head
+      ctx.fillStyle = '#e8ccab';
+      ctx.beginPath(); ctx.arc(0, shY - 13, 8.5, 0, 7); ctx.fill();
+      if (o.goggles) {
+        ctx.fillStyle = '#22303c'; ctx.fillRect(-8, shY - 17, 16, 5.5);
+        ctx.fillStyle = 'rgba(255,255,255,.5)';
+        ctx.fillRect(-5, shY - 15.5, 3.5, 2); ctx.fillRect(2, shY - 15.5, 3.5, 2);
+      }
+      if (o.hat) {
+        ctx.fillStyle = TCOL;
+        ctx.beginPath(); ctx.arc(0, shY - 19, 8, Math.PI, 0); ctx.fill();
+        ctx.fillRect(-8, shY - 20.5, 16, 3);
+        ctx.beginPath(); ctx.arc(0, shY - 28, 3.5, 0, 7); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    /* ---------- clothing items (the tray) ---------- */
+    const ITEMS = [
+      { k: 'hat', zone: 'head', label: 'hat' },
+      { k: 'goggles', zone: 'face', label: 'goggles' },
+      { k: 'skis', zone: 'feet', label: 'skis' }
+    ];
+    // dressing-room figure geometry (recomputed on resize)
+    let dress = { x: 0, feetY: 0, zones: {} };
+    function dressZones() {
+      const f = dress.feetY, s = DRESS_SCALE;
+      dress.zones = {
+        head: { x: dress.x, y: f - 68 * s, r: 44 },   // above the head, where a hat lands
+        face: { x: dress.x, y: f - 55 * s, r: 34 },   // over the eyes
+        feet: { x: dress.x, y: f - 4, r: 52 }
+      };
+    }
+    function drawItem(k, x, y, s) {
+      ctx.save(); ctx.translate(x, y); ctx.scale(s, s);
+      if (k === 'hat') {
+        ctx.fillStyle = TCOL;
+        ctx.beginPath(); ctx.arc(0, 0, 12, Math.PI, 0); ctx.fill();
+        ctx.fillRect(-12, -2, 24, 4);
+        ctx.beginPath(); ctx.arc(0, -14, 4.5, 0, 7); ctx.fill();
+      } else if (k === 'goggles') {
+        ctx.fillStyle = '#22303c';
+        ctx.beginPath(); ctx.roundRect(-14, -5, 28, 10, 5); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.5)';
+        ctx.fillRect(-8, -2.5, 5, 3); ctx.fillRect(3, -2.5, 5, 3);
+      } else {
+        ctx.strokeStyle = AMBER; ctx.lineWidth = 4.5; ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(-24, -3); ctx.quadraticCurveTo(0, -7, 26, -3); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(-24, 4); ctx.quadraticCurveTo(0, 0, 26, 4); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    /* ---------- state ---------- */
+    let stage = 'dress';       // dress|enter|plan|run|hold|ascend
+    let worn = { hat: false, goggles: false, skis: false };
+    let carried = null;        // {k,x,y} item being dragged
+    let refuse = { zone: null, until: 0 };
+    let enterT = 0;            // 0..1 shrink transition
+    let camY = 0, camTarget = 0;
+    let plan = [];             // ordered gates the learner tapped
+    let pan = null;            // {y0, cam0, moved}
+    let down = null;           // {x,y,t}
+    let run = null;            // run state
+    let answers = [];          // tappable numerals in equation mode
+    let activeIndex = 0;       // highlighted question — the implicit target
+    let flyingAnswers = [];    // tapped numerals travelling to their socket
+    let returningAnswers = []; // numerals gliding back to the bank
+    let everFailed = false;    // a failure happened since the last success
+    let ascent = null;         // poling back up to the start for a fresh run
+    let holdT = 0, holdOK = false;
+    let skierRefuse = 0;       // tapped before a route exists — shake
+    let bestY = 0;             // deepest correct point so far (world y)
+    let spray = [], poof = [];
+    let tapFx = [];            // {x,y,t} — every tap leaves a ripple
+    let lastTapAt = 0;         // dedupe across pointer/touch paths
+    let glowT = 0;
+    let booted = false;        // ?-param bootstrap runs once
+    const DEBUG = Q.has('debug');
+    const dbgN = { pd: 0, pm: 0, pu: 0, pc: 0, ts: 0, tm: 0, te: 0,
+                   tap: 0, pan: 0 };
+    let dbgLast = '';          // last tap's verdict for the debug line
+    /* probe for headless/field diagnosis — read-only snapshot, ?debug only */
+    if (DEBUG) {
+      window.__pt = (d) => pointAt(run.pts, run.L, d);
+      window.__dbg = () => ({ stage, n: plan.length, g: gates.length,
+        camY: Math.round(camY), camT: Math.round(camTarget), W, H, DPR,
+        last: dbgLast, counts: Object.assign({}, dbgN),
+        gs: gates.map(g => ({ v: g.v, x: Math.round(g.x),
+                              y: Math.round(g.y - camY), m: !!g.member })),
+        eq: EQ ? {
+          ready: routeReady(), activeIndex,
+          members: members.map(g => ({ v: g.v, mult: g.mult,
+            filled: !!g.answer, answer: g.answer ? g.answer.v : null,
+            correct: correctAnswer(g), fallen: !!g.fallen,
+            socket: { x: Math.round(answerSocket(g).x),
+                      y: Math.round(answerSocket(g).y - camY) } })),
+          answers: answers.map(a => ({ v: a.v, gate: a.gate ? a.gate.v : null,
+            home: bankHome(a) }))
+        } : null,
+        run: run ? { x: Math.round(run.pos.x), y: Math.round(run.pos.y),
+                     d: Math.round(run.d), spd: Math.round(run.speed),
+                     pose: run.pose, end: run.end,
+                     through: run.through.length } : null });
+    }
+
+    const startPt = () => ({ x: W / 2, y: START_Y * H });
+    const finishPt = () => ({ x: W / 2, y: SLOPE_H - 150 });
+
+    /* ---------- equation-mode numerals ---------- */
+    function initAnswers() {
+      const correct = members.map(g => g.v);
+      const vals = correct.slice();
+      const rnd = mulberry(4177 + TABLE);
+      const unasked = [];
+      for (let i = 1; i <= 12; i++)
+        if (!members.some(g => g.mult === i)) unasked.push(TABLE * i);
+      for (let i = unasked.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        const v = unasked[i]; unasked[i] = unasked[j]; unasked[j] = v;
+      }
+      while (vals.length < 8 && unasked.length) vals.push(unasked.shift());
+      let guard = 0;
+      while (vals.length < 10 && guard++ < 200) {
+        const base = correct[Math.floor(rnd() * correct.length)];
+        const d = (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(rnd() * 3));
+        const v = base + d;
+        if (v >= 2 && v <= 150 && !vals.includes(v)) vals.push(v);
+      }
+      for (let i = vals.length - 1; i > 0; i--) {
+        const j = Math.floor(rnd() * (i + 1));
+        const v = vals[i]; vals[i] = vals[j]; vals[j] = v;
+      }
+      answers = vals.map((v, i) => ({ v, slot: i, gate: null }));
+    }
+    function bankHome(a) {
+      const col = a.slot % 5, row = Math.floor(a.slot / 5);
+      const step = Math.min(64, W / 5.5);
+      return { x: W / 2 + (col - 2) * step,
+               y: H - BANK_H + 24 + row * 34 };
+    }
+    /* one-line banner geometry, shared by drawing and hit-testing:
+       "3×7=" then the answer patch, centred as a unit */
+    function bannerLayout(g) {
+      ctx.font = '700 ' + EQ_FONT + 'px Andika, monospace';
+      const eq = g.mult + '×' + TABLE + '=';
+      const tw = ctx.measureText(eq).width;
+      /* the patch is sized to the widest answer this table can produce,
+         so 11×12=132 never overflows */
+      const aw = ctx.measureText('' + TABLE * 12).width;
+      const PW = Math.max(28, aw + 12), GAP = 5;
+      const total = tw + GAP + PW;
+      const x0 = -total / 2;
+      const midY = -EQ_PH + CLOTH_H / 2 + 3.5;
+      /* poles spread wider than EQ_DX when the line needs the room */
+      const hw = Math.max(EQ_DX, total / 2 + 12);
+      return { eq, x0, tw, PW, GAP, midY, hw,
+               sockX: x0 + tw + GAP + PW / 2, sockY: midY };
+    }
+    function answerSocket(g) {
+      const lay = bannerLayout(g);
+      return { x: g.x + lay.sockX, y: g.y + lay.sockY };
+    }
+    function correctAnswer(g) {
+      return !!(g.answer && g.answer.v === g.v);
+    }
+    function routeReady() {
+      return EQ ? members.every(g => g.answer) : plan.length > 0;
+    }
+    function canEditAnswers() {
+      return EQ && (stage === 'plan' || (stage === 'hold' && !holdOK));
+    }
+    function canScanSlope() {
+      return stage === 'plan' || (EQ && stage === 'hold' && !holdOK);
+    }
+    function drawAnswerChip(a, x, y, s, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha == null ? 1 : alpha;
+      ctx.translate(x, y); ctx.scale(s, s);
+      ctx.fillStyle = PAL.chip;
+      ctx.beginPath(); ctx.roundRect(-20, -13, 40, 26, 8); ctx.fill();
+      ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = PAL.chipInk;
+      ctx.font = '700 15px Andika, monospace';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(a.v, 0, 1);
+      ctx.restore();
+    }
+    function drawAnswerBank() {
+      if (!canEditAnswers()) return;
+      ctx.fillStyle = PAL.tray;
+      ctx.fillRect(0, H - BANK_H, W, BANK_H);
+      ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, H - BANK_H); ctx.lineTo(W, H - BANK_H); ctx.stroke();
+      for (const a of answers) {
+        if (a.gate || returningAnswers.some(r => r.a === a) ||
+            flyingAnswers.some(f => f.a === a)) continue;
+        const home = bankHome(a);
+        drawAnswerChip(a, home.x, home.y, 1, 1);
+      }
+      for (const r of returningAnswers) drawAnswerChip(r.a, r.x, r.y, 1, 1);
+      for (const f of flyingAnswers) drawAnswerChip(f.a, f.x, f.y, 1.12, 1);
+    }
+    function fillAnswers(wrong) {
+      members.forEach(g => {
+        const a = answers.find(x => x.v === g.v);
+        if (a) { a.gate = g; g.answer = a; }
+      });
+      const wrongOut = victim => {
+        const right = victim.answer;
+        const spare = answers.find(x => !x.gate &&
+          !members.some(g => g.v === x.v));
+        if (right && spare) {
+          right.gate = null;
+          spare.gate = victim; victim.answer = spare;
+        }
+      };
+      if (wrong === 'swap' && members.length > 1) {  // diagnostic: correct numerals swapped
+        const a0 = members[0].answer, a1 = members[1].answer;
+        members[0].answer = a1; a1.gate = members[0];
+        members[1].answer = a0; a0.gate = members[1];
+      } else {
+        if (wrong) wrongOut(members[0]);          // diagnostic: first gate wrong
+        if (wrong === 'wrong2') wrongOut(members[1]);  // diagnostic: second too
+      }
+    }
+
+    /* ---------- the plan ---------- */
+    function planPts() {
+      const p = [startPt()];
+      for (const g of plan) p.push({ x: g.x, y: g.y });
+      return p;
+    }
+
+    /* how the tapped plan ends. The run is faithful: the skier skis
+       through plan[0..wrongAt] — the wrong gate included — then veers
+       off-piste; a perfect twelve earn the finish. {pts, end, through} */
+    function planOutcome() {
+      let wrongAt = -1;
+      for (let i = 0; i < plan.length; i++)
+        if (plan[i].v !== TABLE * (i + 1)) { wrongAt = i; break; }
+      const through = wrongAt === -1 ? plan.length : wrongAt + 1;
+      const pts = [startPt()];
+      for (let i = 0; i < through; i++) pts.push({ x: plan[i].x, y: plan[i].y });
+      if (wrongAt === -1 && plan.length === 12) {
+        pts.push(finishPt());
+        return { pts, end: 'finish', through };
+      }
+      const last = plan[through - 1];
+      const dir = last.x < W / 2 ? -1 : 1;
+      pts.push({ x: Math.min(W - 44, Math.max(44, last.x + dir * (W * 0.30))),
+                 y: last.y + 340 });
+      return { pts, end: 'snow', through };
+    }
+
+    /* equation mode: the run is UNINTERRUPTED — the skier skis the
+       whole course whatever the answers say. The only verdict is the
+       banners: a wrong numeral knocks its banner over as he passes.
+       Repair is a separate act afterwards, not a mid-run rescue. */
+    function eqCourse() {
+      const pts = [startPt()];
+      const through = [];
+      for (const g of members) {
+        /* round the banner on the outside — away from the course
+           centre, at the extreme of the swing — never through cloth */
+        const lay = bannerLayout(g);
+        const side = g.x >= W / 2 ? 1 : -1;
+        const rx = Math.min(W - 30, Math.max(30, g.x + side * (lay.hw + 6)));
+        /* two points per banner — a shoulder beside the cloth running
+           its full height, so the line is already outside the poles
+           before the cloth top arrives */
+        pts.push({ x: rx, y: g.y - EQ_PH - 6 });
+        pts.push({ x: rx, y: g.y + 24 });
+        through.push(g);
+      }
+      pts.push(finishPt());
+      return { pts, end: 'finish', through, wrongAt: -1 };
+    }
+
+    /* ---------- path following ---------- */
+    function segLens(pts) {
+      const L = [0];
+      for (let i = 1; i < pts.length; i++)
+        L.push(L[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+      return L;
+    }
+    function pointAt(pts, L, d) {
+      if (d <= 0) return pts[0];
+      if (d >= L[L.length - 1]) return pts[pts.length - 1];
+      let i = 1;
+      while (L[i] < d) i++;
+      const t = (d - L[i - 1]) / (L[i] - L[i - 1]);
+      return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * t,
+               y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * t };
+    }
+    function project(pts, p) {   // approx arclength of nearest point
+      let best = 0, bd = 1e9, acc = 0;
+      for (let i = 1; i < pts.length; i++) {
+        const a = pts[i - 1], b = pts[i];
+        const dx = b.x - a.x, dy = b.y - a.y, l2 = dx * dx + dy * dy || 1;
+        let t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2;
+        t = Math.max(0, Math.min(1, t));
+        const qx = a.x + dx * t, qy = a.y + dy * t;
+        const d = (p.x - qx) ** 2 + (p.y - qy) ** 2;
+        if (d < bd) { bd = d; best = acc + Math.sqrt(l2) * t; }
+        acc += Math.sqrt(l2);
+      }
+      return best;
+    }
+
+    /* ---------- run ---------- */
+    function startRun() {
+      let oc, through;
+      if (EQ) {
+        plan = members.slice();
+        oc = eqCourse();
+        through = oc.through;
+      } else {
+        oc = planOutcome();
+        through = plan.slice(0, oc.through);
+      }
+      run = {
+        pts: oc.pts, L: segLens(oc.pts), end: oc.end,
+        through,
+        wrongAt: oc.wrongAt == null ? -1 : oc.wrongAt,
+        pos: { ...oc.pts[0] }, d: 0, speed: 0,
+        heading: { x: 0, y: 1 }, lean: 0, done: false,
+        stall: 0, lastD: 0, lost: false, drift: 0
+      };
+      stage = 'run';
+      gates.forEach(g => g.bloom = 0);
+    }
+    function stepRun(dt) {
+      const r = run;
+      const total = r.L[r.L.length - 1];
+      const nearEnd = total - r.d < 120;
+      /* progress is a ratchet (gate passes, the finish) — but the carrot
+         must sit just ahead of where the skier actually IS, measured by
+         his nearest point on the line. A target frozen ahead of a skier
+         who overshot a turn is a fixed-point pursuit, which becomes an
+         orbit — Roger's ever-decreasing circles at gate 11 (2026-11-27) */
+      const prog = project(r.pts, r.pos);
+      r.d = Math.max(r.d, prog);
+      /* off the line, the carrot walks slowly forward — a moving target
+         has no fixed point to orbit — and never slides back uphill */
+      const behind = r.d - prog;
+      r.drift = behind > 60 ? Math.min(160, r.drift + dt * 110)
+                            : Math.max(0, r.drift - dt * 260);
+      const back = Math.max(prog, r.d - 80) + r.drift;
+      const look = pointAt(r.pts, r.L, back + LOOKAHEAD);
+      const dx = look.x - r.pos.x, dy = look.y - r.pos.y;
+      const dl = Math.hypot(dx, dy) || 1;
+      /* far from the line he scrubs speed like a real skier in a tight
+         circle — a slower orbit shrinks until it decays */
+      const cap = dl > 90 ? Math.max(110, SKI_SPEED - (dl - 90) * 2.2)
+                          : SKI_SPEED;
+      if (r.end === 'finish' && total - r.d < 260) r.braking = true;
+      if (r.braking) {
+        r.brakeT = (r.brakeT || 0) + dt;
+        r.speed = Math.max(0, r.speed - dt * 160);
+      } else {
+        r.speed = r.lost || (nearEnd && r.end === 'snow')
+                ? Math.max(0, r.speed - dt * 260)
+                : Math.min(cap, r.speed + dt * 300);
+      }
+      const want = { x: dx / dl, y: dy / dl };
+      const turn = 6 * dt;
+      if (!r.lost) {
+        r.heading.x += (want.x - r.heading.x) * Math.min(1, turn);
+        r.heading.y += (want.y - r.heading.y) * Math.min(1, turn);
+      }
+      const hl = Math.hypot(r.heading.x, r.heading.y) || 1;
+      r.heading.x /= hl; r.heading.y /= hl;
+      r.lean += (r.heading.x * LEAN_K - r.lean) * Math.min(1, 5 * dt);
+      r.pos.x += r.heading.x * r.speed * dt;
+      r.pos.y += r.heading.y * r.speed * dt;
+      /* no forward progress for a few seconds = a lost line — he coasts
+         to a stop in deep snow. Flat failure, never a gag */
+      if (r.d > r.lastD + 6) { r.lastD = r.d; r.stall = 0; }
+      else { r.stall += dt; if (r.stall > 5 && r.speed > 30) r.lost = true; }
+      if (r.lost && r.speed <= 2) { finish(false); return; }
+      // carve spray — a braking stop throws loose snow sideways
+      if (r.braking && r.speed > 20) {
+        const px = -r.heading.y, py = r.heading.x;
+        const side = r.brakeT % 0.24 < 0.12 ? 1 : -1;
+        for (let i = 0; i < 2; i++)
+          spray.push({ x: r.pos.x - r.heading.x * 10 + px * side * 8,
+                       y: r.pos.y + py * side * 8,
+                       vx: px * side * (45 + Math.random() * 70) + (Math.random() - .5) * 25,
+                       vy: py * side * (45 + Math.random() * 70) - 25 - Math.random() * 30,
+                       a: 0.75, r: 2.5 + Math.random() * 4.5 });
+      } else if (r.speed > 60 && Math.random() < 0.5) {
+        spray.push({ x: r.pos.x - r.heading.x * 12, y: r.pos.y,
+                     vx: -r.lean * 30 + (Math.random() - .5) * 20,
+                     vy: -20 - Math.random() * 30, a: 0.55, r: 2 + Math.random() * 3 });
+      }
+      // gate passes — only the gates the line actually visits
+      for (const g of r.through) {
+        const gd = project(r.pts, g);
+        if (!g.passed && r.d > gd - 6) {
+          g.passed = true; g.bloom = 1;
+          /* the only visible sign of error: the banner falls as he passes */
+          if (EQ && g.member && !correctAnswer(g)) { g.fallen = true; r.hadWrong = true; }
+        }
+      }
+      if (r.braking && r.speed <= 2) { finish(true); return; }
+      if (r.d >= total - 4 && r.end !== 'finish') finish(false);
+      camTarget = Math.min(SLOPE_H - H, Math.max(0, r.pos.y - H * 0.38));
+    }
+    function finish(ok) {
+      stage = 'hold'; holdOK = ok; holdT = 0;
+      gates.forEach(g => g.passed = false);
+      if (!ok) {   // a lost line in the tap-plan game: quiet snow, as ever
+        everFailed = true;
+        bestY = Math.max(bestY, run.pos.y);
+        run.pose = 'sit';
+        run.lean = 0; run.heading = { x: 0, y: 1 };
+        return;
+      }
+      bestY = 0;
+      const flawed = EQ && members.some(g => !correctAnswer(g));
+      if (flawed) {
+        /* no celebration for a flawed run — but no drift either. He
+           stops and stands; the fallen banners are information enough.
+           holdOK stays false: now it is repair time, and replacing an
+           incorrect numeral with the correct one rights its marker */
+        everFailed = true;
+        holdOK = false;
+        run.pose = 'ski'; run.lean = 0; run.heading = { x: 0, y: 1 };
+        activeIndex = members.findIndex(g => !correctAnswer(g));
+        focusGate(members[activeIndex]);
+        return;
+      }
+      /* a first-time clean run earns jumping and arm-waving; a round
+         that needed repair earns the quiet single-pole salute —
+         amplitude reads at any scale, so no small gestures needed */
+      run.pose = everFailed ? 'quiet' : 'celebrate';
+      run.lean = 0;
+      /* the assessment passes only on a first-time clear run — the
+         full celebration, not the repaired quiet salute. That is the
+         graduation: the objective confirmation the summit invited
+         (Roger's skier rule, wired 2026-12-09) */
+      if (window.UWG) {
+        UWG.run(TABLE, { clear: !everFailed, game: 'skier' });
+        if (!everFailed) UWG.graduate(TABLE);
+      }
+      everFailed = false;
+      for (let i = 0; i < 14; i++)
+        spray.push({ x: run.pos.x + (Math.random() - .5) * 24,
+                     y: run.pos.y + (Math.random() - .5) * 8,
+                     vx: (Math.random() - .5) * 100,
+                     vy: -15 - Math.random() * 45,
+                     a: 0.55, r: 2 + Math.random() * 4 });
+    }
+
+    /* repair complete, banners all standing: the skier poles visibly
+       back up to the start — the journey itself is the staging that
+       says a fresh run is coming. The GO pennant pulses on arrival. */
+    function beginAscent() {
+      ascent = { sx: run.pos.x, sy: run.pos.y,
+                 x: run.pos.x, y: run.pos.y, t: 0 };
+      stage = 'ascend';
+    }
+
+    /* ---------- drawing ---------- */
+    /* a paler shade of the cloth colour — for the answer patch. Every
+       palette colour is an hsl() string, so mixing is arithmetic */
+    function lightenHSL(col, f) {
+      const m = /hsl\(([\d.]+),([\d.]+)%,([\d.]+)%\)/.exec(col);
+      if (!m) return col;
+      let l = +m[3];
+      l = l >= 85 ? l - 14 : l + (100 - l) * f;
+      return 'hsl(' + m[1] + ',' + m[2] + '%,' +
+             Math.max(0, Math.min(100, l)) + '%)';
+    }
+    /* an equation banner: the formal question IS the cloth slung
+       between two poles, in the table's colour — one day a mixed
+       mountain can carry neighbourhoods of different colours. A wrong
+       answer knocks the banner over: it leans into the snow until the
+       skier returns to right it. The socket gives no verdict before
+       the run — no green ticks here. */
+    function drawEqBanner(g, y, wob) {
+      const tilt = (g.fallenT || 0) * 0.95;
+      ctx.save();
+      ctx.translate(g.x + wob, y);
+      ctx.rotate(tilt);
+      const lay = bannerLayout(g);
+      const isActiveNow = members.indexOf(g) === activeIndex &&
+        (stage === 'plan' || (stage === 'hold' && !holdOK));
+      /* the question being asked grows a little, about its socket —
+         so the socket's world position never moves under the finger */
+      if (isActiveNow) {
+        ctx.translate(lay.sockX, lay.sockY);
+        ctx.scale(ACTIVE_SC, ACTIVE_SC);
+        ctx.translate(-lay.sockX, -lay.sockY);
+      }
+      ctx.strokeStyle = PAL.blade; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-lay.hw, 0); ctx.lineTo(-lay.hw, -EQ_PH); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(lay.hw, 0); ctx.lineTo(lay.hw, -EQ_PH); ctx.stroke();
+      const top = -EQ_PH, sag = 3.5;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+      // the cloth, sagging slightly between its poles — rod gradient,
+      // fine edge carrying the shape even when the cloth is white
+      const grad = ctx.createLinearGradient(0, top, 0, top + CLOTH_H);
+      grad.addColorStop(0, TC.a); grad.addColorStop(1, TC.b);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(-lay.hw, top);
+      ctx.quadraticCurveTo(0, top + sag * 2, lay.hw, top);
+      ctx.lineTo(lay.hw, top + CLOTH_H);
+      ctx.quadraticCurveTo(0, top + CLOTH_H + sag * 2, -lay.hw, top + CLOTH_H);
+      ctx.closePath(); ctx.fill();
+      /* the border carries the state: strong amber while the question
+         is being asked, amber again once the banner has fallen —
+         the error stays visible until repaired */
+      if (isActiveNow) {
+        const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
+        ctx.strokeStyle = 'rgba(224,165,58,' + (0.75 + 0.25 * pl) + ')';
+        ctx.lineWidth = 3.5;
+      } else if (g.fallenT > 0.5) {
+        ctx.strokeStyle = '#e0a53a'; ctx.lineWidth = 3;
+      } else {
+        ctx.strokeStyle = TC.edge; ctx.lineWidth = 1.5;
+      }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      /* one conventional line: 3×7= then a slightly lighter patch
+         carrying the answer — no border, the patch is the invitation */
+      ctx.fillStyle = TC.ink;
+      ctx.font = '700 ' + EQ_FONT + 'px Andika, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(lay.eq, lay.x0, lay.midY + 1);
+      ctx.textAlign = 'center';
+      const px = lay.sockX, py = lay.sockY;
+      ctx.fillStyle = lightenHSL(TC.a, 0.45);
+      ctx.beginPath(); ctx.roundRect(px - lay.PW / 2, py - 9, lay.PW, 18, 5); ctx.fill();
+      if (g.answer) {
+        const lm = /hsl\([\d.]+,[\d.]+%,([\d.]+)%\)/.exec(TC.a);
+        ctx.fillStyle = (lm && +lm[1] < 45) ? '#ffffff' : 'hsl(210,20%,22%)';
+        ctx.font = '700 ' + EQ_FONT + 'px Andika, monospace';
+        ctx.fillText(g.answer.v, px, py + 1);
+      }
+      if (g.pop > 0) {
+        ctx.strokeStyle = 'rgba(224,165,58,' + g.pop + ')';
+        ctx.lineWidth = 2.5;
+        const ex = g.pop * 12;
+        ctx.strokeRect(-lay.hw - 4 - ex, top - 3 - ex * 0.5,
+                       lay.hw * 2 + 8 + ex * 2, CLOTH_H + 8 + ex);
+      }
+      ctx.restore();
+      ctx.fillStyle = SNOW;
+      const lay2 = bannerLayout(g);
+      ctx.beginPath(); ctx.ellipse(g.x - lay2.hw, y, 6, 2.5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(g.x + lay2.hw, y, 6, 2.5, 0, 0, 7); ctx.fill();
+    }
+    function drawGate(g) {
+      const y = g.y - camY;                 // screen space, not world
+      if (y < -60 || y > H + 60) return;
+      const wob = g.wobble > 0 ? Math.sin(g.wobble * 30) * g.wobble * 5 : 0;
+      if (EQ && g.member) { drawEqBanner(g, y, wob); return; }
+      ctx.strokeStyle = PAL.blade; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(g.x - GATE_DX + wob, y);
+      ctx.lineTo(g.x - GATE_DX + wob, y - POLE_H); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(g.x + GATE_DX + wob, y);
+      ctx.lineTo(g.x + GATE_DX + wob, y - POLE_H); ctx.stroke();
+      const inPlan = !EQ && plan.indexOf(g) >= 0;
+      const fy = y - POLE_H;
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      {
+        // flag panel with the numeral — green once tapped into the plan
+        ctx.fillStyle = inPlan ? PAL.man : (g.bloom > 0 ? TCOL : PAL.chip);
+        ctx.globalAlpha = !inPlan && g.bloom > 0 ? 0.5 + 0.5 * g.bloom : 1;
+        ctx.fillRect(g.x - GATE_DX, fy + 2 + wob * 0.5, GATE_DX * 2, 18);
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = (inPlan || g.bloom > 0) ? '#0d141a' : PAL.chipInk;
+        ctx.font = '700 14px Andika, monospace';
+        ctx.fillText(g.v, g.x, fy + 11 + wob * 0.5);
+        // order dot — the sequence position in amber
+        const oi = plan.indexOf(g);
+        if (!EQ && oi >= 0) {
+          ctx.fillStyle = AMBER;
+          ctx.beginPath(); ctx.arc(g.x, fy - 7, 8, 0, 7); ctx.fill();
+          ctx.fillStyle = '#0d141a';
+          ctx.font = '700 11px Andika, monospace';
+          ctx.fillText(oi + 1, g.x, fy - 7);
+        }
+        if (g.pop > 0) {   // heard-you ring, fading
+          ctx.strokeStyle = 'rgba(224,165,58,' + g.pop + ')';
+          ctx.lineWidth = 2.5;
+          const ex = g.pop * 12;
+          ctx.strokeRect(g.x - GATE_DX - 4 - ex, fy - 2 - ex * 0.5 + wob * 0.5,
+                         GATE_DX * 2 + 8 + ex * 2, 26 + ex);
+        }
+      }
+      ctx.fillStyle = SNOW;
+      ctx.beginPath(); ctx.ellipse(g.x - GATE_DX, y, 6, 2.5, 0, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(g.x + GATE_DX, y, 6, 2.5, 0, 0, 7); ctx.fill();
+    }
+    function drawWorld(dt) {
+      // sky
+      ctx.fillStyle = SKY; ctx.fillRect(0, 0, W, H);
+      // snow field
+      ctx.fillStyle = SNOW;
+      ctx.beginPath();
+      ctx.moveTo(0, -camY);
+      ctx.quadraticCurveTo(W / 2, 40 - camY, W, -camY);
+      ctx.lineTo(W, SLOPE_H - camY); ctx.lineTo(0, SLOPE_H - camY);
+      ctx.fill();
+      // soft contours
+      ctx.strokeStyle = PAL.slopeLine; ctx.lineWidth = 2;
+      for (let i = 1; i < SLOPE_LEN * 4; i++) {
+        const y = i * H * 0.25 - camY;
+        if (y < -20 || y > H + 20) continue;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.bezierCurveTo(W * .3, y - 14, W * .7, y + 14, W, y);
+        ctx.stroke();
+      }
+      // trees
+      for (const t of trees) {
+        const y = t.y - camY;
+        if (y < -40 || y > H + 40) continue;
+        ctx.fillStyle = PAL.tree;
+        ctx.beginPath();
+        ctx.moveTo(t.x, y - 26 * t.s);
+        ctx.lineTo(t.x - 11 * t.s, y); ctx.lineTo(t.x + 11 * t.s, y);
+        ctx.fill();
+        ctx.fillStyle = PAL.treeSnow;
+        ctx.beginPath();
+        ctx.moveTo(t.x, y - 26 * t.s);
+        ctx.lineTo(t.x - 6 * t.s, y - 12 * t.s); ctx.lineTo(t.x + 6 * t.s, y - 12 * t.s);
+        ctx.fill();
+      }
+      // finish rise at the bottom — a place to stop, not a snowdrift penalty
+      const dy = SLOPE_H - camY;
+      if (dy > -80 && dy < H + 80) {
+        ctx.fillStyle = PAL.snowHi;
+        ctx.beginPath(); ctx.ellipse(W / 2, dy - 120, W * 0.3, 46, 0, Math.PI, 0); ctx.fill();
+      }
+      // best-so-far pennant marker
+      if (bestY) {
+        const y = bestY - camY;
+        if (y > -30 && y < H + 30) {
+          ctx.strokeStyle = PAL.inkSoft; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(W - 26, y); ctx.lineTo(W - 26, y - 26); ctx.stroke();
+          ctx.fillStyle = TCOL;
+          ctx.beginPath(); ctx.moveTo(W - 26, y - 26);
+          ctx.lineTo(W - 8, y - 20); ctx.lineTo(W - 26, y - 14); ctx.fill();
+        }
+      }
+      // planned route
+      if ((EQ ? routeReady() : plan.length) && stage === 'plan') {
+        const pts = EQ ? [startPt()].concat(members.map(g => ({ x: g.x, y: g.y })))
+                       : planPts();
+        ctx.strokeStyle = PAL.dash + '.5)'; ctx.lineWidth = 2;
+        ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(pts[0].x, pts[0].y - camY);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y - camY);
+        ctx.stroke(); ctx.setLineDash([]);
+      }
+      gates.forEach(drawGate);
+      // spray + poof particles
+      for (const p of spray) {
+        ctx.fillStyle = 'rgba(255,255,255,' + p.a + ')';
+        ctx.beginPath(); ctx.arc(p.x, p.y - camY, p.r, 0, 7); ctx.fill();
+      }
+      for (const p of poof) {
+        ctx.fillStyle = 'rgba(238,244,250,' + p.a + ')';
+        ctx.beginPath(); ctx.arc(p.x, p.y - camY, p.r, 0, 7); ctx.fill();
+      }
+      // start plateau mark
+      const sy = startPt().y - camY;
+      if (sy > -20 && sy < H + 20) {
+        ctx.strokeStyle = SNOW_SH; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(W * 0.3, sy); ctx.lineTo(W * 0.7, sy); ctx.stroke();
+      }
+    }
+    function drawChip() {
+      ctx.font = '700 15px Andika, monospace';
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      const t = '×' + TABLE, tw = ctx.measureText(t).width + 22;
+      ctx.fillStyle = PAL.btn;
+      ctx.beginPath(); ctx.roundRect(10, 10, tw, 26, 13); ctx.fill();
+      ctx.fillStyle = TCOL; ctx.fillText(t, 21, 24);
+    }
+
+    /* ---------- stages ---------- */
+    let returning = [];   // items gliding home {k,x,y,tx,ty,t}
+    function itemHome(k) {
+      const i = ITEMS.findIndex(e => e.k === k);
+      const cw = W / ITEMS.length;
+      return { x: cw * i + cw / 2, y: H - TRAY_H / 2 };
+    }
+    function drawTray() {
+      ctx.fillStyle = PAL.tray;
+      ctx.fillRect(0, H - TRAY_H, W, TRAY_H);
+      ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, H - TRAY_H); ctx.lineTo(W, H - TRAY_H); ctx.stroke();
+      for (const it of ITEMS) {
+        const home = itemHome(it.k);
+        ctx.fillStyle = PAL.chip;
+        ctx.beginPath(); ctx.roundRect(home.x - 34, home.y - 34, 68, 68, 12); ctx.fill();
+        ctx.strokeStyle = PAL.chipEdge; ctx.lineWidth = 1.5; ctx.stroke();
+        if (worn[it.k] || (carried && carried.k === it.k) ||
+            returning.some(r => r.k === it.k)) continue;
+        drawItem(it.k, home.x, home.y, 1.4);
+      }
+      for (const r of returning) drawItem(r.k, r.x, r.y, 1.4);
+      if (carried) drawItem(carried.k, carried.x, carried.y, 1.7);
+      // zone pulse while carrying
+      if (carried) {
+        const z = dress.zones[carried.zone];
+        const pl = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
+        ctx.strokeStyle = 'rgba(224,165,58,' + (0.35 + 0.45 * pl) + ')';
+        ctx.lineWidth = 2.5; ctx.setLineDash([6, 6]);
+        ctx.beginPath(); ctx.arc(z.x, z.y, z.r, 0, 7); ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      if (refuse.until > performance.now()) {
+        const z = dress.zones[refuse.zone];
+        const a = (refuse.until - performance.now()) / 500;
+        ctx.strokeStyle = 'rgba(224,165,58,' + a + ')';
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(z.x, z.y, z.r + 4, 0, 7); ctx.stroke();
+      }
+    }
+    function drawDress() {
+      ctx.fillStyle = DARK; ctx.fillRect(0, 0, W, H);
+      drawSkier(dress.x, dress.feetY, DRESS_SCALE,
+        { pose: 'stand', hat: worn.hat, goggles: worn.goggles, skis: worn.skis, lean: 0 });
+      drawTray();
+    }
+    function drawEnter() {
+      ctx.globalAlpha = Math.min(1, enterT * 1.6);   // the landscape fades up
+      drawWorld(0);
+      ctx.globalAlpha = 1;
+      const t = Math.min(1, enterT);
+      const e = t * t * (3 - 2 * t);
+      const s = startPt();
+      const x = dress.x + (s.x - dress.x) * e;
+      const y = dress.feetY + (s.y - dress.feetY) * e;
+      const sc = DRESS_SCALE + (1 - DRESS_SCALE) * e;
+      drawSkier(x, y, sc, { pose: 'ski', hat: true, goggles: true, skis: true, lean: 0 });
+      drawChip();
+    }
+
+    /* ---------- pointer ---------- */
+    function toWorld(e) {
+      const r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top + camY };
+    }
+    /* one tap may arrive down several paths (pointerup, pointercancel,
+       touchend) — whichever lands first wins, the rest dedupe away.
+       The hit-test runs in SCREEN space: compare the tap with where
+       the gate *appears* — tap-where-you-see-it by construction */
+    function tryTap(cx, cy) {
+      const now = performance.now();
+      if (now - lastTapAt < 500) return;
+      lastTapAt = now;
+      dbgN.tap++;
+      const r = cv.getBoundingClientRect();
+      const sx = cx - r.left, sy = cy - r.top;
+      tapFx.push({ x: sx, y: sy + camY, t: 1 });   // a ripple wherever heard
+      if (!(stage === 'plan' || (EQ && stage === 'hold' && !holdOK))) return;
+      const s = startPt();
+      /* launch: tap the skier at the top, or the GO pennant that
+         appears at the screen's edge whenever a route exists — the
+         skier himself may be scrolled out of sight (Roger 2026-11-27) */
+      const go = { x: W - 46, y: H - (EQ ? BANK_H + 46 : 46) };
+      const nearSkier = Math.hypot(sx - s.x, sy - (s.y - camY)) < 62;
+      if (stage === 'plan' && routeReady() && (nearSkier ||
+          Math.hypot(sx - go.x, sy - go.y) < 48)) { startRun(); return; }
+      if (stage === 'plan' && nearSkier) skierRefuse = 0.6;   // tapped too soon — "not yet"
+      if (EQ) {
+        const bankHit = hitBankAnswerAt(sx, sy);
+        if (bankHit) {
+          const target = activeGate();
+          if (!target || target.answer || !sendAnswerToGate(bankHit, target)) {
+            bankHit.wobble = 0.5;
+            dbgLast = 'no empty question for ' + bankHit.v;
+          }
+          return;
+        }
+        const gateHit = hitGateForAnswer(sx, sy);
+        if (gateHit) {
+          const correcting = stage === 'hold' && !holdOK;
+          if (gateHit.answer) removeGateAnswer(gateHit);
+          else if (!correcting) {
+            activeIndex = members.indexOf(gateHit);
+            focusGate(gateHit);
+          } else gateHit.wobble = 0.5;   // not the target — a quiet no
+          return;
+        }
+        return;
+      }
+      let bd = 1e9, bg = null;
+      for (const g of gates) {
+        const gy = g.y - camY;
+        const d = Math.hypot(sx - g.x, sy - (gy - POLE_H / 2));
+        if (d < bd) { bd = d; bg = g; }
+        if (Math.abs(sx - g.x) < GATE_DX + 14 &&
+            Math.abs(sy - (gy - POLE_H / 2)) < POLE_H / 2 + 14) {
+          const oi = plan.indexOf(g);
+          /* oi is -1 both for "not in plan" AND would equal
+             plan.length-1 on an empty plan — without the oi>=0 guard
+             every first tap "undid" nothing and the plan never grew */
+          if (oi >= 0 && oi === plan.length - 1) plan.pop();   // undo last
+          else if (oi >= 0) g.wobble = 0.5;                    // mid-plan: refuse
+          else { plan.push(g); g.pop = 1; }
+          dbgLast = 'hit ' + g.v;
+          return;
+        }
+      }
+      if (bg) dbgLast = '(' + Math.round(sx) + ',' + Math.round(sy) +
+        ') miss n' + plan.length + ' g' + gates.length +
+        ' cam' + Math.round(camY) + ' rt' + Math.round(r.top) +
+        ' sk@(' + Math.round(s.x) + ',' + Math.round(s.y - camY) + ')' +
+        ' go@(' + Math.round(go.x) + ',' + Math.round(go.y) + ')' +
+        ' near' + bg.v + ' d' + Math.round(bd);
+      else dbgLast = '(' + Math.round(sx) + ',' + Math.round(sy) +
+        ') miss g' + gates.length + ' cam' + Math.round(camY);
+    }
+    function hitBankAnswerAt(sx, sy) {
+      if (!canEditAnswers()) return null;
+      for (const a of answers) {
+        if (a.gate || returningAnswers.some(r => r.a === a) ||
+            flyingAnswers.some(f => f.a === a)) continue;
+        const home = bankHome(a);
+        if (Math.abs(sx - home.x) < 27 && Math.abs(sy - home.y) < 20)
+          return a;
+      }
+      return null;
+    }
+    function hitGateForAnswer(sx, sy) {
+      for (const g of members) {
+        const pos = answerSocket(g);
+        if (Math.hypot(sx - pos.x, sy - (pos.y - camY)) < 34) return g;
+      }
+      return null;
+    }
+    function sendAnswerHome(a, x, y) {
+      const home = bankHome(a);
+      returningAnswers.push({ a, x, y, tx: home.x, ty: home.y, t: 0 });
+    }
+    function activeGate() {
+      return activeIndex >= 0 ? members[activeIndex] : null;
+    }
+    function focusGate(g) {
+      camTarget = Math.min(SLOPE_H - H, Math.max(0, g.y - H * 0.55));
+    }
+    function advanceActive() {
+      activeIndex = members.findIndex(g => !g.answer);
+      if (activeIndex >= 0) focusGate(members[activeIndex]);
+    }
+    function sendAnswerToGate(a, g) {
+      if (!a || !g || g.answer || flyingAnswers.some(f => f.g === g)) return false;
+      const home = bankHome(a);
+      flyingAnswers.push({ a, g, sx: home.x, sy: home.y,
+                           x: home.x, y: home.y, t: 0 });
+      dbgLast = 'sent ' + a.v + ' to ' + TABLE + '×' + g.mult;
+      return true;
+    }
+    function answerLanded(g) {
+      g.pop = 1;
+      if (stage === 'plan') { advanceActive(); return; }
+      if (stage === 'hold' && !holdOK) {
+        /* replacing the incorrect with the correct IS the repair:
+           the marker rights itself the moment its numeral is true */
+        if (correctAnswer(g) && g.fallen) g.fallen = false;
+        activeIndex = members.findIndex(x => !correctAnswer(x));
+        if (activeIndex < 0) beginAscent();   // all stand — back to the top
+        else focusGate(members[activeIndex]);
+      }
+    }
+    function removeGateAnswer(g) {
+      const a = g.answer;
+      if (!a) return false;
+      const pos = answerSocket(g);
+      g.answer = null; a.gate = null;
+      /* in planning the emptied question becomes the target; while
+         correcting, the target stays locked on the first untrue gate
+         so a harvested numeral can't fly straight back where it was */
+      if (stage === 'plan') activeIndex = members.indexOf(g);
+      sendAnswerHome(a, pos.x, pos.y - camY);
+      g.pop = 1;
+      return true;
+    }
+
+    cv.addEventListener('pointerdown', e => {
+      dbgN.pd++;
+      const p = toWorld(e);
+      down = { x: p.x, y: p.y, t: performance.now() };
+      pan = null;
+      if (stage === 'dress') {
+        const i = ITEMS.findIndex(it => {
+          const home = itemHome(it.k);
+          return !worn[it.k] && !returning.some(r => r.k === it.k) &&
+                 Math.hypot(p.x - home.x, p.y - (home.y + camY)) < 40;
+        });
+        if (i >= 0) carried = { k: ITEMS[i].k, x: p.x, y: p.y - camY, zone: ITEMS[i].zone };
+      } else if (stage === 'hold' && !(EQ && !holdOK)) {
+        // tap to skip the linger; a failed equation run waits for repair
+        plan = []; stage = 'plan'; camTarget = 0; run = null;
+      }
+    });
+    cv.addEventListener('pointermove', e => {
+      dbgN.pm++;
+      if (!down) return;
+      const p = toWorld(e);
+      if (carried) { carried.x = p.x; carried.y = p.y - camY; return; }
+      if (canScanSlope()) {
+        const dy = p.y - down.y;
+        if (!pan && Math.abs(dy) + Math.abs(p.x - down.x) > TAP_MOVE) {
+          pan = true; dbgN.pan++;
+        }
+        if (pan) camTarget = Math.min(SLOPE_H - H, Math.max(0, camY - (p.y - down.y)));
+      }
+    });
+    cv.addEventListener('pointerup', e => {
+      dbgN.pu++;
+      if (!down) return;
+      const p = toWorld(e);
+      const quick = performance.now() - down.t < TAP_MS &&
+                    Math.hypot(p.x - down.x, p.y - down.y) < TAP_MOVE;
+      if (carried) {
+        const z = dress.zones[carried.zone];
+        if (Math.hypot(p.x - z.x, p.y - camY - z.y) < SNAP_R) {
+          worn[carried.k] = true;
+          if (worn.hat && worn.goggles && worn.skis) {
+            stage = 'enter'; enterT = 0;
+          }
+        } else {
+          let hit = null;
+          for (const k in dress.zones) {
+            const zz = dress.zones[k];
+            if (Math.hypot(p.x - zz.x, p.y - camY - zz.y) < REFUSE_R) hit = k;
+          }
+          if (hit && hit !== carried.zone)
+            refuse = { zone: hit, until: performance.now() + 500 };
+          const home = itemHome(carried.k);
+          returning.push({ k: carried.k, x: p.x, y: p.y - camY,
+                           tx: home.x, ty: home.y, t: 0 });
+        }
+        carried = null;
+      } else if (quick && !pan) tryTap(e.clientX, e.clientY);
+      else if (stage === 'plan' && pan) camY = camTarget;
+      down = null; pan = null;
+    });
+    /* desktop scrolls with wheel/trackpad, not drag (Roger 2026-11-27) */
+    cv.addEventListener('wheel', e => {
+      if (!canScanSlope()) return;
+      e.preventDefault();
+      camTarget = Math.min(SLOPE_H - H, Math.max(0, camTarget + e.deltaY));
+    }, { passive: false });
+    /* iPad belt & braces: if pointer events don't stream on this iOS,
+       pan from raw touch events instead (Roger's field report 2026-11-27) */
+    cv.addEventListener('touchstart', e => {
+      dbgN.ts++;
+      if (down) return;
+      const t = e.touches[0], r = cv.getBoundingClientRect();
+      down = { x: t.clientX - r.left, y: t.clientY - r.top + camY,
+               t: performance.now() };
+    }, { passive: true });
+    cv.addEventListener('touchmove', e => {
+      dbgN.tm++;
+      if (!canScanSlope() || !down) return;
+      const t = e.touches[0], r = cv.getBoundingClientRect();
+      const p = { x: t.clientX - r.left, y: t.clientY - r.top + camY };
+      /* a tap jitters a pixel or two — only a real drag becomes a pan,
+         else every tap was being thrown away (Roger's field report) */
+      if (!pan && Math.abs(p.y - down.y) + Math.abs(p.x - down.x) <= TAP_MOVE) return;
+      pan = true; dbgN.pan++;
+      e.preventDefault();
+      camTarget = Math.min(SLOPE_H - H, Math.max(0, camY - (p.y - down.y)));
+    }, { passive: false });
+    cv.addEventListener('touchend', e => {
+      dbgN.te++;
+      if (!down) return;
+      const t = e.changedTouches[0], r = cv.getBoundingClientRect();
+      const p = { x: t.clientX - r.left, y: t.clientY - r.top + camY };
+      if (!pan && performance.now() - down.t < TAP_MS &&
+          Math.hypot(p.x - down.x, p.y - down.y) < TAP_MOVE)
+        tryTap(t.clientX, t.clientY);
+      down = null; pan = null;
+    }, { passive: true });
+    cv.addEventListener('pointercancel', e => {
+      dbgN.pc++;
+      /* a cancelled gesture that was really a tap still counts —
+         iOS cancels pointers mid-gesture on a whim */
+      if (down && canScanSlope() && !pan) {
+        const p = toWorld(e);
+        if (performance.now() - down.t < TAP_MS &&
+            Math.hypot(p.x - down.x, p.y - down.y) < TAP_MOVE)
+          tryTap(e.clientX, e.clientY);
+      }
+      if (carried) {
+        const home = itemHome(carried.k);
+        returning.push({ k: carried.k, x: carried.x, y: carried.y,
+                         tx: home.x, ty: home.y, t: 0 });
+        carried = null;
+      }
+      down = null; pan = null;
+    });
+
+    /* ---------- resize ---------- */
+    function resize() {
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : innerWidth, h = vv ? vv.height : innerHeight;
+      if (w < 60 || h < 60) return;
+      DPR = Math.min(3, devicePixelRatio || 1);
+      cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);
+      cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      W = w; H = h; SLOPE_H = (EQ ? SLOPE_LEN_EQ : SLOPE_LEN) * H;
+      dress = { x: W / 2, feetY: Math.min(H * 0.68, H - TRAY_H - 30), zones: {} };
+      dressZones();
+      buildSlope();
+      if (!booted) {
+        booted = true;
+        if (Q.has('dressed') || Q.has('plan') || Q.has('run')) {
+          worn = { hat: true, goggles: true, skis: true };
+          stage = 'plan';
+        }
+        if (!EQ && (Q.has('plan') || Q.has('run'))) {
+          plan = members.slice();
+          if (Q.get('plan') === 'wrong' || Q.get('run') === 'wrong') {
+            const g = plan[2]; plan[2] = plan[3]; plan[3] = g;
+          }
+          if (Q.has('run')) setTimeout(startRun, 400);
+        }
+        if (EQ && (Q.has('fill') || Q.has('run'))) {
+          const wm = Q.get('fill') || Q.get('run');
+          fillAnswers(wm === 'wrong2' ? 'wrong2' : wm === 'swap' ? 'swap' : wm === 'wrong');
+          if (Q.has('run')) setTimeout(startRun, 400);
+        }
+        if (Q.has('hold')) {           // jump straight to an end pose
+          worn = { hat: true, goggles: true, skis: true };
+          plan = members.slice();
+          const ok = Q.get('hold') !== 'bad';
+          if (!ok) { const g = plan[2]; plan[2] = plan[3]; plan[3] = g; }
+          const oc = planOutcome();
+          const L = segLens(oc.pts), total = L[L.length - 1];
+          run = { pts: oc.pts, L, end: oc.end,
+                  through: plan.slice(0, oc.through),
+                  pos: ok ? finishPt()
+                          : { x: oc.pts[oc.pts.length - 1].x,
+                              y: oc.pts[oc.pts.length - 1].y },
+                  d: total, speed: 0, heading: { x: 0, y: 1 },
+                  lean: 0, pose: ok ? 'celebrate' : 'sit' };
+          holdOK = ok; stage = 'hold'; holdT = -9e9;   // frozen for the shot
+          camY = camTarget = Math.min(SLOPE_H - H,
+            Math.max(0, run.pos.y - H * 0.38));
+        }
+        const cq = +Q.get('cam');                     // depth diagnostic
+        if (cq) camY = camTarget = Math.min(SLOPE_H - H, cq * H);
+      }
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+    resize();
+
+    /* ---------- loop ---------- */
+    let last = performance.now();
+    function frame(now) {
+      try {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        glowT += dt;
+        // returning items
+        for (const r of returning) {
+          r.t += dt / 0.6;
+          const e = Math.min(1, r.t), ee = e * e * (3 - 2 * e);
+          r.x = r.x + (r.tx - r.x) * ee; r.y = r.y + (r.ty - r.y) * ee;
+          if (e >= 1) returning.splice(returning.indexOf(r), 1);
+        }
+        for (const r of returningAnswers) {
+          r.t += dt / 0.6;
+          const e = Math.min(1, r.t), ee = e * e * (3 - 2 * e);
+          r.x = r.x + (r.tx - r.x) * ee; r.y = r.y + (r.ty - r.y) * ee;
+          if (e >= 1) returningAnswers.splice(returningAnswers.indexOf(r), 1);
+        }
+        for (let fi = flyingAnswers.length - 1; fi >= 0; fi--) {
+          const f = flyingAnswers[fi];
+          f.t += dt / 0.48;
+          const e = Math.min(1, f.t), ee = e * e * (3 - 2 * e);
+          const target = answerSocket(f.g);
+          const tx = target.x, ty = target.y - camY;
+          f.x = f.sx + (tx - f.sx) * ee;
+          f.y = f.sy + (ty - f.sy) * ee;
+          if (e >= 1) {
+            flyingAnswers.splice(fi, 1);
+            f.a.gate = f.g; f.g.answer = f.a;
+            answerLanded(f.g);
+          }
+        }
+        for (const g of gates) {
+          if (g.bloom > 0) g.bloom = Math.max(0, g.bloom - dt / 1.4);
+          if (g.wobble > 0) g.wobble = Math.max(0, g.wobble - dt);
+          if (g.pop > 0) g.pop = Math.max(0, g.pop - dt / 0.45);
+          if (g.fallen && (g.fallenT || 0) < 1)
+            g.fallenT = Math.min(1, (g.fallenT || 0) + dt / 0.5);
+          if (!g.fallen && g.fallenT > 0)
+            g.fallenT = Math.max(0, g.fallenT - dt / 0.8);   // righting itself
+        }
+        for (const p of spray) { p.x += p.vx * dt; p.y += p.vy * dt; p.a -= dt * 0.9; }
+        spray = spray.filter(p => p.a > 0);
+        for (const p of poof) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 60 * dt; p.a -= dt * 0.7; }
+        poof = poof.filter(p => p.a > 0);
+        for (const f of tapFx) f.t -= dt / 0.5;
+        tapFx = tapFx.filter(f => f.t > 0);
+
+        camY += (camTarget - camY) * Math.min(1, 5 * dt);
+
+        if (stage === 'dress') drawDress();
+        else if (stage === 'enter') {
+          enterT += dt / 1.1;
+          if (enterT >= 1) { stage = 'plan'; camY = camTarget = 0; }
+          drawEnter();
+        } else {
+          drawWorld(dt);
+          if (stage === 'plan') {
+            const s = startPt();
+            const ready = routeReady();
+            // the waiting skier pulses gently once a route exists
+            const pl = ready
+              ? 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S) : 0;
+            if (pl) {
+              ctx.strokeStyle = 'rgba(224,165,58,' + (0.25 + 0.4 * pl) + ')';
+              ctx.lineWidth = 2.5; ctx.setLineDash([5, 5]);
+              ctx.beginPath(); ctx.arc(s.x, s.y - camY - 26, 40, 0, 7); ctx.stroke();
+              ctx.setLineDash([]);
+            }
+            /* once a route exists he bounces, skis gone green —
+               "I'm ready, tap me"; tapped too soon he shakes "not yet" */
+            if (skierRefuse > 0) skierRefuse = Math.max(0, skierRefuse - dt / 0.6);
+            const shk = skierRefuse > 0 ? Math.sin(glowT * 40) * 4 * skierRefuse : 0;
+            const hop = ready ? Math.max(0, Math.sin(glowT * 7)) * 5 : 0;
+            drawSkier(s.x + shk, s.y - camY - hop, 1,
+              { pose: 'ski', hat: true, goggles: true, skis: true, lean: 0,
+                skiCol: ready ? PAL.man : AMBER });
+            /* the GO pennant — rides the screen edge, always visible
+               once a route exists, wherever the camera is */
+            if (ready) {
+              const gb = { x: W - 46, y: H - (EQ ? BANK_H + 46 : 46) };
+              const pl2 = 0.5 + 0.5 * Math.sin(glowT * 2 * Math.PI / PULSE_S);
+              ctx.fillStyle = PAL.btn;
+              ctx.beginPath(); ctx.arc(gb.x, gb.y, 30, 0, 7); ctx.fill();
+              ctx.strokeStyle = 'rgba(224,165,58,' + (0.35 + 0.45 * pl2) + ')';
+              ctx.lineWidth = 2; ctx.stroke();
+              ctx.strokeStyle = PAL.ink; ctx.lineWidth = 2.5;
+              ctx.beginPath(); ctx.moveTo(gb.x - 8, gb.y + 12);
+              ctx.lineTo(gb.x - 8, gb.y - 14); ctx.stroke();
+              ctx.fillStyle = PAL.man;
+              ctx.beginPath(); ctx.moveTo(gb.x - 8, gb.y - 14);
+              ctx.lineTo(gb.x + 13, gb.y - 8);
+              ctx.lineTo(gb.x - 8, gb.y - 2); ctx.fill();
+            }
+            /* the slope continues below — a soft chevron says so */
+            if (camY < SLOPE_H - H - 10) {
+              const a = 0.3 + 0.25 * Math.sin(glowT * 3);
+              ctx.strokeStyle = PAL.dash + a + ')';
+              ctx.lineWidth = 4; ctx.lineCap = 'round';
+              ctx.beginPath();
+              const cy = H - (EQ ? BANK_H + 34 : 34);
+              ctx.moveTo(W / 2 - 14, cy); ctx.lineTo(W / 2, cy + 12);
+              ctx.lineTo(W / 2 + 14, cy); ctx.stroke();
+            }
+            drawAnswerBank();
+            drawChip();
+          } else if (stage === 'ascend' && ascent) {
+            const s = startPt();
+            const dist = Math.hypot(s.x - ascent.sx, s.y - ascent.sy);
+            ascent.t += dt / Math.max(0.6, dist / 200);
+            const e = Math.min(1, ascent.t), ee = e * e * (3 - 2 * e);
+            ascent.x = ascent.sx + (s.x - ascent.sx) * ee;
+            ascent.y = ascent.sy + (s.y - ascent.sy) * ee;
+            if (run) { run.pos.x = ascent.x; run.pos.y = ascent.y; }
+            camTarget = Math.min(SLOPE_H - H,
+              Math.max(0, ascent.y - H * 0.48));
+            drawSkier(ascent.x, ascent.y - camY, 1,
+              { pose: 'ski', hat: true, goggles: true, skis: true, lean: 0 });
+            if (ascent.t >= 1) {
+              ascent = null; stage = 'plan'; camTarget = 0;
+            }
+            drawChip();
+          } else if (stage === 'run' || stage === 'hold') {
+            if (stage === 'run') stepRun(dt);
+            else {
+              holdT += dt;
+              if (holdT > (holdOK ? HOLD_OK : HOLD_BAD) && !(EQ && !holdOK)) {
+                plan = []; stage = 'plan'; camTarget = 0; run = null;
+              }
+            }
+            if (run) {
+              const celeb = run.pose === 'celebrate' || run.pose === 'quiet';
+              const skiA = celeb ? 0
+                : Math.atan2(run.heading.y, run.heading.x) + (run.braking ? 1.15 : 0);
+              /* first-time success jumps, decaying as the excitement settles —
+                 the quiet salute stands still; amplitude is the message */
+              const hop = (stage === 'hold' && run.pose === 'celebrate')
+                ? Math.abs(Math.sin(holdT * 5.2)) *
+                  Math.max(0, 1 - holdT / 2.4) * 20 : 0;
+              drawSkier(run.pos.x, run.pos.y - camY - hop, 1,
+                { pose: run.pose || 'ski', hat: true, goggles: true, skis: true,
+                  lean: run.lean, skiA });
+              /* honest depth: a banner whose base line is still downhill
+                 of the skier stands in front of him — he rounds it from
+                 behind and only owns the foreground once he has turned */
+              if (EQ) for (const g of members) {
+                if (g.y > run.pos.y - 4 &&
+                    Math.abs(g.x - run.pos.x) < bannerLayout(g).hw + 34)
+                  drawEqBanner(g, g.y - camY, 0);
+              }
+            }
+            drawAnswerBank();
+            drawChip();
+          }
+        }
+        /* tap ripples + debug readout ride on top of every stage */
+        for (const f of tapFx) {
+          ctx.strokeStyle = 'rgba(224,165,58,' + Math.max(0, f.t) + ')';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y - camY, 10 + (1 - f.t) * 26, 0, 7); ctx.stroke();
+        }
+        if (DEBUG) {
+          ctx.fillStyle = PAL.dash + '.95)';   // ink on the snow
+          ctx.font = '11px monospace';
+          ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+          ctx.fillText(stage +
+            ' d' + dbgN.pd + ' m' + dbgN.pm + ' u' + dbgN.pu + ' c' + dbgN.pc +
+            ' ts' + dbgN.ts + ' tm' + dbgN.tm + ' te' + dbgN.te +
+            ' tap' + dbgN.tap + ' pan' + dbgN.pan +
+            ' cam' + Math.round(camY), 10, 52);
+          ctx.fillText(dbgLast, 10, 68);
+        }
+      } catch (err) { /* a bad frame must not kill the loop */ }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+
+</html>

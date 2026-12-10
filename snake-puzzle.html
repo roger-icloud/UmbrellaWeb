@@ -2,7 +2,8 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="palette.js?v=7"></script>
+  <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -201,8 +202,9 @@
   </div>
 
   <script src="snake.js?v=2"></script>
-  <script src="anim.js?v=34"></script>
+  <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=6"></script>
 
   <script>
     'use strict';
@@ -225,6 +227,20 @@
                                       // this rung brings the second snake
     ];
     const BIG_FROM = 7;         // "large" means ×7 and above
+    /* ---- adaptive placement (first connection, 2026-12-09) ----
+       the count never changes — challenge travels in placement
+       (draft principle 4). Two silent steerings, both evidence-driven:
+       PRACTICE_BIAS — blanks preferentially land on facts needing
+       evidence (silent) or practice (slowest facts); STRUGGLE_MAXRUN —
+       a struggling child gets the same number of blanks but spread,
+       never in long consecutive runs. Nothing reads as backwards. */
+    const PRACTICE_BIAS = 0.6;  // chance a blank prefers a silent/slowest fact
+    const STRUGGLE_MAXRUN = 1;  // consecutive-run cap while struggling
+    /* a clear round must be substantial to count toward the summit:
+       five or more blanks completed with no errors or hints
+       (Roger 2026-12-09). Duo rounds are exempt pending their own
+       rule — three blanks per snake is by design, not thinness */
+    const MIN_BLANKS_CLEAR = 5;
     const DROP_TOL = 1.1;       // drop acceptance radius, in segment diameters
     const SPAWN_POS = { x: 0.88, y: 0.12 }; // normalized point the numbers appear at
     /* the number's arrival — a moment after the snake, with a pop
@@ -233,12 +249,18 @@
     const SPAWN_NEXT = 0.35;    // s after a placement before the next number
     const FLOURISH_SECS = 0.6;  // the pop: grows past full size, settles
     const RING_SECS = 0.9;      // the ring of light spreading from it
-    const READY_EVERY = 2.6;    // s between softer rings while it waits; 0 = none
+    const READY_EVERY = 0;      // no ambient rings — the larger circle is
+                                // touch/drag's own vocabulary (Roger 2026-12-09)
     const SHAKE_SECS = 0.45;    // refusal shake on the mistaken segment
     const RETURN_MS = 700;      // a missed piece glides home, not snaps
     const HESITATE_SECS = 5;    // a piece left waiting this long counts
                                 // as hesitation for the fluency jump
     const HINT_IDLE = 10;       // s of stillness before the quiet hint
+    /* one hint grammar for the whole family (Roger 2026-12-09): hints
+       resemble refusals in form — a soft breathing halo — but quiet
+       silver-grey where refusals are gentle amber. Same everywhere. */
+    const HINT_HUE = '210,8%';   // silver-grey: the hint family colour
+    const HINT_LIGHT = 62;       // lightness %
     const ROW_BACK = 3;         // refusals in a round that row you back
     const TOUCH_LIFT = 1.0;     // bead-widths the piece rides above a finger
     const TOUCH_RING = 0.95;    // the doughnut: a coin the finger pushes,
@@ -328,8 +350,22 @@
        dealt pose as-is; nothing rearranges at the handover. rail is
        normalized 0..1 over a square centred on the board. */
 
-    /* ---------- colours (same table-coding as the family) ---------- */
-    function tableColour(t) { return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)'; }
+    /* ---------- colours (same table-coding as the family) ----------
+       dark keeps the legacy rainbow exactly; daylight uses the
+       Cuisenaire rods from palette.js — one source file for the family */
+    function segInk(t) {
+      /* member numerals: dark keeps its exact white; daylight uses the
+         rod's own ink so pale cloths (white 1, yellow 5) stay legible */
+      return PAL.mode === 'light' ? PAL.tableColour(t).ink : '#fff';
+    }
+    function tableColour(t) {
+      if (PAL.mode === 'dark')
+        return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+      return PAL.tableColour(t).a;   /* PAL.tableColour, not the bare
+         global — THIS function is window.tableColour (a top-level
+         function declaration), so the bare name recurses forever and
+         the rAF guard swallows it: the blank-board bug of 12:50 */
+    }
     function lcm(a, b) { let x = Math.max(a, b); while (x % a || x % b) x++; return x; }
 
     /* ---------- state ---------- */
@@ -343,6 +379,7 @@
     let dragging = false;
     let touchDrag = false;         // finger drags lift the piece above
     let shakeTgt = null, shakeT = 0;  // {sn, i} — the refused bead
+    let pieceWrong = 0;   // refusals since the piece in hand spawned
     let flashTgt = null, flashT = 0;
     let gaze = 0, nextBlinkAt = 0, blinkT0 = -1;
     let hasInteracted = false;
@@ -353,6 +390,8 @@
     let lastAct = 0;             // last touch — a still patch wriggles
     let misses = 0;
     let hesits = 0;            // pieces left waiting past HESITATE_SECS
+    let roundEv = {};          // per-table placement intervals this round —
+                               // the verdict's raw evidence (invisible pass)
     let poseSeed = 0;            // seed of the dealt pose — shareable
     let cheerT = 0;              // when the celebration began
     let winAct = 'wink';         // this completion's closing expression
@@ -423,24 +462,24 @@
        ×2 at first; every completion earns the next numeral into the
        row, revealed as the snake arrives home. Unearned stations are
        simply absent — never padlocked, never grey */
-    const UNLOCK_KEY = 'snakePuzzleUnlocked';
+    /* the session unlock economy is retired (Roger 2026-12-08 — it
+       dealt out new tables underneath the three-table offer). The rail
+       is exactly the guest record's offer: the active three plus
+       graduated tables, unlocking never blocks. `unlocked` remains as
+       the name the rest of the file reads, but it is a mirror of
+       avail(), re-synced at boot and after every completion. */
     let unlocked = [];
-    try {
-      unlocked = JSON.parse(sessionStorage.getItem(UNLOCK_KEY)) || [];
-    } catch (e) {}
-    if (!unlocked.length) unlocked = [2];
+    function syncUnlocked() {
+      if (window.UWG) {
+        const av = UWG.avail();
+        unlocked = [...av.active, ...av.topped];
+      } else unlocked = [2, 5, 10];   /* fail closed — cold start, not the whole school */
+    }
+    syncUnlocked();
     if (qs.has('t') && !unlocked.includes(+qs.get('t')))
       unlocked.push(+qs.get('t'));
     function grantUnlock() {
-      const fr = Math.max(...unlocked);
-      if (fr < 12 && !unlocked.includes(fr + 1)) {
-        unlocked.push(fr + 1);
-        try {
-          sessionStorage.setItem(UNLOCK_KEY, JSON.stringify(unlocked));
-        } catch (e) {}
-        return fr + 1;
-      }
-      return 0;
+      return 0;   // growth now comes only from clears at the summit
     }
     let pendingReveal = 0;      // a table earned this round, awaiting
     let revealT = null;         // {t, t0} — its arrival animation
@@ -603,7 +642,26 @@
         while (out.length < fixed && pool.length) out.push(take(any(pool)));
         return out;
       }
-      const r = LADDER[Math.min(rung, LADDER.length - 1)];
+      const r = Object.assign({}, LADDER[Math.min(rung, LADDER.length - 1)]);
+      /* ---- the evidence consults (invisible) ---- */
+      const rec = window.UWG && UWG.load().tables[table];
+      const lv = rec && rec.lastVerdict;
+      const st = window.UWG ? UWG.factStates(table) : {};
+      /* facts needing attention: silent (too few readings) or slowest
+         (consistently slow) — blanks over-serve them, which gathers
+         evidence exactly where missing AND practises where needed */
+      const needy = Object.keys(st)
+        .filter(m => st[m].state === 'silent' || st[m].state === 'slowest')
+        .map(Number);
+      /* every unmeasured multiplicand is needy too — absence of a
+         record entry means no evidence at all */
+      for (let i = 2; i < N; i++) if (!(i in st) && !needy.includes(i)) needy.push(i);
+      if (lv && lv.reading === 'struggle' && r.run > 1) {
+        /* support reshapes placement, never count: same blanks, spread */
+        r.run = Math.min(r.run, STRUGGLE_MAXRUN);
+        if (r.run <= 1) r.run = 0;   // the spread logic below already
+                                     // keeps single blanks apart
+      }
       if (r.run > 1) {
         const last = N - r.run;
         const lo = Math.random() < r.big ? Math.min(Math.max(2, BIG_FROM), last) : 2;
@@ -618,8 +676,14 @@
           ? pool.filter(i => !out.includes(i - 1) && !out.includes(i + 1))
           : pool;
         if (!free.length) free = pool;
-        const big = free.filter(i => i >= BIG_FROM);
-        out.push(take(any(big.length && Math.random() < r.big ? big : free)));
+        /* practice weighting: prefer facts needing evidence or practice */
+        const want = free.filter(i => needy.includes(i));
+        if (want.length && Math.random() < PRACTICE_BIAS) free = want;
+        else {
+          const big = free.filter(i => i >= BIG_FROM);
+          if (big.length && Math.random() < r.big) free = big;
+        }
+        out.push(take(any(free)));
       }
       return out;
     }
@@ -683,7 +747,7 @@
       layout();
       spawnNext(SPAWN_DELAY);
       hasInteracted = false;
-      misses = 0; hesits = 0;
+      misses = 0; hesits = 0; roundEv = {};
       state = 'play';
       startT = performance.now();
       lastAct = startT;
@@ -725,8 +789,11 @@
     }
     function syncChips() {
       const pm = partnerMode();
+      const av2 = window.UWG ? UWG.avail() : null;
+      const offer2 = av2 ? [...av2.active, ...av2.topped] : [2, 5, 10];   /* fail closed */
       chipBtns.forEach((b, i) => {
         const t = i + 2, m = MADE_RING > 0 && made.includes(t);
+        b.style.display = offer2 && !offer2.includes(t) ? 'none' : '';
         /* only tables that genuinely cross with the played one are
            offered — e.g. ×7 has partners, ×11 has few (Roger 2026-11-19) */
         b.disabled = pm && !(t !== table && duoOk([table, t]));
@@ -753,8 +820,13 @@
     function stations() {
       const r = headR(), y = bY + bH + (H - (bY + bH)) * 0.52;
       const out = [];
-      for (let t = 2; t <= 12; t++)
-        out.push({ t, x: W * 0.07 + (t - 2) * (W * 0.86 / 10), y, r });
+      const av = window.UWG ? UWG.avail() : null;
+      const offer = av ? [...av.active, ...av.topped]
+        : [2, 5, 10];   /* fail closed */
+      const n = offer.length;
+      offer.forEach((t, i) =>
+        out.push({ t, x: n === 1 ? W / 2
+          : W * 0.07 + i * (W * 0.86 / (n - 1)), y, r }));
       return out;
     }
     /* the path a snake travels: station → its pose's tail, then along
@@ -793,10 +865,13 @@
                                  announcing the duet rung (Roger) */
     function beginEnter() {
       const st = stations();
+      /* stations() is the restricted offer — find by table value,
+         not by index (the ×5-never-came-home bug, 2026-12-09) */
+      const stOf = tv => st.find(o => o.t === tv);
       moves = duoOn
-        ? [{ list: segs,  path: buildPath(segs,  st[table - 2]) },
-           { list: segs2, path: buildPath(segs2, st[table2 - 2]) }]
-        : [{ list: segs, path: buildPath(segs, st[table - 2]) }];
+        ? [{ list: segs,  path: buildPath(segs,  stOf(table)) },
+           { list: segs2, path: buildPath(segs2, stOf(table2)) }]
+        : [{ list: segs, path: buildPath(segs, stOf(table)) }];
       moveMode = 'enter'; moveT0 = performance.now();
       headFade = { t: table, t0: moveT0 };
       if (duoOn) headFade.t2 = table2;
@@ -858,10 +933,11 @@
     }
     function beginLeave() {
       const st = stations();
+      const stOf = tv => st.find(o => o.t === tv);   // as enter — see there
       moves = duoOn
-        ? [{ list: segs,  path: buildPathHome(segs,  st[table - 2]) },
-           { list: segs2, path: buildPathHome(segs2, st[table2 - 2]) }]
-        : [{ list: segs, path: buildPathHome(segs, st[table - 2]) }];
+        ? [{ list: segs,  path: buildPathHome(segs,  stOf(table)) },
+           { list: segs2, path: buildPathHome(segs2, stOf(table2)) }]
+        : [{ list: segs, path: buildPathHome(segs, stOf(table)) }];
       moveMode = 'leave'; moveT0 = performance.now();
       if (ghost) ghost.t1 = moveT0;   // ghost fades out of the way home
       doneBar.classList.remove('show');
@@ -971,7 +1047,7 @@
           if (headFade && (h.t === headFade.t || h.t === headFade.t2))
             ga += 0.5 * Math.max(0, 1 - (now - headFade.t0) / 400);
           numeral('×' + h.t, h.x, h.y, h.r * 0.9,
-            'rgba(120,140,160,' + ga.toFixed(3) + ')');
+            PAL.dash + (ga * .45).toFixed(3) + ')');
           return;
         }
         ctx.globalAlpha = a;
@@ -1112,8 +1188,14 @@
             }
           }));
         }
-        if (performance.now() - spawned.born > HESITATE_SECS * 1000)
-          hesits++;
+        const ms = performance.now() - spawned.born;
+        if (ms > HESITATE_SECS * 1000) hesits++;
+        if (window.UWG) {
+          const ts = duoOn && spawned.sn === 1 ? table2 : table;
+          UWG.fact(ts, spawned.value / ts, ms, pieceWrong);
+          (roundEv[ts] = roundEv[ts] || []).push(ms);
+        }
+        pieceWrong = 0;
         spawnNext(SPAWN_NEXT);
         if (!spawned) finish();
       } else if (hit) {
@@ -1121,6 +1203,7 @@
         shakeTgt = { sn: hitSn, i: hitI }; shakeT = performance.now();
         flashTgt = { sn: hitSn, i: hitI }; flashT = performance.now();
         misses++;
+        pieceWrong++;
         homeSpawn(true);
       } else {
         homeSpawn(true); // dropped on empty ground: quietly goes home
@@ -1146,6 +1229,20 @@
          reveal plays when the snake arrives home */
       pendingReveal = grantUnlock();
       UW.completed('puzzle', duoOn ? [table, table2] : [table]);
+      if (window.UWG) {
+        /* the round verdict rides into the record — computed, never
+           shown to the child. In duo the refusal count is shared
+           between the tables (first-pass imprecision, noted) */
+        const substantial = blanks.length >= MIN_BLANKS_CLEAR;
+        const v1 = UWG.verdict(table, roundEv[table] || [], misses, false);
+        UWG.run(table, { clear: misses === 0 && (duoOn || substantial),
+          game: 'puzzle', verdict: v1 });
+        if (duoOn) {
+          const v2 = UWG.verdict(table2, roundEv[table2] || [], misses, false);
+          UWG.run(table2, { clear: misses === 0, game: 'puzzle', verdict: v2 });
+        }
+      }
+      syncUnlocked();
       doneMs = Math.round(performance.now() - startT);
       cheerT = performance.now();
       /* the close of the celebration varies: one action from the
@@ -1263,9 +1360,9 @@
       if (demo) stepDemo(now);
       if (state === 'choose') {
         // the rail offers the next round — no snake until one is picked
-        ctx.fillStyle = '#101418';
+        ctx.fillStyle = PAL.page;
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = 'rgba(120,140,160,.45)';
+        ctx.fillStyle = PAL.inkSoft;
         ctx.font = '15px Andika, -apple-system, system-ui, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(partnerMode() ? 'pick a partner'
@@ -1298,7 +1395,7 @@
       const wk = (el - WINK_AT) / HouseSnake.FACES[winAct].dur;
       const fac = wk >= 0 && wk <= 1
         ? HouseSnake.FACES[winAct].f(wk) : { l: 1, r: 1 };
-      ctx.fillStyle = '#101418';
+      ctx.fillStyle = PAL.page;
       ctx.fillRect(0, 0, W, H);
       /* the rail stays home while a snake is out — heads dimmed, the
          out station keeping its ghost numeral */
@@ -1360,12 +1457,12 @@
           ctx.beginPath();
           gl.forEach((s, i) => i ? ctx.lineTo(s.x, s.y)
             : ctx.moveTo(s.x, s.y));
-          ctx.strokeStyle = 'rgba(150,170,190,.8)';
+          ctx.strokeStyle = PAL.inkSoft;
           ctx.lineWidth = 3; ctx.stroke();
           for (let i = gl.length - 1; i >= 0; i--) {
             const s = gl[i], r = segD / 2;
             ctx.beginPath(); ctx.arc(s.x, s.y, r, 0, 7);
-            ctx.fillStyle = 'rgba(150,170,190,.9)'; ctx.fill();
+            ctx.fillStyle = PAL.ink; ctx.fill();
             if (i === 0) {
               /* a face for the ghost — eyes on its mirrored heading */
               const n = gl[1],
@@ -1377,7 +1474,7 @@
                 ctx.arc(s.x + ex * r * 0.38 + px * side * r * 0.36,
                   s.y + ey * r * 0.38 + py * side * r * 0.36,
                   r * 0.16, 0, 7);
-                ctx.fillStyle = '#101418'; ctx.fill();
+                ctx.fillStyle = PAL.page; ctx.fill();
               });
             }
           }
@@ -1438,14 +1535,14 @@
             ctx.rect(cx - rr, cy - rr, rr, rr * 2); ctx.clip();
             ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7);
             ctx.fillStyle = af ? tableColour(table)
-              : 'rgba(20,28,36,.9)'; ctx.fill();
+              : PAL.chip; ctx.fill();
             ctx.restore();
             ctx.save();
             ctx.beginPath();
             ctx.rect(cx, cy - rr, rr, rr * 2); ctx.clip();
             ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7);
             ctx.fillStyle = bf ? tableColour(table2)
-              : 'rgba(20,28,36,.9)'; ctx.fill();
+              : PAL.chip; ctx.fill();
             ctx.restore();
             if (!af || !bf) {
               ctx.setLineDash([5, 4]); ctx.lineWidth = 2;
@@ -1466,10 +1563,10 @@
               ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
               ctx.stroke();
             }
-            numeral(s.expected, cx, cy, segD * 0.34, '#fff');
+            numeral(s.expected, cx, cy, segD * 0.34, segInk(sn.tbl));
           } else if (s.blank) {
             ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7);
-            ctx.fillStyle = 'rgba(20,28,36,.9)'; ctx.fill();
+            ctx.fillStyle = PAL.chip; ctx.fill();
             ctx.setLineDash([5, 4]);
             ctx.lineWidth = 2;
             if (duoOn && sn.sn === 0 && i === xA) {
@@ -1500,7 +1597,7 @@
               ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
               ctx.stroke();
             }
-            numeral(s.expected, cx, cy, segD * 0.34, '#fff');
+            numeral(s.expected, cx, cy, segD * 0.34, segInk(sn.tbl));
           }
           if (flashTgt && flashTgt.sn === sn.sn && flashTgt.i === i) {
             const t = (now - flashT) / 1000;
@@ -1516,24 +1613,22 @@
         }
       });
 
-      /* quiet hint: after a long still patch the piece's true home
-         beads breathe softly in their colour — discovery, not
-         instruction (Roger 2026-11-19) */
+      /* quiet hint: after a long still patch the home socket's own
+         background washes silver-grey — the refusal's sibling in form,
+         silver where refusals are amber (Roger 2026-12-09) */
       if (state === 'play' && spawned && now >= spawned.born &&
           !dragging && idleAge > HINT_IDLE) {
-        const pulse = 0.5 + 0.5 * Math.sin(now / 1000 * 3);
-        ctx.lineWidth = 2.5;
+        const pulse = 0.5 + 0.5 * Math.sin(now / 1000 * 1.6);
         const hunt = (L, wb, snI) => L.forEach((s, i) => {
           if (i === 0 || !s.blank || s.expected !== spawned.value) return;
           if (spawned.sn >= 0 && snI !== spawned.sn) return;
           const x = s.x + (wb ? wb[i].x : 0),
             y = s.y + (wb ? wb[i].y : 0);
           ctx.beginPath();
-          ctx.arc(x, y, segD * (0.62 + 0.10 * pulse), 0, 7);
-          ctx.strokeStyle = 'hsla(' +
-            ((snI ? table2 : table) * 31 + 200) % 360 +
-            ',70%,60%,' + (0.15 + 0.35 * pulse) + ')';
-          ctx.stroke();
+          ctx.arc(x, y, segD * 0.62, 0, 7);
+          ctx.fillStyle = 'hsla(' + HINT_HUE + ',' + HINT_LIGHT + '%,' +
+            (0.08 + 0.20 * pulse) + ')';
+          ctx.fill();
         });
         hunt(segs, wob, 0);
         if (duoOn) hunt(segs2, wob2, 1);
@@ -1662,7 +1757,12 @@
       ctx.fillStyle = sFill; ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.stroke();
-      if (sc > 0.2) numeral(spawned.value, x, y, segD * 0.34 * sc, '#fff');
+      /* ink mirrors the fill's ownership logic — the bare ternary
+         misreads in single-table mode (spawned.sn is -1, truthy, so
+         the ink came from an undefined table2 and fell back to rod 1) */
+      if (sc > 0.2) numeral(spawned.value, x, y, segD * 0.34 * sc,
+        own ? segInk(spawned.sn ? table2 : table)
+          : duo ? '#fff' : segInk(table));
       ctx.globalAlpha = 1;
     }
 
@@ -1775,7 +1875,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=27"></script>
+  <script src="nav.js?v=33"></script>
 </body>
 
 </html>

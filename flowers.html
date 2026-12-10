@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="gate.js?v=3"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#101418">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Flowers — Any Number of Times</title>
+  <meta name="description" content="Compost, seed, water, petals, meadow.">
+  <style>
+    html, body {
+      margin: 0; padding: 0; height: 100%; overflow: hidden;
+      background: #101418; touch-action: none;
+      -webkit-user-select: none; user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+    canvas { display: block; position: fixed; inset: 0; touch-action: none; }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+
+<body>
+  <canvas id="c"></canvas>
+  <script>
+    'use strict';
+    /* flowers — first audition of the inclusive reward grammar
+       (Roger 2026-12-06). Compost and water are always available;
+       petals stand in for substantial completed tasks. The child
+       assembles the flower, lifts it out of the pot, chooses a place
+       in the meadow, and the planted flower remains as the record.
+       No numerals in the flower centre yet: the petals are table
+       colours because a flower may gather achievements across tables. */
+
+    /* ---------- tunables ---------- */
+    const PETAL_N = 5;          // petals per flower in this audition
+    const MEADOW_F = 0.56;      // meadow height as a fraction of screen
+    const FLY_S = 0.62;         // small-object visible transport
+    const FLOWER_FLY_S = 1.25;  // planting journey
+    const WATER_S = 1.25;       // watering-can pour
+    const RESET_HOLD = 1.15;    // pause after planting before a fresh pot
+    const AMBER = '#e0a53a';
+
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    const Q = new URLSearchParams(location.search);
+    let W = 0, H = 0, DPR = 1, meadowH = 0;
+    let glowT = 0, last = performance.now();
+    let down = null, booted = false;
+
+    let phase = 0;       // 0 compost, 1 seed, 2 water, 3 petals, 4 grown,
+                         // 5 lifting, 6 choose place, 7 planting, 8 pause
+    let compost = 0;     // 0..1 visible fill
+    let seedIn = false;
+    let sprout = 0;      // 0..1 stem growth after watering
+    let watering = null;
+    let liftT = 0, bloomT = 0, resetT = 0;
+    let petals = [];
+    let flyers = [];
+    let droplets = [];
+    let planted = [];
+    let flowerSerial = 0;
+
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const ease = t => t * t * (3 - 2 * t);
+    const tableCol = t => 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+
+    function loadPlanted() {
+      try {
+        if (Q.has('fresh')) localStorage.removeItem('flowers-meadow-v1');
+        const raw = localStorage.getItem('flowers-meadow-v1');
+        const arr = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(arr)) planted = arr.filter(p => p && Number.isFinite(p.spot));
+      } catch (e) { planted = []; }
+      flowerSerial = planted.length;
+    }
+    function savePlanted() {
+      try { localStorage.setItem('flowers-meadow-v1', JSON.stringify(planted)); } catch (e) {}
+    }
+
+    function u() { return clamp(Math.min(W / 760, H / 650), 0.72, 1.18); }
+    function potPos() {
+      const s = u();
+      return { x: W * 0.62, y: H - 92 * s, s };
+    }
+    function compostPos() {
+      const s = u();
+      return { x: W * 0.13, y: H - 103 * s, s };
+    }
+    function seedPos() {
+      const s = u();
+      return { x: W * 0.31, y: H - 74 * s, s };
+    }
+    function waterPos() {
+      const s = u();
+      return { x: W * 0.80, y: H - 105 * s, s };
+    }
+    function petalHome(i) {
+      const s = u();
+      return { x: W * (0.115 + i * 0.083),
+               y: meadowH + 43 * s + (i % 2) * 5 * s, s };
+    }
+    function meadowSpots() {
+      const rows = [
+        { n: 4, y: 0.68, s: 0.43, off: 0.04 },
+        { n: 5, y: 0.80, s: 0.63, off: 0.00 },
+        { n: 4, y: 0.91, s: 0.86, off: 0.07 }
+      ];
+      const out = [];
+      rows.forEach((row, r) => {
+        for (let i = 0; i < row.n; i++) {
+          const f = row.n === 1 ? 0.5 : i / (row.n - 1);
+          const x = W * (0.12 + row.off + (0.72 - row.off * 2) * f);
+          const curve = Math.sin(f * Math.PI) * meadowH * 0.035;
+          out.push({ x, y: meadowH * row.y + curve, s: row.s * u(), row: r, ix: out.length });
+        }
+      });
+      return out;
+    }
+    function flowerBase() {
+      const p = potPos();
+      return { x: p.x, y: p.y - 7 * p.s, s: p.s };
+    }
+    function flowerHeadAt(base) {
+      return { x: base.x, y: base.y - 105 * base.s * Math.max(0.18, sprout) };
+    }
+    function allPetalsAttached() {
+      return petals.length === PETAL_N && petals.every(p => p.attached);
+    }
+    function petalTables() {
+      return petals.map(p => p.table);
+    }
+    function makePetals() {
+      const cycles = [
+        [2, 3, 5, 7, 9], [4, 6, 8, 10, 11], [2, 4, 6, 8, 12],
+        [3, 5, 7, 10, 12], [2, 5, 6, 9, 11]
+      ];
+      const tables = cycles[flowerSerial % cycles.length];
+      petals = tables.map((table, i) => ({
+        table, col: tableCol(table), angle: -Math.PI / 2 + i * Math.PI * 2 / PETAL_N,
+        attached: false, pop: 0
+      }));
+    }
+    function resetFlower() {
+      phase = 0; compost = 0; seedIn = false; sprout = 0;
+      watering = null; liftT = 0; bloomT = 0; resetT = 0;
+      droplets = []; flyers = flyers.filter(f => f.type === 'flower');
+      makePetals();
+    }
+
+    function addFlyer(type, obj, sx, sy, tx, ty, dur, arc, done) {
+      flyers.push({ type, obj, sx, sy, tx, ty, x: sx, y: sy, t: 0,
+                    dur, arc, done });
+    }
+    function pulse(x, y, r, strength) {
+      const pl = 0.5 + 0.5 * Math.sin(glowT * 2.6);
+      ctx.strokeStyle = 'rgba(224,165,58,' + ((strength || 0.55) + 0.3 * pl) + ')';
+      ctx.lineWidth = 2.5 * u();
+      ctx.beginPath(); ctx.arc(x, y, r + pl * 4 * u(), 0, Math.PI * 2); ctx.stroke();
+    }
+
+    /* ---------- drawing ---------- */
+    function drawBackground() {
+      const sky = ctx.createLinearGradient(0, 0, 0, meadowH);
+      sky.addColorStop(0, '#dceef7'); sky.addColorStop(1, '#c5dfcf');
+      ctx.fillStyle = sky; ctx.fillRect(0, 0, W, meadowH + 1);
+      ctx.fillStyle = '#9ec783';
+      ctx.beginPath(); ctx.ellipse(W * 0.18, meadowH + 25, W * 0.55, meadowH * 0.42, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#83b86d';
+      ctx.beginPath(); ctx.ellipse(W * 0.78, meadowH + 30, W * 0.58, meadowH * 0.45, 0, 0, 7); ctx.fill();
+      ctx.fillStyle = '#6fa95f'; ctx.fillRect(0, meadowH * 0.72, W, meadowH * 0.28 + 1);
+      ctx.fillStyle = '#5b4636'; ctx.fillRect(0, meadowH, W, H - meadowH);
+      ctx.fillStyle = 'rgba(0,0,0,.18)'; ctx.fillRect(0, meadowH, W, 8);
+      ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 1;
+      for (let y = meadowH + 34; y < H; y += 34) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+      }
+    }
+    function drawPetalShape(x, y, angle, s, col, alpha) {
+      ctx.save();
+      ctx.globalAlpha = alpha == null ? 1 : alpha;
+      ctx.translate(x, y); ctx.rotate(angle);
+      ctx.fillStyle = col;
+      ctx.strokeStyle = 'rgba(16,20,24,.28)'; ctx.lineWidth = 1.2 * s;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-9 * s, -6 * s, -10 * s, -21 * s, 0, -30 * s);
+      ctx.bezierCurveTo(10 * s, -21 * s, 9 * s, -6 * s, 0, 0);
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
+    function drawPlant(x, yBase, s, tables, complete, budOnly) {
+      const headY = yBase - 105 * s;
+      ctx.strokeStyle = '#2d7c4e'; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, yBase); ctx.quadraticCurveTo(x - 6 * s, yBase - 48 * s, x, headY); ctx.stroke();
+      ctx.fillStyle = '#3d9660';
+      ctx.beginPath(); ctx.ellipse(x - 13 * s, yBase - 47 * s, 15 * s, 6 * s, -0.55, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + 13 * s, yBase - 66 * s, 15 * s, 6 * s, 0.55, 0, 7); ctx.fill();
+      if (!budOnly) {
+        tables.forEach((t, i) => {
+          const a = -Math.PI / 2 + i * Math.PI * 2 / PETAL_N;
+          drawPetalShape(x + Math.cos(a) * 4 * s, headY + Math.sin(a) * 4 * s,
+                         a + Math.PI / 2, s, tableCol(t));
+        });
+      }
+      ctx.fillStyle = complete ? '#d99a35' : '#6b8c42';
+      ctx.strokeStyle = 'rgba(16,20,24,.35)'; ctx.lineWidth = 1.5 * s;
+      ctx.beginPath(); ctx.arc(x, headY, (complete ? 13 : 9) * s, 0, 7);
+      ctx.fill(); ctx.stroke();
+    }
+    function drawPot() {
+      const p = potPos(), s = p.s;
+      ctx.fillStyle = '#a65f3f';
+      ctx.beginPath();
+      ctx.moveTo(p.x - 48 * s, p.y); ctx.lineTo(p.x + 48 * s, p.y);
+      ctx.lineTo(p.x + 36 * s, p.y + 72 * s); ctx.lineTo(p.x - 36 * s, p.y + 72 * s);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#c27852';
+      ctx.beginPath(); ctx.roundRect(p.x - 55 * s, p.y - 12 * s, 110 * s, 20 * s, 6 * s); ctx.fill();
+      if (compost > 0) {
+        ctx.fillStyle = '#3a271e';
+        ctx.beginPath(); ctx.ellipse(p.x, p.y - 3 * s, 45 * s * compost, 9 * s * compost, 0, 0, 7); ctx.fill();
+      }
+      if (seedIn && sprout < 0.15) {
+        ctx.fillStyle = '#c49a55';
+        ctx.beginPath(); ctx.ellipse(p.x + 5 * s, p.y - 7 * s, 5 * s, 7 * s, 0.4, 0, 7); ctx.fill();
+      }
+      if (sprout > 0) {
+        const base = flowerBase();
+        const grown = phase >= 4;
+        const ss = sprout;
+        ctx.save();
+        ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.clip();
+        if (ss < 1) {
+          const h = 105 * p.s * ss;
+          ctx.strokeStyle = '#2d7c4e'; ctx.lineWidth = 5 * p.s; ctx.lineCap = 'round';
+          ctx.beginPath(); ctx.moveTo(base.x, base.y); ctx.lineTo(base.x, base.y - h); ctx.stroke();
+          ctx.fillStyle = '#6b8c42';
+          ctx.beginPath(); ctx.arc(base.x, base.y - h, 8 * p.s * ss, 0, 7); ctx.fill();
+        } else if (!(phase === 5 || phase === 6 || phase === 7)) {
+          drawGrowingFlower(base.x, base.y, p.s, grown);
+        }
+        ctx.restore();
+      }
+    }
+    function drawGrowingFlower(x, y, s, grown) {
+      const headY = y - 105 * s;
+      ctx.strokeStyle = '#2d7c4e'; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 6 * s, y - 48 * s, x, headY); ctx.stroke();
+      ctx.fillStyle = '#3d9660';
+      ctx.beginPath(); ctx.ellipse(x - 13 * s, y - 47 * s, 15 * s, 6 * s, -0.55, 0, 7); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(x + 13 * s, y - 66 * s, 15 * s, 6 * s, 0.55, 0, 7); ctx.fill();
+      for (const p of petals) {
+        if (!p.attached) continue;
+        const pop = 1 + p.pop * 0.25;
+        drawPetalShape(x + Math.cos(p.angle) * 4 * s, headY + Math.sin(p.angle) * 4 * s,
+                       p.angle + Math.PI / 2, s * pop, p.col);
+      }
+      const complete = allPetalsAttached();
+      ctx.fillStyle = complete ? '#d99a35' : '#6b8c42';
+      ctx.strokeStyle = 'rgba(16,20,24,.35)'; ctx.lineWidth = 1.5 * s;
+      ctx.beginPath(); ctx.arc(x, headY, (complete ? 13 : 9) * s, 0, 7); ctx.fill(); ctx.stroke();
+      if (grown && phase === 4) pulse(x, headY, 27 * s, 0.35);
+    }
+    function drawCompostBag() {
+      const p = compostPos(), s = p.s;
+      ctx.fillStyle = '#7a5639';
+      ctx.beginPath();
+      ctx.moveTo(p.x - 30 * s, p.y + 34 * s); ctx.lineTo(p.x - 24 * s, p.y - 22 * s);
+      ctx.lineTo(p.x + 23 * s, p.y - 25 * s); ctx.lineTo(p.x + 31 * s, p.y + 34 * s);
+      ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#3a271e';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y - 20 * s, 23 * s, 8 * s, 0, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#3a271e'; ctx.lineWidth = 2 * s;
+      ctx.beginPath(); ctx.moveTo(p.x - 17 * s, p.y + 2 * s); ctx.lineTo(p.x + 17 * s, p.y + 2 * s); ctx.stroke();
+      if (phase === 0) pulse(p.x, p.y, 40 * s);
+    }
+    function drawSeed() {
+      if (seedIn || flyers.some(f => f.type === 'seed')) return;
+      const p = seedPos(), s = p.s;
+      ctx.fillStyle = '#c49a55';
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 7 * s, 10 * s, 0.45, 0, 7); ctx.fill();
+      ctx.strokeStyle = 'rgba(16,20,24,.35)'; ctx.lineWidth = 1.2 * s; ctx.stroke();
+      if (phase === 1) pulse(p.x, p.y, 24 * s);
+    }
+    function drawWaterCan() {
+      const p = waterPos(), s = p.s;
+      const tilt = watering ? Math.sin(Math.min(1, watering.t / WATER_S) * Math.PI) * 0.28 : 0;
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(-tilt);
+      ctx.fillStyle = '#628a9d';
+      ctx.beginPath(); ctx.roundRect(-28 * s, -12 * s, 48 * s, 42 * s, 8 * s); ctx.fill();
+      ctx.strokeStyle = '#416778'; ctx.lineWidth = 5 * s; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(-25 * s, -3 * s); ctx.lineTo(-49 * s, -22 * s); ctx.stroke();
+      ctx.fillStyle = '#416778';
+      ctx.beginPath(); ctx.arc(-51 * s, -24 * s, 6 * s, 0, 7); ctx.fill();
+      ctx.strokeStyle = '#416778'; ctx.lineWidth = 4 * s;
+      ctx.beginPath(); ctx.arc(7 * s, -13 * s, 18 * s, Math.PI * 1.08, Math.PI * 1.9); ctx.stroke();
+      ctx.restore();
+      if (phase === 2) pulse(p.x, p.y, 43 * s);
+    }
+    function drawPetalsTray() {
+      petals.forEach((p, i) => {
+        if (p.attached || flyers.some(f => f.obj === p)) return;
+        const h = petalHome(i);
+        drawPetalShape(h.x, h.y, -0.25 + i * 0.12, u() * 0.9, p.col);
+        if (phase === 3) {
+          const pl = 0.5 + 0.5 * Math.sin(glowT * 2.6 + i * 0.35);
+          ctx.strokeStyle = 'rgba(224,165,58,' + (0.18 + 0.18 * pl) + ')';
+          ctx.lineWidth = 1.8 * u();
+          ctx.beginPath(); ctx.arc(h.x, h.y - 8 * u(), 19 * u(), 0, 7); ctx.stroke();
+        }
+      });
+    }
+    function drawPlanted() {
+      const spots = meadowSpots();
+      for (const fl of planted) {
+        const sp = spots[fl.spot];
+        if (!sp) continue;
+        ctx.fillStyle = '#4a3325';
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2 * sp.s, 13 * sp.s, 5 * sp.s, 0, 0, 7); ctx.fill();
+        drawPlant(sp.x, sp.y, sp.s, fl.tables, true, false);
+      }
+    }
+    function drawSpotChoices() {
+      if (phase !== 6) return;
+      const spots = meadowSpots();
+      const used = new Set(planted.map(p => p.spot));
+      const pl = 0.5 + 0.5 * Math.sin(glowT * 2.6);
+      for (const sp of spots) {
+        if (used.has(sp.ix)) continue;
+        ctx.fillStyle = 'rgba(74,51,37,.78)';
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2 * sp.s, 14 * sp.s, 6 * sp.s, 0, 0, 7); ctx.fill();
+        ctx.strokeStyle = 'rgba(224,165,58,' + (0.28 + 0.32 * pl) + ')';
+        ctx.lineWidth = 2 * sp.s;
+        ctx.beginPath(); ctx.ellipse(sp.x, sp.y + 2 * sp.s, 18 * sp.s, 9 * sp.s, 0, 0, 7); ctx.stroke();
+      }
+    }
+    function drawLiftedFlower() {
+      if (phase !== 5 && phase !== 6) return;
+      const p = potPos(), base = flowerBase();
+      const e = ease(Math.min(1, liftT));
+      const y = base.y - 72 * p.s * e;
+      drawPlant(base.x, y, p.s, petalTables(), true, false);
+    }
+    function drawFlyer(f) {
+      if (f.type === 'compost') {
+        ctx.fillStyle = '#3a271e';
+        ctx.beginPath(); ctx.ellipse(f.x, f.y, 13 * u(), 8 * u(), 0.25, 0, 7); ctx.fill();
+      } else if (f.type === 'seed') {
+        ctx.fillStyle = '#c49a55';
+        ctx.beginPath(); ctx.ellipse(f.x, f.y, 6 * u(), 9 * u(), 0.4, 0, 7); ctx.fill();
+      } else if (f.type === 'petal') {
+        drawPetalShape(f.x, f.y, f.obj.angle + Math.PI / 2, u() * 0.95, f.obj.col);
+      } else if (f.type === 'flower') {
+        drawPlant(f.x, f.y, f.s, f.tables, true, false);
+      }
+    }
+    function drawDroplets() {
+      ctx.fillStyle = 'rgba(95,155,190,.78)';
+      for (const d of droplets) {
+        ctx.beginPath(); ctx.ellipse(d.x, d.y, 2.5 * u(), 5 * u(), 0, 0, 7); ctx.fill();
+      }
+    }
+
+    /* ---------- interaction ---------- */
+    function hit(x, y, p, r) { return Math.hypot(x - p.x, y - p.y) < r; }
+    function refuse() { /* the amber tap ripple is enough at this scale */ }
+    function tap(x, y) {
+      const s = u();
+      if (phase === 0) {
+        const c = compostPos(), pot = potPos();
+        if (hit(x, y, c, 48 * s)) {
+          addFlyer('compost', null, c.x, c.y - 18 * s, pot.x, pot.y - 8 * s,
+                   FLY_S, 70 * s, () => { compost = 1; phase = 1; });
+        } else refuse();
+        return;
+      }
+      if (phase === 1) {
+        const sd = seedPos(), pot = potPos();
+        if (hit(x, y, sd, 30 * s)) {
+          addFlyer('seed', null, sd.x, sd.y, pot.x + 5 * s, pot.y - 7 * s,
+                   FLY_S, 78 * s, () => { seedIn = true; phase = 2; });
+        } else refuse();
+        return;
+      }
+      if (phase === 2) {
+        const w = waterPos();
+        if (hit(x, y, w, 52 * s)) watering = { t: 0, drips: 0 };
+        else refuse();
+        return;
+      }
+      if (phase === 3) {
+        for (let i = 0; i < petals.length; i++) {
+          const p = petals[i], h = petalHome(i);
+          if (!p.attached && !flyers.some(f => f.obj === p) && hit(x, y, { x: h.x, y: h.y - 8 * s }, 28 * s)) {
+            const b = flowerBase(), head = flowerHeadAt(b);
+            const tx = head.x + Math.cos(p.angle) * 4 * b.s;
+            const ty = head.y + Math.sin(p.angle) * 4 * b.s;
+            addFlyer('petal', p, h.x, h.y - 8 * s, tx, ty, FLY_S, 52 * s,
+              () => { p.attached = true; p.pop = 1; });
+            return;
+          }
+        }
+        refuse();
+        return;
+      }
+      if (phase === 4) {
+        const b = flowerBase(), head = flowerHeadAt(b);
+        if (hit(x, y, head, 48 * s) || hit(x, y, { x: b.x, y: b.y - 52 * s }, 34 * s)) {
+          phase = 5; liftT = 0;
+        } else refuse();
+        return;
+      }
+      if (phase === 6) {
+        const spots = meadowSpots();
+        const used = new Set(planted.map(p => p.spot));
+        for (const sp of spots) {
+          if (!used.has(sp.ix) && hit(x, y, sp, 30 * Math.max(0.75, sp.s))) {
+            const b = flowerBase();
+            const startY = b.y - 72 * b.s;
+            const tables = petalTables();
+            phase = 7;
+            addFlyer('flower', null, b.x, startY, sp.x, sp.y,
+                     FLOWER_FLY_S, 90 * s, () => {
+                       planted.push({ spot: sp.ix, tables });
+                       savePlanted();
+                       flowerSerial++;
+                       phase = 8; resetT = 0;
+                     });
+            const fl = flyers[flyers.length - 1];
+            fl.tables = tables;
+            fl.s0 = b.s; fl.s1 = sp.s; fl.s = b.s;
+            return;
+          }
+        }
+        refuse();
+      }
+    }
+    cv.addEventListener('pointerdown', e => {
+      down = { x: e.clientX, y: e.clientY, t: performance.now() };
+    });
+    cv.addEventListener('pointerup', e => {
+      if (!down) return;
+      const dx = e.clientX - down.x, dy = e.clientY - down.y;
+      if (performance.now() - down.t < 650 && Math.hypot(dx, dy) < 14) tap(e.clientX, e.clientY);
+      down = null;
+    });
+
+    /* ---------- resize/boot ---------- */
+    function resize() {
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : innerWidth, h = vv ? vv.height : innerHeight;
+      if (w < 60 || h < 60) return;
+      DPR = Math.min(3, devicePixelRatio || 1);
+      cv.width = Math.round(w * DPR); cv.height = Math.round(h * DPR);
+      cv.style.width = w + 'px'; cv.style.height = h + 'px';
+      ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+      W = w; H = h; meadowH = H * MEADOW_F;
+      if (!booted) {
+        booted = true;
+        makePetals();
+        if (Q.has('sprout') || Q.has('grown')) {
+          compost = 1; seedIn = true; sprout = 1;
+          phase = Q.has('grown') ? 4 : 3;
+          if (Q.has('grown')) petals.forEach(p => p.attached = true);
+        }
+      }
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport) visualViewport.addEventListener('resize', resize);
+    loadPlanted();
+    resize();
+
+    if (Q.has('debug')) {
+      window.__fl = () => ({ phase, compost, seedIn, sprout,
+        petals: petals.map((p, i) => ({ table: p.table, attached: p.attached, home: petalHome(i) })),
+        pot: potPos(), compostAt: compostPos(), seedAt: seedPos(), waterAt: waterPos(),
+        spots: meadowSpots(), planted: planted.length, flyers: flyers.map(f => f.type) });
+    }
+
+    /* ---------- loop ---------- */
+    function frame(now) {
+      try {
+        const dt = Math.min(0.05, (now - last) / 1000); last = now;
+        glowT += dt;
+        for (let i = flyers.length - 1; i >= 0; i--) {
+          const f = flyers[i];
+          f.t += dt / f.dur;
+          const e = Math.min(1, f.t), ee = ease(e);
+          f.x = f.sx + (f.tx - f.sx) * ee;
+          f.y = f.sy + (f.ty - f.sy) * ee - Math.sin(e * Math.PI) * f.arc;
+          if (f.type === 'flower') f.s = f.s0 + (f.s1 - f.s0) * ee;
+          if (e >= 1) {
+            flyers.splice(i, 1);
+            if (f.done) f.done();
+          }
+        }
+        for (const p of petals) p.pop = Math.max(0, p.pop - dt / 0.45);
+        if (watering) {
+          watering.t += dt;
+          watering.drips += dt * 24;
+          const wp = waterPos(), pot = potPos();
+          while (watering.drips >= 1) {
+            watering.drips--;
+            droplets.push({ x: wp.x - 49 * u() + (Math.random() - .5) * 8 * u(),
+                            y: wp.y - 20 * u(), vy: 65 + Math.random() * 35,
+                            vx: -285 - Math.random() * 45,
+                            tx: pot.x + (Math.random() - .5) * 28 * u() });
+          }
+          if (watering.t >= WATER_S) { watering = null; phase = 2.5; }
+        }
+        for (const d of droplets) {
+          d.y += d.vy * dt; d.vy += 220 * dt;
+          d.x += d.vx * dt + (d.tx - d.x) * Math.min(1, 0.55 * dt);
+        }
+        const pot = potPos();
+        droplets = droplets.filter(d => d.y < pot.y - 8 * u());
+        if (phase === 2.5) {
+          sprout = Math.min(1, sprout + dt / 1.45);
+          if (sprout >= 1) phase = 3;
+        }
+        if (phase === 3 && allPetalsAttached()) {
+          bloomT += dt;
+          if (bloomT > 0.5) phase = 4;
+        }
+        if (phase === 5) {
+          liftT += dt / 0.65;
+          if (liftT >= 1) { liftT = 1; phase = 6; }
+        }
+        if (phase === 8) {
+          resetT += dt;
+          if (resetT >= RESET_HOLD) resetFlower();
+        }
+
+        drawBackground();
+        drawPlanted();
+        drawSpotChoices();
+        drawCompostBag();
+        drawSeed();
+        drawWaterCan();
+        drawPot();
+        drawLiftedFlower();
+        drawPetalsTray();
+        drawDroplets();
+        for (const f of flyers) drawFlyer(f);
+      } catch (err) { /* one bad frame must not kill the loop */ }
+      requestAnimationFrame(frame);
+    }
+    requestAnimationFrame(frame);
+  </script>
+</body>
+
+</html>

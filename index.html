@@ -2,7 +2,8 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
+  <script src="palette.js?v=7"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -20,8 +21,8 @@
       margin: 0;
       padding: 0;
       min-height: 100%;
-      background: #101418;
-      color: #cfd8e0;
+      background: var(--pal-page);
+      color: var(--pal-ink);
       font-family: Andika, -apple-system, system-ui, sans-serif;
       -webkit-user-select: none;
       user-select: none;
@@ -52,13 +53,13 @@
       height: 38px;
       padding: 0 12px;
       border-radius: 10px;
-      border: 1px solid #2a3540;
-      background: rgba(20, 26, 33, 0.85);
+      border: 1px solid var(--pal-bookEdge);
+      background: var(--pal-bookBg);
       display: flex;
       align-items: center;
       gap: 8px;
       text-decoration: none;
-      color: #aab8c4;
+      color: var(--pal-inkMid)
       font-size: 13px;
       flex: none;
     }
@@ -66,7 +67,7 @@
     .booklink svg {
       width: 20px;
       height: 20px;
-      stroke: #aab8c4;
+      stroke: var(--pal-inkMid)
     }
 
     /* ============ END OF INTRO ============ */
@@ -81,9 +82,9 @@
       display: block;
       padding: 0;
       border-radius: 14px;
-      background: #1a2430;
-      border: 1px solid #2c3e50;
-      color: #cfd8e0;
+      background: var(--pal-surf);
+      border: 1px solid var(--pal-surfEdge);
+      color: var(--pal-ink);
       text-decoration: none;
       transition: border-color .8s ease, box-shadow .8s ease;
     }
@@ -105,7 +106,7 @@
       gap: 7px;
       padding: 4px 9px;
       border-radius: 8px;
-      background: rgba(16, 20, 24, .55);
+      background: var(--pal-headChip);
     }
 
     .tile.flat .head {
@@ -152,7 +153,7 @@
       aspect-ratio: 3 / 4;
       max-height: 26vh;   /* all six cards visible without scrolling */
       border-radius: 10px;
-      background: #101418;
+      background: var(--pal-page);
       overflow: hidden;
       position: relative;
       display: flex;
@@ -193,8 +194,8 @@
        dissolve, not a cut (Roger, 2026-11-17) */
 
     .tile.lit {
-      border-color: #3d5f84;
-      box-shadow: 0 0 14px rgba(77, 163, 255, .08);
+      border-color: var(--pal-litEdge);
+      box-shadow: 0 0 14px var(--pal-litGlow);
     }
 
     /* the veil: a short introduction over the whole page on first
@@ -203,7 +204,7 @@
       position: fixed;
       inset: 0;
       z-index: 100;
-      background: rgba(16, 20, 24, .94);
+      background: var(--pal-veil);
       display: flex;
       align-items: center;
       justify-content: center;
@@ -225,7 +226,7 @@
 
     #veil .vs {
       font-size: 16px;
-      color: #aab8c4;
+      color: var(--pal-inkMid)
       line-height: 1.6;
       padding: 0 32px;
     }
@@ -237,9 +238,9 @@
       max-width: 260px;
       padding: 8px 12px;
       border-radius: 10px;
-      background: #243244;
-      border: 1px solid #3a4a58;
-      color: #cfd8e0;
+      background: var(--pal-surfHi);
+      border: 1px solid var(--pal-tipEdge);
+      color: var(--pal-ink);
       font-size: 13px;
       line-height: 1.4;
       pointer-events: none;
@@ -253,7 +254,7 @@
       margin: 0 auto;
       padding: 0 24px 40px;
       font-size: 14px;
-      color: #5f6e7c;
+      color: var(--pal-trayText);
       line-height: 1.6;
     }
 
@@ -266,8 +267,8 @@
     }
 
     @keyframes ripple {
-      0%, 28%, 100% { transform: none; color: #5f6e7c; }
-      14% { transform: translateY(-0.4em) scale(1.18); color: #cfd8e0; }
+      0%, 28%, 100% { transform: none; color: var(--pal-trayText); }
+      14% { transform: translateY(-0.4em) scale(1.18); color: var(--pal-ink); }
     }
 
     @media (prefers-reduced-motion: reduce) {

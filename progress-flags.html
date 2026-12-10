@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="palette.js?v=7"></script>
+  <script src="guest.js?v=6"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>Progress flags — curtain call mock</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #fff;
+                 font-family: Andika, -apple-system, system-ui, sans-serif; }
+    canvas { display: block; }
+  </style>
+  <link rel="stylesheet" href="fonts/andika.css">
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+'use strict';
+/* progress-flags — the REAL overlay (Roger 2026-12-08): the company
+   is the guest record. Only tables in use have poles ("flag poles
+   appear on demand after first use"), standing in numerical order,
+   evenly spaced, closing ranks. Height is the quiet measure: clear
+   rounds alone raise the flag, CLEARS_FOR_TOP of them to the summit.
+   ?demo runs the old curtain-call mock for reference. */
+
+/* tunables */
+const POLE_H = 190;
+const FLAG_W = 84, FLAG_H = 54;
+const SWAY = 4;
+const REVEAL_S = 0.9, BOW_S = 1.6, JOIN_S = 1.4, HOLD_S = 0.7;
+const BOW_TILT = 0.16;          // radians of the bow
+const CENTRE_SC = 1.15;         // newcomers stand a touch closer
+
+const canvas = document.getElementById('c');
+const ctx = canvas.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+function resize() {
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = window.innerWidth; H = window.innerHeight;
+  canvas.width = W * DPR; canvas.height = H * DPR;
+  canvas.style.width = W + 'px'; canvas.style.height = H + 'px';
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+}
+window.addEventListener('resize', resize);
+resize();
+
+const DEMO_MODE = /[?&]demo/.test(location.search);
+/* ?seed=2:5,10:2 — testing helper: plant a synthetic guest record
+   (table:clears) before the company is read */
+const SEED = /[?&]seed=([^&]+)/.exec(location.search || '');
+if (SEED && window.UWG) {
+  SEED[1].split(',').forEach(pair => {
+    const [t, c] = pair.split(':').map(Number);
+    /* alternate games so the breadth rule is satisfied in seed data */
+    for (let i = 0; i < (c || 1); i++)
+      UWG.run(t, { clear: true, game: i % 2 ? 'puzzle' : 'tilt' });
+    /* synthetic fluency evidence so the jigsaw shows: most facts
+       fluent around 2s, ×7 dragging at 4s */
+    for (let m = 1; m <= 12; m++) {
+      const ms = m === 7 ? 4200 : 1600 + m * 60;
+      for (let r = 0; r < 5; r++) UWG.fact(t, m, ms + r * 40, 0);
+    }
+  });
+}
+const DEMO = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
+const heights = {}; const shown = {};
+const company = [];
+if (window.UWG && !DEMO_MODE) {
+  /* only tables in use show — first use plants the pole */
+  const rec = UWG.load().tables;
+  Object.keys(rec).map(Number)
+    .filter(t => (rec[t].runs || 0) > 0)
+    .sort((a, b) => a - b)
+    .forEach(t => {
+      heights[t] = Math.max(0.04, UWG.height(t));
+      shown[t] = 0.04;   // flags ease up to their height on arrival
+      company.push({ table: t, cx: 0 });
+    });
+} else {
+  heights[2] = 0.9; heights[5] = 0.45;
+  shown[2] = 0.9; shown[5] = 0.45;
+  company.push({ table: 2, cx: 0 }, { table: 5, cx: 0 });
+}
+let newcomer = null;   // {table, phase, t, sx (join start x)}
+let demoIx = 2;        // next DEMO table to introduce
+let demoTimer = DEMO_MODE ? 2.2 : 1e9;   // real mode: no demo driver
+
+function groundY(x) {
+  const t = x / W;
+  return H * 0.80 - Math.sin(t * Math.PI * 0.9) * H * 0.09 - t * H * 0.03;
+}
+
+/* evenly spaced slots — closing ranks, no gaps */
+function slotX(ix, n) {
+  if (n === 1) return W / 2;
+  return W * 0.08 + (W * 0.84) * ix / (n - 1);
+}
+
+/* ---- the jigsaw readiness cloth (Roger 2026-12-08) ----
+   twelve pieces, one per fact; a piece colours as its fact reads
+   fluent in the guest record. Seams ripple with the cloth. */
+function mixHex(c1, c2, k) {
+  const p = c => /hsl\((\d+),(\d+)%,(\d+)%\)/.exec(c).slice(1).map(Number);
+  const a = p(c1), b = p(c2);
+  return 'hsl(' + Math.round(a[0] + (b[0] - a[0]) * k) + ',' +
+    Math.round(a[1] + (b[1] - a[1]) * k) + '%,' +
+    Math.round(a[2] + (b[2] - a[2]) * k) + '%)';
+}
+const PALE = 'hsl(60,10%,95%)';
+let WARP = null;
+function wp(x, y) { return WARP ? WARP(x, y) : [x, y]; }
+function jedge(x, y, dx, dy, len, tab, k) {
+  const nx = -dy, ny = dx, L = len, d = tab * k;
+  if (!tab) {
+    const [ex, ey] = wp(x + dx * L, y + dy * L);
+    ctx.lineTo(ex, ey); return;
+  }
+  const a = 0.455, b = 0.545;
+  const pt = (along, out) => wp(x + dx * along + nx * out, y + dy * along + ny * out);
+  let q = pt(L * a, 0); ctx.lineTo(q[0], q[1]);
+  const bez = (a1, o1, a2, o2, a3, o3) => {
+    const c1 = pt(a1, o1), c2 = pt(a2, o2), e = pt(a3, o3);
+    ctx.bezierCurveTo(c1[0], c1[1], c2[0], c2[1], e[0], e[1]);
+  };
+  bez(L * a, d * 0.55, L * 0.40, d * 0.9, L * 0.41, d * 1.05);
+  bez(L * 0.42, d * 1.3, L * 0.58, d * 1.3, L * 0.59, d * 1.05);
+  bez(L * 0.60, d * 0.9, L * b, d * 0.55, L * b, 0);
+  q = pt(L, 0); ctx.lineTo(q[0], q[1]);
+}
+function piecePath(x, y, w, h, tabs, k) {
+  ctx.beginPath();
+  const [sx, sy] = wp(x, y);
+  ctx.moveTo(sx, sy);
+  jedge(x, y, 1, 0, w, tabs[0], k);
+  jedge(x + w, y, 0, 1, h, tabs[1], k);
+  jedge(x + w, y + h, -1, 0, w, tabs[2], k);
+  jedge(x, y + h, 0, -1, h, tabs[3], k);
+  ctx.closePath();
+}
+/* fixed seam layout — same puzzle for every flag, the facts differ */
+const JIG = (() => {
+  const cols = 4, rows = 3, pieces = [];
+  for (let m = 1; m <= 12; m++) {
+    const col = (m - 1) % cols, row = Math.floor((m - 1) / cols);
+    const top = row === 0 ? 0 : -pieces[(row - 1) * cols + col].tabs[2];
+    const left = col === 0 ? 0 : -pieces[row * cols + col - 1].tabs[1];
+    const right = col === cols - 1 ? 0 : ((row + col) % 2 ? 1 : -1);
+    const bottom = row === rows - 1 ? 0 : ((row + col) % 2 ? -1 : 1);
+    pieces.push({ col, row, tabs: [top, right, bottom, left] });
+  }
+  return pieces;
+})();
+function factFill(table) {
+  /* binary readiness (Roger 2026-12-10): a piece is filled or it is
+     not — half measures cloud the display. Filled iff the fact reads
+     fluent against the child's own typical AND its median lies inside
+     the absolute ceiling: one rule, countable, child-checkable */
+  const out = new Array(13).fill(0);
+  if (!window.UWG || !UWG.factStates) return out;
+  const st = UWG.factStates(table);
+  for (let m = 1; m <= 12; m++) {
+    const f = st[m];
+    if (f && f.earned) out[m] = 1;
+  }
+  return out;
+}
+
+function drawFlagCloth(x, topY, frac, tc, numeral, t, scale, table) {
+  const fy = topY + (1 - frac) * (POLE_H * scale - FLAG_H * scale - 6) + 4;
+  const fw = FLAG_W * scale, fh = FLAG_H * scale;
+  /* the cloth path, top and bottom edges waving */
+  function clothPath() {
+    ctx.beginPath();
+    const segs = 8;
+    for (let s = 0; s <= segs; s++) {
+      const fx = x + (fw * s) / segs;
+      const wave = Math.sin(t * 2.2 + s * 0.9) * SWAY * scale * (s / segs);
+      if (s === 0) ctx.moveTo(fx, fy + wave); else ctx.lineTo(fx, fy + wave);
+    }
+    for (let s = segs; s >= 0; s--) {
+      const fx = x + (fw * s) / segs;
+      const wave = Math.sin(t * 2.2 + s * 0.9 + 0.5) * SWAY * scale * (s / segs);
+      ctx.lineTo(fx, fy + fh + wave);
+    }
+    ctx.closePath();
+  }
+  /* pieces ripple with the cloth — the same wave, interpolated
+     between the edges */
+  WARP = (px, py) => {
+    const fx = Math.max(0, Math.min(1, (px - x) / fw));
+    const fyy = Math.max(0, Math.min(1, (py - fy) / fh));
+    const wt = Math.sin(t * 2.2 + fx * 8 * 0.9) * SWAY * scale * fx;
+    const wb = Math.sin(t * 2.2 + fx * 8 * 0.9 + 0.5) * SWAY * scale * fx;
+    return [px, py + wt + (wb - wt) * fyy];
+  };
+  /* pale base — the unready cloth */
+  clothPath();
+  ctx.fillStyle = PALE; ctx.fill();
+  /* the jigsaw: pieces colour as their facts read fluent */
+  const fill = factFill(table);
+  const cols = 4, rows = 3, cw = fw / cols, ch = fh / rows;
+  const k = Math.min(cw, ch) * 0.20;
+  JIG.forEach((pc, i) => {
+    if (!fill[i + 1]) return;
+    piecePath(x + pc.col * cw, fy + pc.row * ch, cw, ch, pc.tabs, k);
+    ctx.fillStyle = tc.a;
+    ctx.fill();
+  });
+  /* seams + outline */
+  JIG.forEach(pc => {
+    piecePath(x + pc.col * cw, fy + pc.row * ch, cw, ch, pc.tabs, k);
+    ctx.strokeStyle = 'rgba(30,38,46,.22)'; ctx.lineWidth = 0.7 * scale;
+    ctx.stroke();
+  });
+  WARP = null;
+  clothPath();
+  ctx.strokeStyle = tc.edge; ctx.lineWidth = 1.5; ctx.stroke();
+  ctx.fillStyle = tc.edge;
+  ctx.font = '700 ' + Math.round(13 * scale) + 'px Andika, sans-serif';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('×' + numeral, x + 14 * scale, fy + fh / 2 + 1);
+}
+
+function drawPoleAt(x, gy, scale, frac, tc, table, t, tilt, alpha) {
+  /* one rotated frame about the base: pole and cloth bow together */
+  ctx.save();
+  ctx.globalAlpha = alpha == null ? 1 : alpha;
+  ctx.translate(x, gy);
+  if (tilt) ctx.rotate(tilt);
+  ctx.translate(-x, -gy);
+  const ph = POLE_H * scale;
+  ctx.strokeStyle = PAL.inkSoft || '#5f6e7a';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x, gy - ph); ctx.stroke();
+  /* the finial tells the summit story: silver-grey and softly pulsing
+     while the skier test awaits (summitReady), table-coloured and
+     still once graduated — the objective confirmation made visible */
+  const ready = window.UWG && UWG.summitReady && UWG.summitReady(table);
+  const grad = window.UWG && UWG.graduated && UWG.graduated(table);
+  if (ready) {
+    const pulse = 0.5 + 0.5 * Math.sin(t * 2.6);
+    ctx.save();
+    ctx.shadowColor = 'hsla(210,8%,62%,0.9)';
+    ctx.shadowBlur = 5 + 6 * pulse;
+    ctx.fillStyle = 'hsla(210,8%,' + (55 + 12 * pulse) + '%,1)';
+    ctx.beginPath(); ctx.arc(x, gy - ph - 2, 3.5, 0, 7); ctx.fill();
+    ctx.restore();
+  } else if (grad) {
+    ctx.fillStyle = tc.a;
+    ctx.beginPath(); ctx.arc(x, gy - ph - 2, 3.5, 0, 7); ctx.fill();
+  } else {
+    ctx.fillStyle = PAL.inkSoft || '#5f6e7a';
+    ctx.beginPath(); ctx.arc(x, gy - ph - 2, 2.5, 0, 7); ctx.fill();
+  }
+  drawFlagCloth(x, gy - ph, frac, tc, table, t, scale, table);
+  ctx.restore();
+}
+
+let start = performance.now(), last = start;
+function frame(now) {
+  const t = (now - start) / 1000;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  ctx.clearRect(0, 0, W, H);
+  ctx.fillStyle = '#f4f3ee'; ctx.fillRect(0, 0, W, H);   // neutral, not winter (Roger)
+  ctx.fillStyle = '#ebe9e0';
+  ctx.beginPath();
+  ctx.moveTo(0, groundY(0));
+  for (let x = 0; x <= W; x += 20) ctx.lineTo(x, groundY(x));
+  ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+
+  if (!company.length && !newcomer) {
+    ctx.fillStyle = PAL.inkSoft || '#5f6e7a';
+    ctx.font = '600 20px Andika, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('Flags appear here when a table is first played.', W / 2, H * 0.4);
+  }
+
+  /* demo driver */
+  if (!newcomer) {
+    demoTimer -= dt;
+    if (DEMO_MODE && demoTimer <= 0 && demoIx < DEMO.length) {
+      newcomer = { table: DEMO[demoIx++], phase: 'reveal', t: 0 };
+      heights[newcomer.table] = 0.04; shown[newcomer.table] = 0.04;
+      /* a company of odd number always has a pole dead centre — the
+         reveal must not superimpose it (Roger): offset when occupied */
+      newcomer.rx = W / 2;
+      if (company.some(p => Math.abs((p.cx || 0) - W / 2) < 50))
+        newcomer.rx = W / 2 + 70;
+    }
+  }
+
+  const n = company.length + (newcomer && newcomer.phase === 'join' ? 1 : 0);
+
+  /* company members ease toward their slots — the shuffle is the easing */
+  company.forEach((p, i0) => {
+    let i = i0;
+    if (newcomer && newcomer.phase === 'join' && p.table > newcomer.table) i++;
+    const tx = slotX(i, Math.max(company.length, n));
+    p.cx = p.cx ? p.cx + (tx - p.cx) * Math.min(1, dt * 2.4) : tx;
+    const table = p.table;
+    shown[table] += (heights[table] - shown[table]) * Math.min(1, dt * 1.6);
+    drawPoleAt(p.cx, groundY(p.cx), 1, Math.max(0.04, shown[table]),
+               tableColour(table), table, t + i * 0.7, 0, 1);
+  });
+
+  /* the ceremony */
+  if (newcomer) {
+    newcomer.t += dt;
+    const tc = tableColour(newcomer.table);
+    if (newcomer.phase === 'reveal') {
+      const a = Math.min(1, newcomer.t / REVEAL_S);
+      drawPoleAt(newcomer.rx, groundY(newcomer.rx) + H * 0.05, CENTRE_SC, 0.04, tc,
+                 newcomer.table, t, 0, a);
+      if (newcomer.t >= REVEAL_S + HOLD_S) {
+        newcomer.phase = 'join'; newcomer.t = 0; newcomer.sx = newcomer.rx;
+      }
+    } else if (newcomer.phase === 'join') {
+      const e = Math.min(1, newcomer.t / JOIN_S);
+      const ee = e * e * (3 - 2 * e);
+      /* takes its place in numerical order — the company shuffles
+         sideways to make room */
+      const ins = company.filter(p => p.table < newcomer.table).length;
+      const tx = slotX(ins, company.length + 1);
+      const x = newcomer.sx + (tx - newcomer.sx) * ee;
+      const sc = CENTRE_SC + (1 - CENTRE_SC) * ee;
+      /* travel in a slight forward arc — a transit alignment with a
+         company pole reads as one pole with two flags (Roger) */
+      const gy = groundY(x) + H * 0.05 * (1 - ee) +
+                 Math.sin(ee * Math.PI) * H * 0.035;
+      drawPoleAt(x, gy, sc, 0.04, tc, newcomer.table, t, 0, 1);
+      if (e >= 1) {
+        company.splice(ins, 0, { table: newcomer.table, cx: tx });
+        newcomer = null; demoTimer = 4.5;
+      }
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* tap a pole to raise its flag a notch; tap elsewhere for the next arrival */
+canvas.addEventListener('pointerdown', e => {
+  let best = null, bd = 1e9;
+  company.forEach((p) => {
+    const d = Math.abs(e.clientX - p.cx);
+    if (d < bd) { bd = d; best = p.table; }
+  });
+  if (best && bd < 45) {
+    if (!DEMO_MODE && window.UWG && UWG.summitReady && UWG.summitReady(best)) {
+      /* the flag at the top with breadth invites the test — a tap
+         accepts. The skier is the fixed instrument: not adaptive,
+         deliberately (the summit rule, wired 2026-12-09) */
+      location.href = 'skier.html?t=' + best + '&eq=1';
+      return;
+    }
+    if (DEMO_MODE) heights[best] = Math.min(1, heights[best] + 0.12);
+  } else if (!newcomer && DEMO_MODE) {
+    demoTimer = 0;
+  }
+});
+</script>
+</body>
+</html>

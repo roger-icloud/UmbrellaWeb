@@ -2,7 +2,8 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
+  <script src="palette.js?v=7"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -52,11 +53,10 @@
 
     /* ---------- tunables ---------- */
     const POLE_X = 0.62;       // pole across the screen
-    const POLE_TOP = 0.12;     // top pulley height (fraction of H)
-    const POLE_BOT = 0.80;     // lower pulley height
-    const GROUND = 0.92;
+    const POLE_TOP = 0.12;     // pulley heights (fraction of the ground
+    const POLE_BOT = 0.80;     // space above the tray)
     const PULLEY_R = 16;       // pulley radius, css px
-    const CORD_OFF = 0.035;    // cord loop half-width (fraction of W)
+    const CORD_R = PULLEY_R + 1;  // halyard loop radius — tight on the rims
     const FLAG_W = 104, FLAG_H = 68;
     const RISE_SECS = 7;       // flag's climb once driven
     const TRAY_H = 96;         // parts shelf at the bottom
@@ -67,6 +67,9 @@
     const FLUTTER = 11;        // flag wave amplitude at the top fan
     const ANCHOR_PULSE = 1.6;  // s per anchor glow cycle
     const RETURN_MS = 600;     // a rejected part glides home
+    const TRANSPORT_PAUSE = 2; // admiration beat before the pole travels
+    const TRANSPORT_SECS = 3;  // visible journey into the middle distance
+    const TRANSPORT_SCALE = 1 / 3;
 
     const cv = document.getElementById('c');
     const ctx = cv.getContext('2d');
@@ -89,6 +92,7 @@
 
     /* ---------- geometry ---------- */
     let px = 0, pTop = 0, pBot = 0, gy = 0, cordX = 0;
+    let figX = 0, figY = 0;   // the green man's tray spot
     const parts = {};          // id -> {x,y,placed,retT,retFrom}
     const ORDER = ['cord', 'flag', 'windmill', 'fanHoist', 'fanTop'];
     const LABEL = {
@@ -102,7 +106,11 @@
         cord: { x: px, y: pBot },                    // the lower pulley
         flag: { x: cordX, y: (pTop + pBot) / 2 },    // the rising run
         windmill: { x: px, y: pBot },
-        fanHoist: { x: px - W * 0.20, y: gy - 46 },  // blows at the mill
+        fanHoist: { x: px - W * 0.20, y: pBot + 4 }, // in line with the
+                                                     // pinwheel (Roger
+                                                     // 2026-12-06) — its
+                                                     // stand reaches the
+                                                     // ground line
         fanTop: { x: px + W * 0.19, y: pTop + 10 },  // blows at the flag
       };
     }
@@ -122,15 +130,20 @@
 
     function layout() {
       px = W * POLE_X;
-      pTop = H * POLE_TOP;
-      pBot = H * POLE_BOT;
-      gy = H * GROUND;
-      cordX = px - W * CORD_OFF;
-      /* tray slots, five parts left to right */
-      const n = ORDER.length, gap = Math.min(120, (W - 60) / n);
+      gy = H - TRAY_H;   // ground meets the tray top — the machine
+                         // never disappears behind the parts shelf
+      pTop = gy * POLE_TOP;
+      pBot = gy * POLE_BOT;
+      cordX = px - CORD_R;
+      /* tray slots: the green man holds slot zero as the machine's
+         permanent GO button — a control, never a placeable part —
+         then the five parts left to right (Roger 2026-12-06) */
+      const n = ORDER.length + 1, gap = Math.min(120, (W - 60) / n);
+      figX = W / 2 + (0 - (n - 1) / 2) * gap;
+      figY = H - TRAY_H / 2 + 22;   // his FEET line — plate hangs below
       ORDER.forEach((id, i) => {
         const p = parts[id];
-        p.home = { x: W / 2 + (i - (n - 1) / 2) * gap, y: H - TRAY_H / 2 };
+        p.home = { x: W / 2 + ((i + 1) - (n - 1) / 2) * gap, y: H - TRAY_H / 2 };
         if (!p.placed && !p.dragging) {
           p.x = p.retT ? p.x : p.home.x;
           p.y = p.retT ? p.y : p.home.y;
@@ -139,24 +152,32 @@
     }
 
     ORDER.forEach(id => parts[id] = {
-      x: 0, y: 0, placed: false, dragging: false, retT: 0, retFrom: null
+      x: 0, y: 0, placed: false, dragging: false, retT: 0, retFrom: null,
+      on: false, spin: 0   // fans sleep until the green man sets them
+                           // in motion (their own switches still work)
     });
 
     /* ---------- machine state ---------- */
-    let riseK = 0;            // 0..1 the flag's climb
-    let starK = 0;            // 0..1 the mark's fade-in at the top
+    let loopK = null;         // 0..1 the flag's place on the halyard loop
+    let markK = 0;            // 0..1 the mark's fade-in at the summit
     let millA = 0;            // windmill angle
-    let fanA = 0;             // fan blade angle
     let touchX = 0;
     let flutterT = 0;
+    let diagDone = false;
+    /* visible transport — in the overlay's record mode the parked
+       machine holds an admiration beat, then the flagpole assembly
+       travels into a middle-distance field. Nothing vanishes:
+       shrinking while moving away is the perspective cue (Roger
+       2026-12-06). */
+    let parkedT = 0;          // summit grace before the journey starts
+    let transport = null;     // {k} while travelling
+    let transported = false;  // planted in the record field
+    const Q = new URLSearchParams(location.search);
+    const RECORD = Q.has('record');
+    const WON = new Set((Q.get('won') || (RECORD ? '2,5' : ''))
+      .split(',').map(s => parseInt(s, 10)).filter(n => n >= 1 && n <= 12));
     const running = () =>
       parts.cord.placed && parts.windmill.placed && parts.fanHoist.placed;
-
-    /* ?flag — diagnostic: machine pre-built, flag up and fluttering */
-    if (new URLSearchParams(location.search).has('flag')) {
-      ORDER.forEach(id => parts[id].placed = true);
-      riseK = 1; starK = 1;
-    }
 
     /* ---------- input ---------- */
     let drag = null, touch = false;
@@ -166,6 +187,19 @@
     }
     cv.addEventListener('pointerdown', e => {
       const p = pt(e);
+      if (transport || transported) return;   // the machine has become a record
+      /* the green man: a tap sets the machine in motion (and back) —
+         he never leaves his tray spot */
+      if (Math.hypot(p.x - figX, p.y - (figY - 23)) < 30) {
+        parts.fanHoist.on = !parts.fanHoist.on; return;
+      }
+      /* a placed fan IS its switch — tap to toggle the wind */
+      for (const fid of ['fanHoist', 'fanTop']) {
+        const s = parts[fid];
+        if (!s.placed) continue;
+        const a = anchorOf(fid);
+        if (Math.hypot(p.x - a.x, p.y - a.y) < 42) { s.on = !s.on; return; }
+      }
       for (const id of ORDER.slice().reverse()) {
         const s = parts[id];
         if (s.placed || Math.hypot(p.x - s.x, p.y - s.y) > 34) continue;
@@ -192,6 +226,8 @@
       const d = Math.hypot(p.x - a.x, dy - a.y);
       if (ready && d < SNAP_R) {
         s.placed = true; s.x = a.x; s.y = a.y;
+        /* the flag joins the halyard where it was hung */
+        if (id === 'flag') loopK = (pBot - a.y) / loopLen();
         return;
       }
       /* a near miss on a foreign anchor earns the amber refusal;
@@ -217,8 +253,8 @@
     function drawPulley(x, y, spin) {
       ctx.save(); ctx.translate(x, y);
       ctx.beginPath(); ctx.arc(0, 0, PULLEY_R, 0, 7);
-      ctx.fillStyle = '#22303c'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#4a5f70'; ctx.stroke();
+      ctx.fillStyle = PAL.hub; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = PAL.rim; ctx.stroke();
       /* spokes show the turn */
       ctx.save(); ctx.rotate(spin);
       ctx.beginPath();
@@ -226,7 +262,7 @@
         ctx.moveTo(0, 0); ctx.lineTo(PULLEY_R - 4, 0);
         ctx.rotate(Math.PI * 2 / 3);
       }
-      ctx.strokeStyle = '#6c8192'; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.strokeStyle = PAL.spoke; ctx.lineWidth = 2.5; ctx.stroke();
       ctx.restore();
       ctx.beginPath(); ctx.arc(0, 0, 4, 0, 7);
       ctx.fillStyle = '#e0a53a'; ctx.fill();
@@ -236,7 +272,7 @@
     function drawCord(tension) {
       /* a thin loop: down one side of both pulleys and back up the
          other — the left run is the flag's rising side */
-      const r = W * CORD_OFF;
+      const r = CORD_R;
       ctx.beginPath();
       ctx.moveTo(px - r, pTop);
       ctx.arc(px, pTop, r, Math.PI, 0, false);
@@ -246,7 +282,7 @@
       ctx.moveTo(px - r, pBot);
       ctx.lineTo(px - r, pTop);
       ctx.lineWidth = 3;
-      ctx.strokeStyle = '#c9b48a';
+      ctx.strokeStyle = PAL.rope;
       ctx.stroke();
     }
 
@@ -260,30 +296,38 @@
         ctx.quadraticCurveTo(16, 0, 0, 0);
         ctx.rotate(Math.PI / 2);
       }
-      ctx.fillStyle = '#7fb2a5'; ctx.fill();
+      ctx.fillStyle = PAL.blade; ctx.fill();
       ctx.beginPath(); ctx.arc(0, 0, 5, 0, 7);
       ctx.fillStyle = '#e0a53a'; ctx.fill();
       ctx.restore();
     }
 
-    function drawFan(x, y, a, aimRight) {
+    function drawFan(x, y, a, aimRight, on) {
       ctx.save(); ctx.translate(x, y);
+      ctx.globalAlpha = on === false ? 0.45 : 1;   // switched off greys
       /* stand */
       ctx.beginPath();
       ctx.moveTo(0, 0); ctx.lineTo(0, 26);
       ctx.moveTo(-14, 26); ctx.lineTo(14, 26);
-      ctx.strokeStyle = '#4a5f70'; ctx.lineWidth = 3; ctx.stroke();
+      ctx.strokeStyle = PAL.peg; ctx.lineWidth = 3; ctx.stroke();
+      /* the switch: a little rail on the stand, knob right+amber = on */
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.moveTo(-7, 15); ctx.lineTo(7, 15);
+      ctx.strokeStyle = PAL.peg; ctx.lineWidth = 2; ctx.stroke();
+      ctx.beginPath(); ctx.arc(on === false ? -4 : 4, 15, 4, 0, 7);
+      ctx.fillStyle = on === false ? PAL.peg : '#e0a53a'; ctx.fill();
+      ctx.globalAlpha = on === false ? 0.45 : 1;
       ctx.save(); ctx.scale(aimRight ? 1 : -1, 1);
       ctx.beginPath(); ctx.arc(0, -8, 17, 0, 7);
-      ctx.fillStyle = '#22303c'; ctx.fill();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#4a5f70'; ctx.stroke();
+      ctx.fillStyle = PAL.hub; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = PAL.rim; ctx.stroke();
       ctx.save(); ctx.translate(0, -8); ctx.rotate(a);
       ctx.beginPath();
       for (let i = 0; i < 3; i++) {
         ctx.ellipse(6, 0, 8, 4, 0.5, 0, 7);
         ctx.rotate(Math.PI * 2 / 3);
       }
-      ctx.fillStyle = '#8fa8b8'; ctx.fill();
+      ctx.fillStyle = PAL.spoke; ctx.fill();
       ctx.restore();
       ctx.restore();
       ctx.restore();
@@ -295,7 +339,7 @@
       ctx.save();
       const dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy);
       const ux = dx / L, uy = dy / L, n = Math.floor(L / 26);
-      ctx.strokeStyle = 'rgba(140,180,200,.30)';
+      ctx.strokeStyle = PAL.breath + '.30)';
       ctx.lineWidth = 1.5;
       for (let i = 0; i < n; i++) {
         const k = ((i / n) + now / 1400) % 1;
@@ -308,50 +352,65 @@
       ctx.restore();
     }
 
+    /* a real halyard is a loop: the flag rides up the left run, over
+       the top pulley, down the right run, under the bottom — so it
+       can only stop where the drive stops (Roger 2026-11-26: the fan
+       needs a switch, else the flag goes round and round) */
+    const loopLen = () => 2 * (pBot - pTop) + 2 * Math.PI * CORD_R;
     function flagPos() {
-      /* the flag rides the cord's rising run, bottom to top */
-      const y = pBot - (pBot - pTop) * riseK;
-      return { x: cordX, y };
+      const r = CORD_R, rl = pBot - pTop, al = Math.PI * r;
+      let s = ((loopK === null ? 0 : loopK) % 1 + 1) % 1 * loopLen();
+      if (s < rl) return { x: px - r, y: pBot - s, run: 'up' };
+      s -= rl;
+      if (s < al) {
+        const a = Math.PI * (1 - s / al);
+        return { x: px + r * Math.cos(a), y: pTop - r * Math.sin(a), run: 'top' };
+      }
+      s -= al;
+      if (s < rl) return { x: px + r, y: pTop + s, run: 'down' };
+      s -= rl;
+      const a = Math.PI * s / al;
+      return { x: px - r * Math.cos(a), y: pBot + r * Math.sin(a), run: 'bot' };
     }
-    /* the cloth baked once: gradient, border, the words — then each
-       frame it's drawn in vertical strips, every strip displaced by a
-       wave that travels outward and grows toward the fly end. The
-       words ride the contour because they're IN the cloth — same
-       decal-mapping idea as tilt-ball's rolling numerals, texture
-       strips instead of a tangent plane */
-    let flagTex = null, starTex = null;
+    /* the pennant: a triangle, hoist edge at the cord. The cloth is
+       baked once (transparent outside the point), then drawn each frame
+       in vertical strips, every strip displaced by a wave that travels
+       outward and grows toward the tip. The table's numeral rides its
+       own transparent cloth so it can fade up on its own — same
+       decal-mapping idea as tilt-ball's rolling numerals */
+    const FLAG_T = parseInt(Q.get('t') || '10', 10);
+    const FLAG_COL = tableColour(FLAG_T);   // pennant takes the table's colour
+    let flagTex = null, markTex = null;
     function flagTextures() {
       if (flagTex) return;
       const S = 2;                                // supersample, crisp edges
       flagTex = document.createElement('canvas');
       flagTex.width = FLAG_W * S; flagTex.height = FLAG_H * S;
       const c2 = flagTex.getContext('2d'); c2.scale(S, S);
-      const g = c2.createLinearGradient(0, 0, FLAG_W, 0);
-      g.addColorStop(0, '#e0a53a'); g.addColorStop(1, '#c98a2e');
-      c2.fillStyle = g; c2.fillRect(0, 0, FLAG_W, FLAG_H);
-      c2.lineWidth = 1.5; c2.strokeStyle = '#8a5f1d';
-      c2.strokeRect(0.75, 0.75, FLAG_W - 1.5, FLAG_H - 1.5);
-      /* the mark on its own transparent cloth — drawn through the same
-         strips so it rides the wave, but it can fade up on its own.
-         A star for now; the personal mark (initial, avatar) slots in
-         here when users are recorded */
-      starTex = document.createElement('canvas');
-      starTex.width = FLAG_W * S; starTex.height = FLAG_H * S;
-      const c3 = starTex.getContext('2d'); c3.scale(S, S);
-      const cx = FLAG_W * 0.70, cy = FLAG_H * 0.5, R = FLAG_H * 0.36;
-      c3.beginPath();
-      for (let k = 0; k < 10; k++) {
-        const r = k % 2 ? R * 0.42 : R, a = -Math.PI / 2 + k * Math.PI / 5;
-        c3[k ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * r, cy + Math.sin(a) * r);
-      }
-      c3.closePath();
-      c3.fillStyle = '#101418'; c3.fill();
+      c2.beginPath();
+      c2.moveTo(FLAG_W - 1, 1); c2.lineTo(FLAG_W - 1, FLAG_H - 1);
+      c2.lineTo(1, FLAG_H / 2); c2.closePath();
+      const g = c2.createLinearGradient(FLAG_W, 0, 0, 0);
+      g.addColorStop(0, FLAG_COL.a);
+      g.addColorStop(1, FLAG_COL.b);
+      c2.fillStyle = g; c2.fill();
+      c2.lineWidth = 1.5; c2.strokeStyle = FLAG_COL.edge;
+      c2.stroke();
+      markTex = document.createElement('canvas');
+      markTex.width = FLAG_W * S; markTex.height = FLAG_H * S;
+      const c3 = markTex.getContext('2d'); c3.scale(S, S);
+      c3.fillStyle = FLAG_COL.ink;
+      c3.font = '700 ' + Math.round(FLAG_H * 0.5) +
+        'px Andika, -apple-system, sans-serif';
+      c3.textAlign = 'center'; c3.textBaseline = 'middle';
+      c3.fillText(String(FLAG_T), FLAG_W * 0.72, FLAG_H * 0.5 + 1);
     }
 
     function drawFlag(x, y, now) {
       /* clipped to the cord, streaming LEFT — away from the top fan
          (Roger: flags blow away from the fan, not into it) */
-      const powered = parts.fanTop.placed;
+      const powered = !!((parts.fanTop.placed && parts.fanTop.on) ||
+        transport || transported);     // the travelling pennant keeps fluttering
       const amp = powered ? FLUTTER : 2;
       const ph0 = powered ? now / 150 : now / 900;
       flagTextures();
@@ -364,23 +423,58 @@
         const dy = Math.sin(ph) * amp * g * g;  // hoist stays pinned
         ctx.drawImage(flagTex, i * sw * S, 0, sw * S, FLAG_H * S,
           i * sw - FLAG_W, dy, sw, FLAG_H);
-        if (starK > 0) {
-          ctx.globalAlpha = starK;
-          ctx.drawImage(starTex, i * sw * S, 0, sw * S, FLAG_H * S,
+        if (markK > 0) {
+          ctx.globalAlpha = markK;
+          ctx.drawImage(markTex, i * sw * S, 0, sw * S, FLAG_H * S,
             i * sw - FLAG_W, dy, sw, FLAG_H);
           ctx.globalAlpha = 1;
         }
-        /* fold shading from the wave's slope — lit face and shadowed
-           back of each ripple, the 3D cue */
+        /* fold shading from the wave's slope, clipped to the pennant's
+           taper so it can't spill off the cloth */
+        const h = FLAG_H * t / FLAG_W;
         const sh = Math.cos(ph) * g * 0.20;
         if (sh > 0.006) {
           ctx.fillStyle = 'rgba(255,255,255,' + sh.toFixed(3) + ')';
-          ctx.fillRect(i * sw - FLAG_W, dy - 2, sw, FLAG_H + 4);
+          ctx.fillRect(i * sw - FLAG_W, dy + (FLAG_H - h) / 2 - 2, sw, h + 4);
         } else if (sh < -0.006) {
           ctx.fillStyle = 'rgba(0,0,0,' + (-sh).toFixed(3) + ')';
-          ctx.fillRect(i * sw - FLAG_W, dy - 2, sw, FLAG_H + 4);
+          ctx.fillRect(i * sw - FLAG_W, dy + (FLAG_H - h) / 2 - 2, sw, h + 4);
         }
       }
+      ctx.restore();
+    }
+
+    /* the green man — the machine's GO button (Roger 2026-12-06).
+       He holds tray slot zero on a little button plate: a permanent
+       control, never a placeable part. Immobile by Roger's word —
+       he stands; the machine does the moving. */
+    function drawFigure() {
+      /* figY is his feet line; the plate hangs around him with more
+         room above the head than below the feet (Roger 2026-12-06) */
+      ctx.save(); ctx.translate(figX, figY);
+      /* the plate that marks him a button, not a piece */
+      ctx.beginPath();
+      const bw = 40, r = 10, top = -52, bot = 6;
+      ctx.moveTo(-bw / 2 + r, top);
+      ctx.arcTo(bw / 2, top, bw / 2, bot, r);
+      ctx.arcTo(bw / 2, bot, -bw / 2, bot, r);
+      ctx.arcTo(-bw / 2, bot, -bw / 2, top, r);
+      ctx.arcTo(-bw / 2, top, bw / 2, top, r);
+      ctx.closePath();
+      ctx.fillStyle = PAL.btn; ctx.fill();
+      ctx.strokeStyle = PAL.btnEdge; ctx.lineWidth = 1.5; ctx.stroke();
+      /* the man — standing, plain: the plate alone says "button"
+         (Roger 2026-12-06 — the status dot earned nothing) */
+      ctx.strokeStyle = ctx.fillStyle = PAL.man;
+      ctx.lineWidth = 3.5; ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(0, -16); ctx.lineTo(0, -30);                    // torso
+      ctx.moveTo(0, -16); ctx.lineTo(-3.5, 0);                   // legs
+      ctx.moveTo(0, -16); ctx.lineTo(3.5, 0);
+      ctx.moveTo(0, -28); ctx.lineTo(-6, -15);                   // arms
+      ctx.moveTo(0, -28); ctx.lineTo(6, -15);
+      ctx.moveTo(6, -37); ctx.arc(0, -37, 6, 0, 7);              // head
+      ctx.stroke();
       ctx.restore();
     }
 
@@ -389,18 +483,15 @@
       ctx.save(); ctx.translate(x, y); ctx.scale(scale, scale);
       if (id === 'cord') {
         ctx.beginPath(); ctx.ellipse(0, 0, 14, 24, 0, 0, 7);
-        ctx.lineWidth = 3; ctx.strokeStyle = '#c9b48a'; ctx.stroke();
+        ctx.lineWidth = 3; ctx.strokeStyle = PAL.rope; ctx.stroke();
       } else if (id === 'flag') {
         ctx.beginPath();
         ctx.moveTo(8, -18); ctx.lineTo(8, 18);
-        ctx.strokeStyle = '#8a97a3'; ctx.lineWidth = 3; ctx.stroke();
+        ctx.strokeStyle = PAL.pole; ctx.lineWidth = 3; ctx.stroke();
         ctx.beginPath();
-        ctx.moveTo(8, -18);
-        ctx.quadraticCurveTo(-10, -16, -24, -14 + Math.sin(now / 400) * 2);
-        ctx.lineTo(-24, 0 + Math.sin(now / 400 + 1) * 2);
-        ctx.quadraticCurveTo(-10, -2, 8, 0);
+        ctx.moveTo(8, -18); ctx.lineTo(8, -4); ctx.lineTo(-18, -11);
         ctx.closePath();
-        ctx.fillStyle = '#e0a53a'; ctx.fill();
+        ctx.fillStyle = FLAG_COL.a; ctx.fill();
       } else if (id === 'windmill') {
         drawWindmill(0, 0, now / 900, 0.9);
       } else {
@@ -418,44 +509,193 @@
       const a2 = (carrying ? 0.55 : 0.18) + 0.25 * p;
       ctx.beginPath();
       ctx.arc(a.x, a.y, SNAP_R * (carrying ? 1 : 0.7), 0, 7);
-      ctx.strokeStyle = 'rgba(53,199,149,' + a2 + ')';
+      ctx.strokeStyle = PAL.anchor + a2 + ')';
       ctx.lineWidth = carrying ? 2.5 : 1.5;
       ctx.setLineDash([6, 7]);
       ctx.stroke(); ctx.setLineDash([]);
+    }
+
+    /* ---------- the middle-distance record field ----------
+       A growing cluster of small poles in the upper-left distance.
+       The active machine travels to FLAG_T's own empty slot, so the
+       record grows by visible transport rather than duplication. */
+    function fieldSlot(t) {
+      const col = (t - 1) % 4, row = Math.floor((t - 1) / 4);
+      return {
+        x: W * (0.07 + col * 0.11 + row * 0.05),
+        y: gy * (0.30 + row * 0.09 + col * 0.012),
+        row,
+      };
+    }
+
+    function drawDistanceGround() {
+      if (!RECORD) return;
+      const g = ctx.createLinearGradient(0, 0, W * 0.55, 0);
+      g.addColorStop(0, 'rgba(196,214,174,.55)');
+      g.addColorStop(0.75, 'rgba(196,214,174,.28)');
+      g.addColorStop(1, 'rgba(196,214,174,0)');
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(0, gy * 0.25);
+      ctx.bezierCurveTo(W * 0.10, gy * 0.19,
+        W * 0.24, gy * 0.34, W * 0.39, gy * 0.30);
+      ctx.bezierCurveTo(W * 0.50, gy * 0.34,
+        W * 0.48, gy * 0.52, W * 0.38, gy * 0.55);
+      ctx.bezierCurveTo(W * 0.24, gy * 0.62,
+        W * 0.10, gy * 0.54, 0, gy * 0.58);
+      ctx.closePath(); ctx.fill();
+    }
+
+    function fieldScale(row) {
+      return TRANSPORT_SCALE * (0.82 + row * 0.09);
+    }
+
+    function drawRecordFlag(x, y, t, scale, now) {
+      const col = tableColour(t);
+      const top = y - (gy - (pTop - 26)) * scale;
+      const fw = FLAG_W * scale, fh = FLAG_H * scale;
+      ctx.save();
+      /* a small ground patch anchors the distant pole */
+      ctx.beginPath(); ctx.ellipse(x, y + 2, 13 * scale + 5, 4, 0, 0, 7);
+      ctx.fillStyle = 'rgba(40,70,50,.16)'; ctx.fill();
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, top);
+      ctx.lineWidth = Math.max(1.5, 7 * scale);
+      ctx.strokeStyle = PAL.pole; ctx.stroke();
+      const flutter = Math.sin(now / 260 + t) * fh * 0.06;
+      ctx.beginPath();
+      ctx.moveTo(x, top); ctx.lineTo(x, top + fh);
+      ctx.lineTo(x - fw, top + fh / 2 + flutter); ctx.closePath();
+      ctx.fillStyle = col.a; ctx.fill();
+      ctx.strokeStyle = col.edge; ctx.lineWidth = Math.max(1, 1.6 * scale);
+      ctx.stroke();
+      ctx.fillStyle = col.ink;
+      ctx.font = '700 ' + Math.round(fh * 0.5) + 'px Andika, sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(String(t), x - fw * 0.28, top + fh * 0.52);
+      ctx.restore();
+    }
+
+    function drawField(now) {
+      if (!RECORD) return;
+      const empty = fieldSlot(FLAG_T);
+      ctx.beginPath();
+      ctx.ellipse(empty.x, empty.y + 2, 18, 5, 0, 0, 7);
+      ctx.fillStyle = 'rgba(40,70,50,.12)'; ctx.fill();
+      for (const t of WON) {
+        if (t === FLAG_T) continue;       // this slot waits for the traveller
+        const s = fieldSlot(t);
+        drawRecordFlag(s.x, s.y, t, fieldScale(s.row), now);
+      }
+    }
+
+    function transportPose() {
+      if (!RECORD || (!transport && !transported)) return null;
+      const k = transported ? 1 : transport.k;
+      const e = k * k * (3 - 2 * k);
+      const dst = fieldSlot(FLAG_T);
+      const endScale = fieldScale(dst.row);
+      return {
+        s: 1 - (1 - endScale) * e,
+        x: px + (dst.x - px) * e,
+        y: gy + (dst.y - gy) * e,
+      };
+    }
+
+    function applyTransport(p) {
+      ctx.translate(p.x, p.y);
+      ctx.scale(p.s, p.s);
+      ctx.translate(-px, -gy);
     }
 
     /* ---------- frame ---------- */
     let last = 0;
     function draw(now) {
       const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
+      ctx.globalAlpha = 1;
       ctx.clearRect(0, 0, W, H);
 
-      /* the running machine */
-      if (parts.fanHoist.placed) fanA += 9 * dt;   // fans are powered
-      if (running() && riseK < 1 && parts.flag.placed) {
-        riseK = Math.min(1, riseK + dt / RISE_SECS);
+      /* ?flag — diagnostic: machine pre-built, flag parked at the top */
+      if (!diagDone && Q.has('flag')) {
+        ORDER.forEach(id => parts[id].placed = true);
+        parts.fanHoist.on = false;                 // parked
+        loopK = (pBot - pTop) / loopLen() - 0.02;
+        markK = 1; diagDone = true;
+      }
+
+      /* the running machine — fans work only while their switch is on */
+      if (parts.fanHoist.placed && parts.fanHoist.on) parts.fanHoist.spin += 9 * dt;
+      if (parts.fanTop.placed && parts.fanTop.on) parts.fanTop.spin += 7.2 * dt;
+      if (running() && parts.fanHoist.on && parts.flag.placed && loopK !== null) {
+        /* the flag stops at the top (Roger 2026-12-06): the drive
+           clicks itself off on arrival — pull again and the halyard
+           carries it over the summit and down the far run */
+        const cap = ((pBot - pTop) - 2) / loopLen();
+        const step = (pBot - pTop) / RISE_SECS * dt / loopLen();
+        if (loopK < cap && loopK + step >= cap) {
+          loopK = cap; parts.fanHoist.on = false;
+        } else loopK = (loopK + step) % 1;
         millA += HOIST_SPIN * dt;
-      } else if (parts.fanHoist.placed && parts.windmill.placed) {
+      } else if (parts.fanHoist.placed && parts.fanHoist.on &&
+                 parts.windmill.placed) {
         millA += HOIST_SPIN * dt;   // wind turns the mill, flag or no
       }
-      if (parts.fanTop.placed) flutterT += dt;
+      if (parts.fanTop.placed && parts.fanTop.on) flutterT += dt;
       /* the mark fades up only once everything is assembled AND has
-         worked — the star blooms in the last stretch of the climb */
-      if (ORDER.every(id => parts[id].placed) && riseK > 0.85)
-        starK = Math.min(1, starK + dt / 1.2);
+         worked — the flag parked at the summit, drive switched off.
+         Set it moving again and the mark dims back down */
+      const f0 = parts.flag.placed ? flagPos() : null;
+      const parked = f0 && f0.run === 'up' && f0.y < pTop + 46 &&
+        !parts.fanHoist.on;
+      markK += (ORDER.every(id => parts[id].placed) && parked
+        ? dt / 1.2 : -dt / 0.8);
+      markK = Math.max(0, Math.min(1, markK));
+
+      /* visible departure: hold the completed flag at the summit, then
+         carry the flagpole assembly into the record field. The motion itself
+         is the handoff — no sparkle, copy, or disappearance. */
+      if (RECORD && parked && !transport && !transported) {
+        parkedT += dt;
+        if (parkedT > TRANSPORT_PAUSE) transport = { k: 0 };
+      }
+      if (transport) {
+        transport.k += dt / TRANSPORT_SECS;
+        if (transport.k >= 1) {
+          transported = true;
+          transport = null;
+        }
+      }
 
       /* sky + ground */
-      ctx.fillStyle = '#0f1a3e';
+      ctx.fillStyle = PAL.sky;
       ctx.fillRect(0, 0, W, gy);
-      ctx.fillStyle = '#16211c';
+      ctx.fillStyle = PAL.ground;
       ctx.fillRect(0, gy, W, H - gy);
       ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy);
-      ctx.strokeStyle = '#243528'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = PAL.horizon; ctx.lineWidth = 2; ctx.stroke();
+
+      /* the record field sits behind the working machine */
+      drawDistanceGround();
+      drawField(now);
+
+      /* once the pole leaves, a small socket — not a ghost pole —
+         marks where it stood */
+      const pose = transportPose();
+      if (pose) {
+        ctx.beginPath(); ctx.ellipse(px, gy - 2, 16, 5, 0, 0, 7);
+        ctx.fillStyle = 'rgba(35,45,40,.34)'; ctx.fill();
+        ctx.beginPath(); ctx.ellipse(px, gy - 3, 10, 3, 0, 0, 7);
+        ctx.fillStyle = PAL.iron; ctx.fill();
+      }
+
+      /* pole, cord, pulleys, windmill and flag travel as one visible
+         flagpole assembly; the loose fans stay behind as machine parts */
+      ctx.save();
+      if (pose) applyTransport(pose);
 
       /* the pole */
       ctx.beginPath(); ctx.moveTo(px, pTop - 26); ctx.lineTo(px, gy);
-      ctx.lineWidth = 7; ctx.strokeStyle = '#5a6f80'; ctx.stroke();
-      ctx.lineWidth = 2; ctx.strokeStyle = '#7a8fa0'; ctx.stroke();
+      ctx.lineWidth = 7; ctx.strokeStyle = PAL.pole; ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = PAL.poleIn; ctx.stroke();
 
       /* placed or carrying parts decide what exists */
       if (parts.cord.placed) drawCord();
@@ -466,25 +706,32 @@
       if (parts.windmill.placed && !parts.windmill.dragging)
         drawWindmill(px, pBot - 4, millA, 1.1);
 
-      /* fans on their feet */
-      if (parts.fanHoist.placed) {
-        const a = anchorOf('fanHoist');
-        drawFan(a.x, a.y, fanA, true);
-        drawWind(a.x + 18, a.y - 10, px - 6, pBot - 10,
-          parts.windmill.placed, now);
-      }
-      if (parts.fanTop.placed) {
-        const a = anchorOf('fanTop');
-        drawFan(a.x, a.y, fanA * 0.8, false);
-        const f = flagPos();
-        drawWind(a.x - 18, a.y - 8, f.x - FLAG_W * 0.6, f.y - 8,
-          parts.flag.placed && riseK > 0.92, now);
-      }
-
-      /* the flag, if hung and hoisting */
+      /* the flag rides with the assembly, still fluttering */
       if (parts.flag.placed) {
         const f = flagPos();
         drawFlag(f.x, f.y, now);
+      }
+      ctx.restore();
+
+      /* the fans are machine parts, not part of the flagpole record:
+         they remain in the foreground container when the pole travels */
+      if (parts.fanHoist.placed) {
+        const a = anchorOf('fanHoist');
+        /* its post — the anchor rides at pinwheel height, so the
+           stand continues down to the ground line */
+        ctx.beginPath(); ctx.moveTo(a.x, a.y + 26); ctx.lineTo(a.x, gy);
+        ctx.strokeStyle = PAL.peg; ctx.lineWidth = 3; ctx.stroke();
+        drawFan(a.x, a.y, parts.fanHoist.spin, true, parts.fanHoist.on);
+        drawWind(a.x + 18, a.y - 10, px - 6, pBot - 10,
+          !pose && parts.fanHoist.on && parts.windmill.placed, now);
+      }
+      if (parts.fanTop.placed) {
+        const a = anchorOf('fanTop');
+        drawFan(a.x, a.y, parts.fanTop.spin, false, parts.fanTop.on);
+        const f = flagPos();
+        drawWind(a.x - 18, a.y - 8, f.x - FLAG_W * 0.6, f.y - 8,
+          !pose && parts.fanTop.on && parts.flag.placed &&
+          f.run === 'up' && f.y < pTop + 60, now);
       }
 
       /* anchors waiting */
@@ -503,10 +750,11 @@
       }
 
       /* tray + unplaced parts */
-      ctx.fillStyle = 'rgba(14,20,26,.85)';
+      ctx.fillStyle = PAL.tray;
       ctx.fillRect(0, H - TRAY_H, W, TRAY_H);
-      ctx.strokeStyle = '#22303c'; ctx.beginPath();
+      ctx.strokeStyle = PAL.horizon; ctx.beginPath();
       ctx.moveTo(0, H - TRAY_H); ctx.lineTo(W, H - TRAY_H); ctx.stroke();
+      drawFigure();
       for (const id of ORDER) {
         const s = parts[id];
         if (s.placed) continue;
@@ -533,7 +781,7 @@
     requestAnimationFrame(draw);
   </script>
 
-  <script src="nav.js?v=27"></script>
+  <script src="nav.js?v=33"></script>
 </body>
 
 </html>

@@ -2,7 +2,7 @@
 <html lang="en">
 
 <head>
-  <script src="gate.js?v=2"></script>
+  <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
   <meta charset="utf-8">
@@ -19,7 +19,7 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
-      background: #101418;
+      background: var(--pal-page);
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -62,7 +62,7 @@
       bottom: 66px;
       z-index: 10;
       display: none;
-      background: rgba(20, 28, 36, .85);
+      background: var(--pal-headChip);
       border: 1px solid #3a4a58;
       border-radius: 10px;
       color: #cfd8e0;
@@ -101,8 +101,10 @@
   <button id="again">Again ▸</button>
   <div id="params"></div>
 
-  <script src="anim.js?v=34"></script>
+  <script src="palette.js?v=7"></script>
+  <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=6"></script>
 
   <script>
     'use strict';
@@ -310,10 +312,14 @@
     if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
     /* heads lay out in resize() — needs W/H, runs before the comb
        geometry */
-    const tableColour = t => 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+    const LIGHT = window.PAL && PAL.mode === 'light';
+    const tableColour = t => LIGHT ? PAL.tableColour(t).a
+      : 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+    const tableInk = t => LIGHT ? PAL.tableColour(t).ink : '#fff';
     /* a dash of the cuisenaire colour: the table's hue lifted to a
        pastel, for the lens's inverted possibles (Roger, 2026-11-10) */
-    const tableTint = t => 'hsl(' + ((t * 31 + 200) % 360) + ',55%,80%)';
+    const tableTint = t => LIGHT ? PAL.tableColour(t).a
+      : 'hsl(' + ((t * 31 + 200) % 360) + ',55%,80%)';
     const VP = Math.sqrt(3) / 2;       // vertical pitch of hex packing
 
     /* the picker is canvas station heads (Roger 2026-11-22 — "heads
@@ -388,6 +394,8 @@
 
     /* ---------- the deal ---------- */
     let runs = [], tables = [], state = 'idle', beatT0 = 0;
+    let roundMisses = 0, lensUsed = false, lastFindT = 0;  // the round's evidence
+    let roundEv = {};             // per-table find intervals — the verdict's raw material
     let dealtTri = false;
 
     const isMember = (v, t) => v % t === 0 && v / t >= 1 && v / t <= MEMBERS;
@@ -579,6 +587,7 @@
       }
       cells.forEach(c => { if (c.v === null) c.v = distractor(); });
       lastT = null;
+      roundMisses = 0; lensUsed = false; lastFindT = performance.now(); roundEv = {};
       state = 'play';
       label();
     }
@@ -683,13 +692,31 @@
         cell.order = [disp, ...cell.ts.filter(t => t !== disp)];
         cell.shown = 1;
         lastT = disp;
+        if (window.UWG) {
+          const nowF = performance.now();
+          cell.ts.forEach(ti => {
+            const tv = tables[ti];
+            if (cell.v % tv === 0) {
+              UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
+              (roundEv[tv] = roundEv[tv] || []).push(nowF - lastFindT);
+            }
+          });
+          lastFindT = nowF;
+        }
         if (foundCount() === totalMembers()) {
           state = 'beat'; beatT0 = performance.now();
           UW.completed('search', tables);
+          if (window.UWG)
+            tables.forEach(tv =>
+              UWG.run(tv, { clear: roundMisses === 0 && !lensUsed, game: 'honeycomb',
+                verdict: UWG.verdict(tv, roundEv[tv] || [], roundMisses, lensUsed) }));
+            /* note: roundMisses is round-global, shared across the round's
+               tables — same first-pass imprecision as duo, recorded not hidden */
         }
         label();
       } else {
         cell.flashT0 = performance.now();
+        roundMisses++;
         if (navigator.vibrate) navigator.vibrate(VIBES);
       }
     }
@@ -765,6 +792,7 @@
           Math.hypot(e.clientX - press.x, e.clientY - press.y) >
             g.pitch * SHADE_SLOP)
         press.mode = 'lens';
+        if (state === 'play') lensUsed = true;
       if (press.mode === 'lens')
         lensUpdate(e.clientX, e.clientY, press.type, false);
     });
@@ -785,7 +813,7 @@
 
     /* ---------- draw ---------- */
     function draw(now) {
-      ctx.fillStyle = '#101418';
+      ctx.fillStyle = PAL.page;
       ctx.fillRect(0, 0, W, H);
       const g = geom(), rad = g.pitch * HEX_A,
                       ry = g.pitch * HEX_V * g.tall;
@@ -811,8 +839,8 @@
         const hr = g.pitch * (HALO + 0.9);
         const grad = ctx.createRadialGradient(
           halo.x, halo.y, hr * 0.3, halo.x, halo.y, hr);
-        grad.addColorStop(0, 'rgba(120,160,200,' + 0.10 * la + ')');
-        grad.addColorStop(1, 'rgba(120,160,200,0)');
+        grad.addColorStop(0, 'hsla(210,8%,62%,' + 0.10 * la + ')');
+        grad.addColorStop(1, 'hsla(210,8%,62%,0)');
         ctx.fillStyle = grad;
         ctx.fillRect(halo.x - hr, halo.y - hr, 2 * hr, 2 * hr);
       }
@@ -841,9 +869,9 @@
         if (cell.found) {
           ctx.fillStyle = tableColour(tables[cell.disp ?? cell.ts[0]]);
         } else if (MARK && cell.ts.length) {
-          ctx.fillStyle = '#23405c';
+          ctx.fillStyle = LIGHT ? '#dbe7f3' : '#23405c';
         } else {
-          ctx.fillStyle = '#1a2430';
+          ctx.fillStyle = LIGHT ? '#ffffff' : '#1a2430';
         }
         ctx.fill();
 
@@ -888,7 +916,7 @@
           ctx.fill();
         } else if (revK > 0) {
           hexPath(x, y, rad, ry);
-          ctx.fillStyle = 'rgba(240,244,247,' + revK + ')';
+          ctx.fillStyle = LIGHT ? 'rgba(30,38,46,' + revK + ')' : 'rgba(240,244,247,' + revK + ')';
           ctx.fill();
           /* a dash of the table's colour in the white */
           ctx.globalAlpha = 0.45 * revK;
@@ -902,7 +930,7 @@
            the comb's seams should read, sockets included) */
         ctx.strokeStyle = cell.found
           ? tableColour(tables[cell.disp ?? cell.ts[0]])
-          : cell.v === null ? '#31455a' : '#41587a';
+          : cell.v === null ? (LIGHT ? '#d5cec0' : '#31455a') : (LIGHT ? '#a89f8d' : '#41587a');
         ctx.lineWidth = 1.2; ctx.stroke();
 
         /* undealt cells draw as sockets only — the grid promises
@@ -913,16 +941,16 @@
           'px Andika, sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = cell.found
-          ? '#fff'
+          ? tableInk(tables[cell.disp ?? cell.ts[0]])
           : (flashing ? '#e0a53a'
              : revK > 0 && !cell.ts.length
                ? 'rgba(138,151,163,' + (1 - 0.5 * revK) + ')'
-             : '#8a97a3');
+             : (LIGHT ? '#7d8894' : '#8a97a3'));
         ctx.fillText(cell.v, x, y + 1);
         /* the inverted numeral cross-fades in over its grey self */
         if (revK > 0 && cell.ts.length) {
           ctx.globalAlpha = revK;
-          ctx.fillStyle = '#101418';
+          ctx.fillStyle = LIGHT ? '#f2f2f0' : '#101418';
           ctx.fillText(cell.v, x, y + 1);
           ctx.globalAlpha = 1;
         }
@@ -951,9 +979,9 @@
         const R = g.pitch * (HALO + 0.62), band = g.pitch * 0.45;
         const edge = ctx.createRadialGradient(
           halo.x, halo.y, R - band, halo.x, halo.y, R + band);
-        edge.addColorStop(0, 'rgba(140,190,235,0)');
-        edge.addColorStop(0.5, 'rgba(140,190,235,' + 0.30 * la + ')');
-        edge.addColorStop(1, 'rgba(140,190,235,0)');
+        edge.addColorStop(0, 'hsla(210,8%,62%,0)');
+        edge.addColorStop(0.5, 'hsla(210,8%,62%,' + 0.30 * la + ')');
+        edge.addColorStop(1, 'hsla(210,8%,62%,0)');
         ctx.fillStyle = edge;
         ctx.fillRect(halo.x - R - band, halo.y - R - band,
           2 * (R + band), 2 * (R + band));
@@ -1100,12 +1128,13 @@
         const yaw = s.yaw || 0;
         const gr = ctx2.createRadialGradient(
           -r * .33 - Math.sin(yaw) * r * .25, -r * .33, r * .2, 0, 0, r);
-        gr.addColorStop(0, 'hsl(' + hue + ',62%,64%)');
-        gr.addColorStop(1, 'hsl(' + hue + ',56%,28%)');
+        const hsh = LIGHT ? PAL.tableColour(pickT) : null;
+        gr.addColorStop(0, hsh ? hsh.a : 'hsl(' + hue + ',62%,64%)');
+        gr.addColorStop(1, hsh ? hsh.b : 'hsl(' + hue + ',56%,28%)');
         ctx2.beginPath(); ctx2.arc(0, 0, r, 0, 7);
         ctx2.fillStyle = gr; ctx2.fill();
         ctx2.lineWidth = 1.5;
-        ctx2.strokeStyle = 'hsl(' + hue + ',58%,40%)';
+        ctx2.strokeStyle = hsh ? hsh.edge : 'hsl(' + hue + ',58%,40%)';
         ctx2.stroke();
         /* pupils clipped to the head's rim — on the yaw they leave
            round one edge and come back round the other */
@@ -1171,8 +1200,8 @@
         b.textContent = label;
         b.style.cssText = 'font:inherit;font-size:20px;margin:0 6px;' +
           'padding:10px 26px;border-radius:10px;cursor:pointer;' +
-          'border:1px solid #3a4a58;color:#e8eef4;background:' +
-          (quiet ? 'rgba(20,28,36,.5)' : 'rgba(20,28,36,.9)');
+          'border:1px solid ' + PAL.tipEdge + ';color:' + PAL.ink + ';background:' +
+          (quiet ? PAL.btn : (LIGHT ? '#ffffff' : 'rgba(20,28,36,.9)'));
         b.addEventListener('click', fn);
         return b;
       };
@@ -1289,7 +1318,7 @@
   </script>
 
   <script src="snake.js?v=2"></script>
-  <script src="nav.js?v=27"></script>
+  <script src="nav.js?v=33"></script>
 </body>
 
 </html>

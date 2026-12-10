@@ -39,6 +39,14 @@
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(mem)); } catch (e) {}
   }
+  /* cross-tab invalidation (Roger's zombie record, 2026-12-09): a wipe
+     in the viewer tab must reach open game tabs — otherwise their
+     in-memory copy is re-saved whole on the next write and the record
+     resurrects itself. The storage event fires in every tab but the
+     one that wrote, which is exactly the set that needs it */
+  window.addEventListener('storage', e => {
+    if (e.key === KEY) mem = null;
+  });
   function tab(t) {
     const d = load();
     return d.tables[t] || (d.tables[t] = { facts: {} });

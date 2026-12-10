@@ -61,7 +61,14 @@
   /* a fact reading: multiplicand m of table t answered in ms;
      wrong = refusals along the way. Rolling median by insertion —
      cheap and good enough at this sample size */
+  /* spectator gate (Roger's phantom ×9, 2026-12-10): the index tiles
+     run the REAL games as attract loops (?demo=1, honeycomb ?play=1),
+     and a machine playing itself is not evidence. Nothing the demo
+     does may enter the record — no facts, no rounds */
+  const SPECTATOR = /[?&](demo|play)=1/.test(location.search);
+
   function fact(t, m, ms, wrong) {
+    if (SPECTATOR) return;
     if (!(ms > 0) || ms > CAP_MS) return;
     const f = tab(t).facts[m] || (tab(t).facts[m] = { med: ms, n: 0, wrong: 0, w: [] });
     f.n++;
@@ -77,6 +84,7 @@
   /* a completed round: clear iff no user-invoked hints and no
      refusals anywhere in it */
   function run(t, opts) {
+    if (SPECTATOR) return;
     const r = tab(t);
     r.runs = (r.runs || 0) + 1;
     if (opts && opts.clear) r.clear = (r.clear || 0) + 1;

@@ -142,10 +142,10 @@ is recorded in the guest record (r.grad timestamp).
 | MIN_READINGS | 4 | readings before a fact's median means anything |
 | THREE_ACTIVE | 3 | tables offered at once |
 | FLUENCY_BAND | 1.3 | med within 1.3× typical = fluent |
-| BLIND_BAND | 1.8 | med beyond 1.8× typical = dragging |
+| BLIND_BAND | 1.8 | med beyond 1.8× typical = slowest |
 
 Fact states: **silent** (< MIN_READINGS), **fluent**, **middling**,
-**dragging** — all self-referenced against the table's own typical.
+**slowest** — all self-referenced against the table's own typical.
 Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 **thinking** (slow+clean — protected, deep thought), **struggle**
 (slow+messy — attracts support).
@@ -155,7 +155,7 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 | constant | value | meaning |
 |---|---|---|
 | MIN_BLANKS_CLEAR | 5 | blanks a round needs for its clear to count |
-| PRACTICE_BIAS | 0.6 | chance a blank prefers a silent/dragging fact |
+| PRACTICE_BIAS | 0.6 | chance a blank prefers a silent/slowest fact |
 | STRUGGLE_MAXRUN | 1 | consecutive-blank-run cap after a struggle verdict |
 | BIG_FROM | 7 | "large multiplicand" means ×7 and above |
 | LADDER | 8 rungs | gaps/big/run per rung — the crude pre-adaptive

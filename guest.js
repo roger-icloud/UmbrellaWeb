@@ -21,7 +21,7 @@
   const MIN_READINGS = 4;      // readings before a median means anything
   const THREE_ACTIVE = 3;      // tables offered at once
   const FLUENCY_BAND = 1.3;    // med within this x typical = fluent
-  const BLIND_BAND = 1.8;      // med beyond this x typical = dragging
+  const BLIND_BAND = 1.8;      // med beyond this x typical = slowest
   const KEY = 'uw_guest';
 
   const SCHOOL = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
@@ -133,7 +133,7 @@
   }
 
   /* per-fact states: silent (too few readings), fluent, middling,
-     dragging — self-referenced against the table's own typical */
+     slowest — self-referenced against the table's own typical */
   function factStates(t) {
     const r = load().tables[t];
     const out = {};
@@ -144,7 +144,7 @@
       let state = 'silent';
       if ((f.n || 0) >= MIN_READINGS && typ) {
         if (f.med <= FLUENCY_BAND * typ) state = 'fluent';
-        else if (f.med >= BLIND_BAND * typ) state = 'dragging';
+        else if (f.med >= BLIND_BAND * typ) state = 'slowest';
         else state = 'middling';
       }
       out[m] = { med: f.med, n: f.n || 0, wrong: f.wrong || 0, state };
@@ -181,9 +181,9 @@
     if (!r.grad) { r.grad = Date.now(); save(); }
   }
 
-  function draggingFacts(t) {
+  function slowestFacts(t) {
     const st = factStates(t);
-    return Object.keys(st).filter(m => st[m].state === 'dragging').map(Number);
+    return Object.keys(st).filter(m => st[m].state === 'slowest').map(Number);
   }
 
   /* the four-way round verdict: given the round's fact intervals,
@@ -206,7 +206,7 @@
 
   window.UWG = {
     fact, run, avail, load,
-    typical, factStates, fluentFacts, draggingFacts, verdict,
+    typical, factStates, fluentFacts, slowestFacts, verdict,
     breadth, graduated, summitReady, graduate,
     CLEARS_FOR_TOP, CAP_MS, MIN_READINGS, FLUENCY_BAND, BLIND_BAND, SCHOOL,
     clears(t) { const r = load().tables[t]; return r ? r.clear || 0 : 0; },

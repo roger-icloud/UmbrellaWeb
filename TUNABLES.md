@@ -170,6 +170,24 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 
 ## Parked / open questions (the red-pen pile)
 
+- **Per-game evidence (agreed direction, 2026-12-10)** — a fact's
+  timings currently pool across games and input methods, but puzzle
+  flight-time, tilt travel-time, mouse and touch are different
+  instruments measuring the same recall. The clean version: evidence
+  kept per game (and, in time, per device class), fluency judged
+  within its own context. A significant record-shape change — agreed
+  in direction, deliberately not rushed; more use will inform it.
+- **The ×1 round-start artefact** — tilt snake times the first
+  collection from round start, so ×1 carries snake-wake-up time, not
+  recall (observed: ×1 at 7.8 s vs ~2.2 s typical, Roger's run
+  2026-12-10). Agreed it wants fixing; timing the interval from the
+  moment collection *becomes possible* is the likely shape.
+- The MIN_READINGS cliff: evidence counts for nothing below four
+  readings, then everything at once — fluent% can jump 0→100 in a
+  single round (observed 2026-12-10). Honest but abrupt; softening
+  reintroduces half measures, so the cliff may be the price of binary
+  honesty. Noted as a known property, not yet a decision.
+
 - Duo counting rule: three blanks per snake is by design — how should
   duo rounds count toward the summit? (Roger flagged 2026-12-08)
 - The ladder overhaul — replace single-round jump logic with

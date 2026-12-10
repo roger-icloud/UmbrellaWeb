@@ -21,11 +21,17 @@ guest.js, the game files, and ADAPTIVE-PACING-DRAFT.md (full reasoning).*
    uses them or not. The child cannot control what the machine
    offers, so it cannot cost them.
 4. The machine watches and learns (how fast each fact is answered,
-   which facts drag) and quietly shapes what the next round looks
+   which facts are slowest) and quietly shapes what the next round looks
    like — but it can never block a flag, veto a clear, or change
    what counts. It shapes the journey, never the counting.
 5. The record is per-device and private to it. Nothing is sent
    anywhere.
+6. The jigsaw cloth shows reliably-recalled facts: twelve pieces, one
+   per multiple, filled in the table colour or not at all — no half
+   measures. A piece fills when the fact is fluent against the child's
+   own typical AND inside the absolute ceiling (FLUENT_CEILING). The
+   child can count what they have earned; the uncertain middle stays
+   in the adult record, off the flag.
 
 ## Per-screen rules — what a round is, and what clear means there
 
@@ -143,6 +149,7 @@ is recorded in the guest record (r.grad timestamp).
 | THREE_ACTIVE | 3 | tables offered at once |
 | FLUENCY_BAND | 1.3 | med within 1.3× typical = fluent |
 | BLIND_BAND | 1.8 | med beyond 1.8× typical = slowest |
+| FLUENT_CEILING | 3000 ms | a fact whose median lies beyond this is never "reliably recalled", whatever its company — absolute anchor, same for everyone; provisional pending calibration |
 
 Fact states: **silent** (< MIN_READINGS), **fluent**, **middling**,
 **slowest** — all self-referenced against the table's own typical.

@@ -153,26 +153,16 @@ const JIG = (() => {
   return pieces;
 })();
 function factFill(table) {
-  /* per-fact readiness 0..1 from the record: evidence proportion scaled
-     down for facts running slow against the child's own typical */
+  /* binary readiness (Roger 2026-12-10): a piece is filled or it is
+     not — half measures cloud the display. Filled iff the fact reads
+     fluent against the child's own typical AND its median lies inside
+     the absolute ceiling: one rule, countable, child-checkable */
   const out = new Array(13).fill(0);
-  if (!window.UWG) return out;
-  const rec = UWG.load().tables[table];
-  if (!rec || !rec.facts) return out;
-  const fs = rec.facts;
-  const enough = Object.keys(fs).filter(k => fs[k].n >= UWG.MIN_READINGS);
-  let typ = 0;
-  if (enough.length) {
-    const meds = enough.map(k => fs[k].med).sort((a, b) => a - b);
-    typ = meds[Math.floor((meds.length - 1) / 2)];
-  }
+  if (!window.UWG || !UWG.factStates) return out;
+  const st = UWG.factStates(table);
   for (let m = 1; m <= 12; m++) {
-    const f = fs[m];
-    if (!f || !f.n) continue;
-    let r = Math.min(1, f.n / UWG.MIN_READINGS);
-    if (typ && f.n >= 2 && f.med > typ)
-      r *= Math.max(0.25, typ / f.med);
-    out[m] = r;
+    const f = st[m];
+    if (f && f.state === 'fluent' && f.med <= UWG.FLUENT_CEILING) out[m] = 1;
   }
   return out;
 }
@@ -213,10 +203,9 @@ function drawFlagCloth(x, topY, frac, tc, numeral, t, scale, table) {
   const cols = 4, rows = 3, cw = fw / cols, ch = fh / rows;
   const k = Math.min(cw, ch) * 0.20;
   JIG.forEach((pc, i) => {
-    const f = fill[i + 1];
-    if (f <= 0.02) return;
+    if (!fill[i + 1]) return;
     piecePath(x + pc.col * cw, fy + pc.row * ch, cw, ch, pc.tabs, k);
-    ctx.fillStyle = mixHex(PALE, tc.a, f);
+    ctx.fillStyle = tc.a;
     ctx.fill();
   });
   /* seams + outline */

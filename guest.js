@@ -22,6 +22,12 @@
   const THREE_ACTIVE = 3;      // tables offered at once
   const FLUENCY_BAND = 1.3;    // med within this x typical = fluent
   const BLIND_BAND = 1.8;      // med beyond this x typical = slowest
+  /* FLUENT_CEILING (ms): the absolute anchor — a fact whose median lies
+     beyond this is not yet reliably recalled however it compares with
+     the child's own typical. One number, same for everyone: a property
+     of recall and the instrument, never a comparison of children.
+     Provisional pending Roger's calibration run (2026-12-10) */
+  const FLUENT_CEILING = 3000;      // med beyond this x typical = slowest
   const KEY = 'uw_guest';
 
   const SCHOOL = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
@@ -208,7 +214,7 @@
     fact, run, avail, load,
     typical, factStates, fluentFacts, slowestFacts, verdict,
     breadth, graduated, summitReady, graduate,
-    CLEARS_FOR_TOP, CAP_MS, MIN_READINGS, FLUENCY_BAND, BLIND_BAND, SCHOOL,
+    CLEARS_FOR_TOP, CAP_MS, MIN_READINGS, FLUENCY_BAND, BLIND_BAND, FLUENT_CEILING, SCHOOL,
     clears(t) { const r = load().tables[t]; return r ? r.clear || 0 : 0; },
     height(t) {
       const r = load().tables[t];

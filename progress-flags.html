@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script src="palette.js?v=7"></script>
-  <script src="guest.js?v=5"></script>
+  <script src="guest.js?v=6"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
@@ -162,7 +162,7 @@ function factFill(table) {
   const st = UWG.factStates(table);
   for (let m = 1; m <= 12; m++) {
     const f = st[m];
-    if (f && f.state === 'fluent' && f.med <= UWG.FLUENT_CEILING) out[m] = 1;
+    if (f && f.earned) out[m] = 1;
   }
   return out;
 }

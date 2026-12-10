@@ -148,11 +148,18 @@
 
   /* per-fact states: silent (too few readings), fluent, middling,
      slowest — self-referenced against the table's own typical */
+  /* the latch (Roger 2026-12-10, "earned isn't deductible"): once a
+     fact reads fluent inside the ceiling, the piece is permanent —
+     the rolling judgement may flutter at its boundaries, but nothing
+     visible ever goes backwards. The latch lives in the record as a
+     crystallisation of evidence already there, never new evidence;
+     the adult view keeps the live rolling states, flutter and all */
   function factStates(t) {
     const r = load().tables[t];
     const out = {};
     if (!r || !r.facts) return out;
     const typ = typical(t);
+    let dirty = false;
     for (const m of Object.keys(r.facts)) {
       const f = r.facts[m];
       let state = 'silent';
@@ -161,8 +168,17 @@
         else if (f.med >= BLIND_BAND * typ) state = 'slowest';
         else state = 'middling';
       }
-      out[m] = { med: f.med, n: f.n || 0, wrong: f.wrong || 0, state };
+      if (state === 'fluent' && f.med <= FLUENT_CEILING) {
+        if (!(r.earned && r.earned[m])) {
+          r.earned = r.earned || {};
+          r.earned[m] = 1;
+          dirty = true;
+        }
+      }
+      out[m] = { med: f.med, n: f.n || 0, wrong: f.wrong || 0, state,
+        earned: !!(r.earned && r.earned[m]) };
     }
+    if (dirty) save();
     return out;
   }
 

@@ -35,6 +35,12 @@ guest.js, the game files, and ADAPTIVE-PACING-DRAFT.md (full reasoning).*
    own typical AND inside the absolute ceiling (FLUENT_CEILING). The
    child can count what they have earned; the uncertain middle stays
    in the adult record, off the flag.
+   THE LATCH (2026-12-10): once earned, a piece is permanent — earned
+   isn't deductible (Roger). The rolling measurement flutters at its
+   boundaries, but nothing visible ever goes backwards. Support for
+   genuine gaps takes the form of extra support/extension work at the
+   next level, never subtraction — strategies held in anticipation,
+   not yet built, pending real-world testing.
 
 ## Per-screen rules — what a round is, and what clear means there
 

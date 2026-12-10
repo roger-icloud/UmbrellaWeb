@@ -173,6 +173,10 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 
 ## Parked / open questions (the red-pen pile)
 
+- **Joystick option for tilt snake (logged 2026-12-10, unbuilt)** —
+  possibly worth reinstating for the standalone version; the standalone
+  itself waits until motion is truly perfected (Roger).
+
 - **Install hint, once only (logged 2026-12-10, unbuilt)** — iOS
   permits no programmatic Add-to-Home-Screen; the page may only teach
   the two taps (share → Add to Home Screen), once, quietly, and never

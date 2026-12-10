@@ -26,6 +26,9 @@ guest.js, the game files, and ADAPTIVE-PACING-DRAFT.md (full reasoning).*
    what counts. It shapes the journey, never the counting.
 5. The record is per-device and private to it. Nothing is sent
    anywhere.
+   The spectator rule: the index page's animated tiles run the real
+   games as attract loops — a machine playing itself is NOT evidence
+   and never enters the record (guest.js spectator gate, 2026-12-10).
 6. The jigsaw cloth shows reliably-recalled facts: twelve pieces, one
    per multiple, filled in the table colour or not at all — no half
    measures. A piece fills when the fact is fluent against the child's

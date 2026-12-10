@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <script src="palette.js?v=7"></script>
-  <script src="guest.js?v=3"></script>
+  <script src="guest.js?v=4"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Guest record — adult view</title>
@@ -46,15 +46,15 @@ if (!keys.length) {
   let h = '';
   /* ---- summary first: the state of every table at a glance ---- */
   h += '<h2>Summary</h2><table><tr><th>table</th><th>rounds</th><th>clears</th>' +
-    '<th>flag</th><th>fluent</th><th>blind spots</th><th>last verdict</th><th>breadth</th></tr>';
+    '<th>flag</th><th>fluent</th><th>dragging</th><th>last verdict</th><th>breadth</th></tr>';
   keys.forEach(t => {
     const r = d.tables[t];
-    const blind = UWG.blindSpots(t);
+    const drag = UWG.draggingFacts(t);
     const breadth = r.by ? Object.keys(r.by).filter(g => r.by[g].clear > 0).length : 0;
     h += '<tr><th>×' + t + '</th><td>' + (r.runs || 0) + '</td><td>' + (r.clear || 0) +
       '</td><td>' + Math.round(UWG.height(t) * 100) + '%</td><td>' +
       Math.round(UWG.fluentFacts(t) * 100) + '%</td><td>' +
-      (blind.length ? blind.map(m => '×' + m).join(' ') : '—') + '</td><td>' +
+      (drag.length ? drag.map(m => '×' + m).join(' ') : '—') + '</td><td>' +
       (r.lastVerdict ? r.lastVerdict.reading : '—') + '</td><td>' +
       breadth + '/2</td></tr>';
   });
@@ -91,17 +91,16 @@ if (!keys.length) {
         ' — breadth ' + games.filter(g => r.by[g].clear > 0).length + ' of 2</div>';
     }
     /* the interpretation layer, adult-visible only: the child's own
-       typical, the fluency proportion, and any blind spots — all
+       typical, the fluency proportion, and any dragging facts — all
        self-referenced, silent until the evidence exists */
     const typ = UWG.typical(t);
-    const blind = UWG.blindSpots(t);
+    const drag = UWG.draggingFacts(t);
     const fl = UWG.fluentFacts(t);
     h += '<div class="quiet">interpretation: ' +
       (typ ? 'typical ' + sec(typ) + ' — ' +
         Math.round(fl * 100) + '% of read facts fluent' +
-        (blind.length ? ' — blind spot' + (blind.length > 1 ? 's' : '') +
-          ' at ' + blind.map(m => '×' + m).join(', ')
-                      : ' — no blind spots')
+        (drag.length ? ' — dragging at ' + drag.map(m => '×' + m).join(', ')
+                      : ' — nothing dragging')
         : 'no baseline yet (too few readings)') + '</div>';
     const st = UWG.factStates(t);
     const fk = Object.keys(r.facts || {}).map(Number).sort((a, b) => a - b);

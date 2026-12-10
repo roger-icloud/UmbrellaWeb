@@ -204,7 +204,7 @@
   <script src="snake.js?v=2"></script>
   <script src="anim.js?v=35"></script>
   <script src="progress.js"></script>
-  <script src="guest.js?v=3"></script>
+  <script src="guest.js?v=4"></script>
 
   <script>
     'use strict';
@@ -231,10 +231,10 @@
        the count never changes — challenge travels in placement
        (draft principle 4). Two silent steerings, both evidence-driven:
        PRACTICE_BIAS — blanks preferentially land on facts needing
-       evidence (silent) or practice (blind spots); STRUGGLE_MAXRUN —
+       evidence (silent) or practice (dragging facts); STRUGGLE_MAXRUN —
        a struggling child gets the same number of blanks but spread,
        never in long consecutive runs. Nothing reads as backwards. */
-    const PRACTICE_BIAS = 0.6;  // chance a blank prefers a silent/blind fact
+    const PRACTICE_BIAS = 0.6;  // chance a blank prefers a silent/dragging fact
     const STRUGGLE_MAXRUN = 1;  // consecutive-run cap while struggling
     /* a clear round must be substantial to count toward the summit:
        five or more blanks completed with no errors or hints
@@ -647,11 +647,11 @@
       const rec = window.UWG && UWG.load().tables[table];
       const lv = rec && rec.lastVerdict;
       const st = window.UWG ? UWG.factStates(table) : {};
-      /* facts needing attention: silent (too few readings) or blind
+      /* facts needing attention: silent (too few readings) or dragging
          (consistently slow) — blanks over-serve them, which gathers
          evidence exactly where missing AND practises where needed */
       const needy = Object.keys(st)
-        .filter(m => st[m].state === 'silent' || st[m].state === 'blind')
+        .filter(m => st[m].state === 'silent' || st[m].state === 'dragging')
         .map(Number);
       /* every unmeasured multiplicand is needy too — absence of a
          record entry means no evidence at all */

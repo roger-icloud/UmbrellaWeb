@@ -27,7 +27,7 @@
      the child's own typical. One number, same for everyone: a property
      of recall and the instrument, never a comparison of children.
      Provisional pending Roger's calibration run (2026-12-10) */
-  const FLUENT_CEILING = 3000;      // med beyond this x typical = slowest
+  const FLUENT_CEILING = 3000;
   const KEY = 'uw_guest';
 
   const SCHOOL = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];

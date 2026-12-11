@@ -769,7 +769,9 @@
           cell.claims.add(ti);
           accepted = true;
           if (window.UWG) {
-            UWG.fact(tables[ti], idx[ti], now - lastCollectT, 0);
+            /* ×1 excluded — trivially known, no evidence value
+               (Roger 2026-12-11, see TUNABLES.md) */
+            if (idx[ti] !== 1) UWG.fact(tables[ti], idx[ti], now - lastCollectT, 0);
             (roundEv[tables[ti]] = roundEv[tables[ti]] || []).push(now - lastCollectT);
           }
           logEvent('collect', { table: tables[ti], v: cell.v, ord: idx[ti] });

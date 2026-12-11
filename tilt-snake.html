@@ -909,7 +909,15 @@
             else { tx = -Math.cos(heading); ty = -Math.sin(heading); }
             segs.push({ x: lead.x + tx * SEG_GAP, y: lead.y + ty * SEG_GAP, v: n.v });
             nextIdx++;
-            if (window.UWG) { UWG.fact(table, nextIdx, colMs, 0); roundMs.push(colMs); }
+            /* ×1 is never evidence (Roger 2026-12-11): trivially known,
+               so a reading tells us nothing — and here it is also
+               structurally corrupted, timed from round start through
+               snake-wake-up and player orientation, producing phantom
+               slowness. Excluded by design; do not re-add without
+               solving the round-start clock. roundMs keeps it — the
+               verdict wants the round's real shape */
+            if (window.UWG && nextIdx > 1) UWG.fact(table, nextIdx, colMs, 0);
+            roundMs.push(colMs);
             logEvent('collect', { v: n.v, ord: nextIdx });
             if (nextIdx === 12) finish();
           } else if (!holdPhase && !sleepy && now > dazeUntil

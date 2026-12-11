@@ -697,7 +697,9 @@
           cell.ts.forEach(ti => {
             const tv = tables[ti];
             if (cell.v % tv === 0) {
-              UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
+              /* ×1 excluded — trivially known, no evidence value
+                 (Roger 2026-12-11, see TUNABLES.md) */
+              if (cell.v / tv !== 1) UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
               (roundEv[tv] = roundEv[tv] || []).push(nowF - lastFindT);
             }
           });

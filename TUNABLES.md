@@ -231,11 +231,16 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   kept per game (and, in time, per device class), fluency judged
   within its own context. A significant record-shape change — agreed
   in direction, deliberately not rushed; more use will inform it.
-- **The ×1 round-start artefact** — tilt snake times the first
-  collection from round start, so ×1 carries snake-wake-up time, not
-  recall (observed: ×1 at 7.8 s vs ~2.2 s typical, Roger's run
-  2026-12-10). Agreed it wants fixing; timing the interval from the
-  moment collection *becomes possible* is the likely shape.
+- **×1 is never evidence — RESOLVED BY EXCLUSION (2026-12-11)** —
+  the round-start artefact (first collection timed from round start,
+  carrying snake-wake-up and orientation time) prompted the deeper
+  question: what does a ×1 reading ever tell us? Everyone knows 1×t.
+  It is the least informative fact in any table — all cost, no
+  benefit. ×1 is excluded from evidence in every game. IMPORTANT
+  DESIGN ELEMENT (Roger: must not be overlooked later): this is a
+  deliberate principled exclusion, not a gap — do not "fix" its
+  absence. roundMs still includes it so verdicts see the round's true
+  shape; only per-fact evidence excludes it.
 - The MIN_READINGS cliff: evidence counts for nothing below four
   readings, then everything at once — fluent% can jump 0→100 in a
   single round (observed 2026-12-10). Honest but abrupt; softening

@@ -1113,7 +1113,10 @@
         ctx.beginPath();
         ctx.arc(touch.x, touch.y, NUM_R * 1.9, 0, 7);
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = 'rgba(255,255,255,.55)';
+        ctx.strokeStyle = PAL.mode === 'light'
+          ? 'rgba(70,85,100,.5)'      /* white vanished on daylight —
+             Roger's "do we have the ring?" was really "I can't see it" */
+          : 'rgba(255,255,255,.55)';
         ctx.stroke();
       }
 

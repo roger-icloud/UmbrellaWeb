@@ -795,9 +795,14 @@
       } else if (STEER_RAW) {
         if (touch) {
           const dx = touch.x - head.x, dy = touch.y - head.y;
-          target = Math.atan2(dy, dx);
-          drive = 1;   // full pace the moment the finger is down — the
-                       // puzzle-drag transitive: the snake is carried
+          if (Math.hypot(dx, dy) < 28) {
+            drive = 0;   // arrived: no direction exists at the finger
+                         // itself — without this the head orbits its
+                         // own target, a feedback jitter not a steering
+          } else {
+            target = Math.atan2(dy, dx);
+            drive = 1;   // full pace the moment the finger is down
+          }
         } else if (tiltOn) {
           const mag = Math.hypot(rawGx, rawGy);
           if (mag > TILT_DEAD) {

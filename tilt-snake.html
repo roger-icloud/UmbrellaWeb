@@ -205,6 +205,9 @@
                               // lag, not snake lag. Still enough to eat
                               // devicemotion jitter)
     const HEAD_R = 18;
+    const MANUAL_TURN = 10;   // rad/s cap on manual steering — feels
+                              // instant, but a reversal sweeps instead
+                              // of teleporting the head onto its body
     const STICK_DEAD = 9;     // deflection (design-px) before the stick engages
     const STICK_FULL = 60;    // deflection giving full pace
     /* ?steer=direct — the museum experiment (Roger 2026-12-11):
@@ -633,7 +636,7 @@
       tiltOn = true;
     });
 
-    let touch = null, stick = null;
+    let touch = null, stick = null, stickOn = false, tiltEng = false;
     cv.addEventListener('pointerdown', (t) => {
       /* the head rail is live whenever unlocked — a tap picks the
          table, so it must not fall through to steering */
@@ -655,7 +658,24 @@
       touch = { x: t.clientX / K, y: t.clientY / K };
       stick = { x: touch.x, y: touch.y };   // the anchor: where it lands
     });
-    cv.addEventListener('pointermove', (t) => { if (t.buttons) touch = { x: t.clientX / K, y: t.clientY / K }; });
+    cv.addEventListener('pointermove', (t) => {
+      if (!t.buttons || !touch) return;
+      touch = { x: t.clientX / K, y: t.clientY / K };
+      /* the anchor rubber-bands (2026-12-11, Roger's "the ring gets
+         left behind"): once the deflection is full the anchor follows,
+         keeping the pair compact and the steering readable — the
+         floating-stick standard, because a control relationship the
+         player can't see is a control that doesn't exist */
+      if (stick) {
+        const dx = touch.x - stick.x, dy = touch.y - stick.y;
+        const d = Math.hypot(dx, dy);
+        const maxD = STICK_DEAD + STICK_FULL;
+        if (d > maxD) {
+          stick.x = touch.x - dx / d * maxD;
+          stick.y = touch.y - dy / d * maxD;
+        }
+      }
+    });
     window.addEventListener('pointerup', () => touch = null);
     window.addEventListener('pointercancel', () => touch = null);
     cv.addEventListener('touchmove', (t) => t.preventDefault(), { passive: false });
@@ -795,33 +815,43 @@
            with a creep floor so fine control lives near the centre */
         const dx = touch.x - stick.x, dy = touch.y - stick.y;
         const defl = Math.hypot(dx, dy);
-        if (defl > STICK_DEAD) {
+        /* hysteresis (Roger's "start and stop, almost too sensitive"):
+           engage at STICK_DEAD, release only well back inside it — a
+           finger resting near the threshold must not flicker the drive */
+        stickOn = stickOn ? defl > STICK_DEAD * 0.55 : defl > STICK_DEAD;
+        if (stickOn) {
           target = Math.atan2(dy, dx);
           drive = Math.max(IDLE_DRIVE,
             Math.min((defl - STICK_DEAD) / STICK_FULL, 1));
         }
       } else if (tiltOn) {
         const mag = Math.hypot(smX, smY);
-        if (mag > TILT_DEAD) {
+        /* same hysteresis as the stick: engage at TILT_DEAD, release
+           well inside it — a borderline lean must not flicker */
+        tiltEng = tiltEng ? mag > TILT_DEAD * 0.55 : mag > TILT_DEAD;
+        if (tiltEng) {
           target = Math.atan2(-smY, smX);
           drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
         }
       }
       if (target !== null) {
-        /* manual steering is instant (the museum lesson: snake-ness
-           lives in the trail body, not a rotating head); the homeRun
-           keeps finite turning — it is a scripted animation, not a
-           hand */
-        if (!homeRun) {
-          heading = target;
-        } else {
-          const d = wrapAngle(target - heading);
-          const amt = d * Math.min(1, TURN_RESPOND * dt);
-          heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
-        }
+        const d = wrapAngle(target - heading);
+        /* the museum lesson stands — the lag was the enemy — but a
+           truly instantaneous reversal is a teleport, and the video
+           showed its cost: the body piles onto itself when the head
+           retraces. MANUAL_TURN is high enough to feel instant (a
+           full reversal in ~0.3s) yet finite enough that the body
+           sweeps round behind instead of stacking. homeRun keeps the
+           gentler rate — it is a scripted animation, not a hand */
+        const rate = homeRun ? TURN_RATE : MANUAL_TURN;
+        const amt = d * Math.min(1, TURN_RESPOND * dt);
+        heading += Math.max(-rate * dt, Math.min(rate * dt, amt));
       }
 
       lastDrive = drive;
+      window.__dbg = { x: head.x, y: head.y, drive, heading,
+        stick: stick && { x: stick.x, y: stick.y },
+        touch: touch && { x: touch.x, y: touch.y } };
       head.x += Math.cos(heading) * SNAKE_SPEED * drive * dt;
       head.y += Math.sin(heading) * SNAKE_SPEED * drive * dt;
 
@@ -1065,7 +1095,7 @@
         const ringInk = PAL.mode === 'light'
           ? 'rgba(70,85,100,.5)' : 'rgba(255,255,255,.55)';
         ctx.beginPath();
-        ctx.arc(stick.x, stick.y, NUM_R * 1.9, 0, 7);
+        ctx.arc(stick.x, stick.y, STICK_DEAD + STICK_FULL, 0, 7);
         ctx.lineWidth = 2.5;
         ctx.strokeStyle = ringInk;
         ctx.stroke();

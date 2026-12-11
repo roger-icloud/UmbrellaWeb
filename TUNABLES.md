@@ -231,6 +231,14 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   kept per game (and, in time, per device class), fluency judged
   within its own context. A significant record-shape change — agreed
   in direction, deliberately not rushed; more use will inform it.
+- **Tilt-snake steering calibration (2026-12-11)** — felt lag was
+  input filtering and conservative curves, NOT the breadcrumb trail:
+  SMOOTHING 0.18→0.30 (~270ms→~140ms to register a tilt change),
+  TURN_RESPOND 6→9, TURN_RATE 5→6 (finite turning stays — cornering
+  is the snake's character), FULL_TILT 3.5→2.6 (full speed ~15° not
+  ~21°), TOUCH_FULL 120→80 (a short finger-lead now gives full pace).
+  All remain named tunables for audition seasoning.
+
 - **×1 is never evidence — RESOLVED BY EXCLUSION (2026-12-11)** —
   the round-start artefact (first collection timed from round start,
   carrying snake-wake-up and orientation time) prompted the deeper

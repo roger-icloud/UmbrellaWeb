@@ -173,14 +173,30 @@
 
     /* ---------- tunables ---------- */
     const SNAKE_SPEED = 150;   // design-px/s at full tilt / full drive
-    const TURN_RATE = 5.0;    // rad/s hard cap on heading change
-    const TURN_RESPOND = 6;   // /s proportional approach to target heading
+    const TURN_RATE = 6.0;    // rad/s hard cap on heading change (5→6,
+                              // Roger 2026-12-11; still finite — the
+                              // cornering is the snake's character and
+                              // the game's skill)
+    const TURN_RESPOND = 9;   // /s proportional approach to target heading
+                              // (6→9, Roger 2026-12-11: the proportional
+                              // ease-in was half the felt lag — the head
+                              // took a beat to agree with the wrist)
     const TILT_DEAD = 0.4;    // gravity magnitude below which heading holds
-    const FULL_TILT = 3.5;    // gravity magnitude giving full speed
+    const FULL_TILT = 2.6;    // gravity magnitude giving full speed
+                              // (3.5→2.6, Roger 2026-12-11: full speed
+                              // now at ~15° lean, was ~21° — steeper
+                              // than a hand at play ever holds)
     const IDLE_DRIVE = 0.15;  // fraction of speed while level / holding
-    const TOUCH_FULL = 120;   // drag distance (design-px) giving full speed
+    const TOUCH_FULL = 80;    // drag distance (design-px) giving full speed
+                              // (120→80, Roger 2026-12-11: a finger a
+                              // third of the board ahead was needed for
+                              // full pace; a short lead now suffices)
     const AUTO_FULL = 90;    // tap-target approach distance for full speed
-    const SMOOTHING = 0.18;   // low-pass on gravity input
+    const SMOOTHING = 0.30;   // low-pass on gravity input (0.18→0.30,
+                              // Roger 2026-12-11: at 0.18 the filter took
+                              // ~270ms to agree with a tilt change — input
+                              // lag, not snake lag. Still enough to eat
+                              // devicemotion jitter)
     const HEAD_R = 18;
     const SEG_R = 15;
     const SEG_GAP = 30;       // centre spacing between tail segments

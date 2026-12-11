@@ -367,7 +367,16 @@ window.Anim = (function () {
   //   segments ease from there onto the trail (a page's pose spacing is
   //   arbitrary; trail spacing is fixed — the settle hides the gap)
 
-  function tableColour(t) { return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)'; }
+  function tableColour(t) {
+    /* daylight wears the true rod cloth like everything else — the
+       drifted rainbow literal below is the dark-mode legacy. The
+       heads already shaded correctly (tblShade); these segment
+       fills were the hardcoded stragglers Roger spotted in the
+       twist celebration (2026-12-11) */
+    if (window.PAL && window.PAL.mode === 'light' && window.PAL.tableColour)
+      return window.PAL.tableColour(t).a;
+    return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+  }
   function wrapAngle(d) {
     while (d > Math.PI) d -= 2 * Math.PI;
     while (d < -Math.PI) d += 2 * Math.PI;

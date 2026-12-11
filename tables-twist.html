@@ -153,7 +153,7 @@
     <button class="quiet" id="againNo">No</button>
   </div>
 
-  <script src="anim.js?v=36"></script>
+  <script src="anim.js?v=37"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=6"></script>
 
@@ -340,8 +340,8 @@
 
     const LIGHT = window.PAL && PAL.mode === 'light';
     function tableColour(t) {
-      return LIGHT ? PAL.tableColour(t).a
-        : 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+      return PAL.tableColour(t).a;   /* one specification, both coats
+         (Roger's joinery, 2026-12-11) */
     }
     /* numeral ink on a claimed cell: white in dark, the rod's own
        ink in daylight so pale cloths stay legible */

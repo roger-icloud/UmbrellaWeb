@@ -163,7 +163,7 @@
   </div>
 
   <script src="palette.js?v=7"></script>
-  <script src="anim.js?v=36"></script>
+  <script src="anim.js?v=37"></script>
   <script src="hint.js"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=6"></script>
@@ -1126,12 +1126,15 @@
       /* daylight coathooks — dark keeps every legacy literal exact;
          light reads the rod cloth from palette.js (Roger 2026-12-07) */
       const L = PAL.mode === 'light';
-      const segFill = L ? PAL.tableColour(table).a : 'hsl(' + hue + ',60%,45%)';
-      const segEdge = L ? PAL.tableColour(table).edge : 'hsl(' + hue + ',55%,36%)';
-      const segNum = L ? PAL.tableColour(table).ink : '#fff';
-      const headHi = L ? PAL.tableColour(table).a : 'hsl(' + hue + ',62%,64%)';
-      const headLo = L ? PAL.tableColour(table).b : 'hsl(' + hue + ',56%,28%)';
-      const headEdge = L ? PAL.tableColour(table).edge : 'hsl(' + hue + ',58%,40%)';
+      /* one specification, both coats — palette.js owns dark too
+         (Roger's joinery, 2026-12-11). Dark's shades shift onto the
+         palette's copies: that is the price and point of once */
+      const segFill = PAL.tableColour(table).a;
+      const segEdge = PAL.tableColour(table).edge;
+      const segNum = PAL.tableColour(table).ink;
+      const headHi = PAL.tableColour(table).a;
+      const headLo = PAL.tableColour(table).b;
+      const headEdge = PAL.tableColour(table).edge;
 
       // tail, drawn back-to-front
       for (let i = segs.length - 1; i >= 0; i--) {

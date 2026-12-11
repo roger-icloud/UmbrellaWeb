@@ -231,6 +231,15 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   kept per game (and, in time, per device class), fluency judged
   within its own context. A significant record-shape change — agreed
   in direction, deliberately not rushed; more use will inform it.
+- **One colour specification (Roger's joinery 2026-12-11: "use many
+  times, specify once")** — palette.js is the ONLY specification of
+  table colours, both coats. anim.js and the four games no longer
+  carry private copies of the drifted rainbow; dark-mode shades moved
+  onto the palette's copies (slight brightness shift in the legacy
+  coat — the price and point of specifying once). Residue honestly
+  noted: derived accents (alpha rings, pale tints) still compute hue
+  arithmetic locally — candidates for the next sweep, not blockers.
+
 - **?steer=direct audition (2026-12-11)** — the SimpleSnake museum
   comparison: the ancestor's head had no vehicle heading (velocity =
   input vector, instant), proving snake-ness lives in the trail body,

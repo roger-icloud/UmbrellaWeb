@@ -102,7 +102,7 @@
   <div id="params"></div>
 
   <script src="palette.js?v=7"></script>
-  <script src="anim.js?v=36"></script>
+  <script src="anim.js?v=37"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=6"></script>
 
@@ -313,8 +313,8 @@
     /* heads lay out in resize() — needs W/H, runs before the comb
        geometry */
     const LIGHT = window.PAL && PAL.mode === 'light';
-    const tableColour = t => LIGHT ? PAL.tableColour(t).a
-      : 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
+    const tableColour = t => PAL.tableColour(t).a;   // one
+    // specification, both coats (Roger's joinery, 2026-12-11)
     const tableInk = t => LIGHT ? PAL.tableColour(t).ink : '#fff';
     /* a dash of the cuisenaire colour: the table's hue lifted to a
        pastel, for the lens's inverted possibles (Roger, 2026-11-10) */

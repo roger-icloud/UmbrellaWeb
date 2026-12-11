@@ -368,12 +368,11 @@ window.Anim = (function () {
   //   arbitrary; trail spacing is fixed — the settle hides the gap)
 
   function tableColour(t) {
-    /* daylight wears the true rod cloth like everything else — the
-       drifted rainbow literal below is the dark-mode legacy. The
-       heads already shaded correctly (tblShade); these segment
-       fills were the hardcoded stragglers Roger spotted in the
-       twist celebration (2026-12-11) */
-    if (window.PAL && window.PAL.mode === 'light' && window.PAL.tableColour)
+    /* palette.js is the ONE specification, both coats — Roger's
+       joinery: use many times, specify once (2026-12-11). The literal
+       survives only for lab pages without the palette — never add
+       colour arithmetic here again */
+    if (window.PAL && window.PAL.tableColour)
       return window.PAL.tableColour(t).a;
     return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
   }
@@ -999,7 +998,10 @@ window.Anim = (function () {
      drifted rainbow arithmetic exactly; daylight takes the rod cloth
      shades from palette.js — one source file, per Roger 2026-12-07 */
   function tblShade(tbl) {
-    if (window.PAL && window.PAL.mode === 'light' && window.PAL.tableColour) {
+    /* same unification: the palette's specification in every mode —
+       dark's head shades shift slightly onto the palette's copies,
+       which is the price and point of specifying once */
+    if (window.PAL && window.PAL.tableColour) {
       const c = window.PAL.tableColour(tbl);
       return { hi: c.a, lo: c.b, edge: c.edge, ink: c.ink };
     }

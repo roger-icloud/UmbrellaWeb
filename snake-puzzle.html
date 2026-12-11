@@ -202,7 +202,7 @@
   </div>
 
   <script src="snake.js?v=2"></script>
-  <script src="anim.js?v=36"></script>
+  <script src="anim.js?v=37"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=6"></script>
 
@@ -359,9 +359,8 @@
       return PAL.mode === 'light' ? PAL.tableColour(t).ink : '#fff';
     }
     function tableColour(t) {
-      if (PAL.mode === 'dark')
-        return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)';
-      return PAL.tableColour(t).a;   /* PAL.tableColour, not the bare
+      return PAL.tableColour(t).a;   /* one specification, both coats —
+         palette.js owns dark too (Roger's joinery, 2026-12-11) */   /* PAL.tableColour, not the bare
          global — THIS function is window.tableColour (a top-level
          function declaration), so the bare name recurses forever and
          the rAF guard swallows it: the blank-board bug of 12:50 */

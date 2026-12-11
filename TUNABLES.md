@@ -231,6 +231,14 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   kept per game (and, in time, per device class), fluency judged
   within its own context. A significant record-shape change — agreed
   in direction, deliberately not rushed; more use will inform it.
+- **No input, no motion (2026-12-11)** — the idle creep (IDLE_DRIVE
+  as a floor even with no input) was what carried the snake to the
+  bottom wall and set it wandering there hands-off, "amusing but
+  unnecessary" (Roger). A cessation in tilt now halts the snake until
+  new input; IDLE_DRIVE survives only as minimum creep while an input
+  genuinely steers. Round-start is now still — the snake waits for
+  the player, which also sharpens the ×1 timing question.
+
 - **One colour specification (Roger's joinery 2026-12-11: "use many
   times, specify once")** — palette.js is the ONLY specification of
   table colours, both coats. anim.js and the four games no longer

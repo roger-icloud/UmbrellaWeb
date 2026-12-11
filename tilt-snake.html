@@ -763,7 +763,12 @@
       sleepy = false;
 
       let target = null;
-      let drive = IDLE_DRIVE;
+      /* no input, no motion (Roger 2026-12-11): a cessation in tilt
+         halts the snake until new input — the idle creep was what
+         carried it to the bottom wall and set it wandering there,
+         "amusing but unnecessary". IDLE_DRIVE survives only as the
+         minimum creep WHILE an input is genuinely steering */
+      let drive = 0;
       if (homeRun) {
         const dx = homeRun.tx - head.x, dy = homeRun.ty - head.y;
         const dist = Math.hypot(dx, dy);

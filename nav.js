@@ -357,7 +357,13 @@
   });
 
   document.body.appendChild(burger);
-  document.body.appendChild(pennantBtn);
+  /* the pennant is quietly retired from public view (Roger 2026-12-11):
+     the idea was lovely but performance display is inappropriate to
+     current purpose — the machinery keeps gathering, the record is
+     for guidance only, and no good form of communicating it has been
+     found yet. The page survives unlinked for our own calibration use */
+  if (new URLSearchParams(location.search).has('pennant'))
+    document.body.appendChild(pennantBtn);
   document.body.appendChild(panel);
   document.body.appendChild(win);
 })();

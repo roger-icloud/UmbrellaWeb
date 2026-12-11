@@ -195,6 +195,12 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 
 ## Parked / open questions (the red-pen pile)
 
+- **Pennant/flags display retired from public view (2026-12-11)** —
+  performance data is for guidance only; until a good form of
+  communicating is found, nothing publishes. The machinery keeps
+  gathering; the pages survive unlinked for calibration (nav.js v34;
+  ?pennant restores the button for our own use).
+
 - **Joystick option for tilt snake (logged 2026-12-10, unbuilt)** —
   possibly worth reinstating for the standalone version; the standalone
   itself waits until motion is truly perfected (Roger).

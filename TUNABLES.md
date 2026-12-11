@@ -231,6 +231,16 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   kept per game (and, in time, per device class), fluency judged
   within its own context. A significant record-shape change — agreed
   in direction, deliberately not rushed; more use will inform it.
+- **?steer=direct audition (2026-12-11)** — the SimpleSnake museum
+  comparison: the ancestor's head had no vehicle heading (velocity =
+  input vector, instant), proving snake-ness lives in the trail body,
+  not a rotating head. Tilt snake gained refusal grammar, wall
+  character, tilt steering, celebrations, evidence — but may have
+  LOST instant directional response and raw pace (museum: ~1 board
+  width/s vs ours 0.4). steer=direct snaps heading to manual input
+  instantly (machinery keeps finite turning); audition, then decide
+  the model, not just the calibration.
+
 - **Tilt-snake steering calibration (2026-12-11)** — felt lag was
   input filtering and conservative curves, NOT the breadcrumb trail:
   SMOOTHING 0.18→0.30 (~270ms→~140ms to register a tilt change),

@@ -198,6 +198,16 @@
                               // lag, not snake lag. Still enough to eat
                               // devicemotion jitter)
     const HEAD_R = 18;
+    /* ?steer=direct — the museum experiment (Roger 2026-12-11):
+       SimpleSnake's head had NO vehicle heading at all — velocity was
+       the input vector, instant — and the snake illusion survived,
+       because snake-ness lives in the trail-following body, not in a
+       slowly rotating head. 'direct' sets heading = target at once
+       for manual input (touch + tilt); machinery (daze, feints, bump,
+       homeRun, sleepwalk) keeps the finite turn — its expressiveness
+       depends on it. Audition flag, not yet a verdict */
+    const STEER_DIRECT = new URLSearchParams(location.search).get('steer') === 'direct';
+    // (own parse: qs is declared further down — temporal dead zone)
     const SEG_R = 15;
     const SEG_GAP = 30;       // centre spacing between tail segments
     const NUM_R = 20;         // radius of scattered numeral circles
@@ -829,11 +839,18 @@
         }
       }
       if (target !== null) {
-        const d = wrapAngle(target - heading);
-        // proportional approach (smooth arrival, no overshoot) capped
-        // by TURN_RATE for large swings
-        const amt = d * Math.min(1, TURN_RESPOND * dt);
-        heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
+        const manual = STEER_DIRECT && !homeRun && now >= dazeUntil &&
+          !holdPhase && now >= bumpUntil && !autoTarget &&
+          (touch || tiltOn) && !sleepy;
+        if (manual) {
+          heading = target;   // the SimpleSnake audition: instant
+        } else {
+          const d = wrapAngle(target - heading);
+          // proportional approach (smooth arrival, no overshoot) capped
+          // by TURN_RATE for large swings
+          const amt = d * Math.min(1, TURN_RESPOND * dt);
+          heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
+        }
       }
 
       lastDrive = drive;

@@ -177,6 +177,22 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
 | LADDER | 8 rungs | gaps/big/run per rung — the crude pre-adaptive
   progression; **awaiting the joint overhaul** |
 
+## The four-way split (settled 2026-12-11, in pencil)
+
+- Measurements are for the machine — present readings, provisional by
+  nature, used only to shape what comes next. Never published as
+  levels; capability is a tide, not a high-water mark.
+- History is for the child — things done, plainly countable,
+  verifiable by the child themselves. The past doesn't revise itself,
+  so it can be displayed without a qualm.
+- Direction is for the parent — "better than last week", "×7 still
+  needs practice": factual, present-tense, verdict-free. Never a
+  score, a level, a comparison or a prediction.
+- Certificates are for nobody. No gold coins — the founding law.
+- Nothing here is stone: what works now, with what we know, is the
+  best we can say — amendment by evidence is the practice, not the
+  exception (Roger, this morning, in full).
+
 ## Parked / open questions (the red-pen pile)
 
 - **Joystick option for tilt snake (logged 2026-12-10, unbuilt)** —

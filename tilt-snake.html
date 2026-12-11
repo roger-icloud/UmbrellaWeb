@@ -175,7 +175,11 @@
     /* ?speed=N auditions pace (Roger 2026-12-11 — touch steering felt
        sluggish even at full lead; the museum snake ran ~1 board-width/s,
        ours 0.4). 150 is the baseline; the query overrides for feeling */
-    const SNAKE_SPEED = +new URLSearchParams(location.search).get('speed') || 150;
+    const SNAKE_SPEED = +new URLSearchParams(location.search).get('speed') || 260;
+    // 150→260 default 2026-12-11: the museum snake ran ~1 board-width/s
+    // (~375) and Roger completed rounds fastest on it; 150 was the root
+    // of the sluggishness thread. 260 is the judgment midpoint pending
+    // his verdict — the ?speed= knob stays for the tuning
     const TURN_RATE = 6.0;    // rad/s hard cap on heading change (5→6,
                               // Roger 2026-12-11; still finite — the
                               // cornering is the snake's character and
@@ -201,6 +205,8 @@
                               // lag, not snake lag. Still enough to eat
                               // devicemotion jitter)
     const HEAD_R = 18;
+    const STICK_DEAD = 9;     // deflection (design-px) before the stick engages
+    const STICK_FULL = 60;    // deflection giving full pace
     /* ?steer=direct — the museum experiment (Roger 2026-12-11):
        SimpleSnake's head had NO vehicle heading at all — velocity was
        the input vector, instant — and the snake illusion survived,
@@ -627,7 +633,7 @@
       tiltOn = true;
     });
 
-    let touch = null;
+    let touch = null, stick = null;
     cv.addEventListener('pointerdown', (t) => {
       /* the head rail is live whenever unlocked — a tap picks the
          table, so it must not fall through to steering */
@@ -637,30 +643,17 @@
         if (h) { pickHead(h.t); return; }
       }
       if (state !== 'play') return;
-      // a tap on the next numeral sends the snake straight to it;
-      // a tap on any other numeral is a refusal, not a steer
+      // a tap on a wrong numeral is a refusal, not a steer (kept:
+      // costs no steering, and the amber is information)
       const i = nums.findIndex(n => !n.collected &&
         Math.hypot(n.x - t.clientX / K, n.y - t.clientY / K) < NUM_R + TAP_PAD);
-      if (i >= 0) {
-        if (i === nextIdx && STEER_DIRECT) {
-          /* no autopilot in the Mini — the finger is already on the
-             board, let it simply steer: fall through to the touch */
-          touch = { x: t.clientX / K, y: t.clientY / K };
-          return;
-        }
-        else if (i === nextIdx) {
-          autoTarget = nums[i];
-          // the autopilot yields only to a *change* of lean — resting
-          // tilt (any held angle) must not cancel it
-          tiltBase = { x: smX, y: smY };
-        }
-        else if (performance.now() > nums[i].flashUntil) {
-          nums[i].flashUntil = performance.now() + FLASH_SECS * 1000;
-          misses++;
-        }
+      if (i >= 0 && i !== nextIdx && performance.now() > nums[i].flashUntil) {
+        nums[i].flashUntil = performance.now() + FLASH_SECS * 1000;
+        misses++;
         return;
       }
       touch = { x: t.clientX / K, y: t.clientY / K };
+      stick = { x: touch.x, y: touch.y };   // the anchor: where it lands
     });
     cv.addEventListener('pointermove', (t) => { if (t.buttons) touch = { x: t.clientX / K, y: t.clientY / K }; });
     window.addEventListener('pointerup', () => touch = null);
@@ -792,123 +785,37 @@
           target = Math.atan2(dy, dx);
           drive = Math.max(IDLE_DRIVE, Math.min(dist / AUTO_FULL, 1));
         } else drive = 0;
-      } else if (STEER_RAW) {
-        if (touch) {
-          const dx = touch.x - head.x, dy = touch.y - head.y;
-          if (Math.hypot(dx, dy) < 28) {
-            drive = 0;   // arrived: no direction exists at the finger
-                         // itself — without this the head orbits its
-                         // own target, a feedback jitter not a steering
-          } else {
-            target = Math.atan2(dy, dx);
-            drive = 1;   // full pace the moment the finger is down
-          }
-        } else if (tiltOn) {
-          const mag = Math.hypot(rawGx, rawGy);
-          if (mag > TILT_DEAD) {
-            target = Math.atan2(-rawGy, rawGx);
-            drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
-          }
-        }
-      } else if (STEER_DIRECT) {
-        /* the Mini audition (Roger 2026-12-11): manual input always
-           wins, and nothing — no stall, feint, autopilot or puzzled
-           wall-spell — ever seizes the wheel. Finger down: the finger
-           steers. Finger up: tilt steers. Neither: coast gently. The
-           character keeps its eyes (blinks, refusal ambers, misses
-           still count) but never its hands. */
-        if (touch) {
-          const dx = touch.x - head.x, dy = touch.y - head.y;
-          target = Math.atan2(dy, dx);
-          drive = Math.max(IDLE_DRIVE, Math.min(Math.hypot(dx, dy) / TOUCH_FULL, 1));
-        } else if (tiltOn) {
-          const mag = Math.hypot(smX, smY);
-          if (mag > TILT_DEAD) {
-            target = Math.atan2(-smY, smX);
-            drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
-          }
-        }
-      } else if (now < dazeUntil) {
-        // wrong catch: steering is withheld for a beat — a quiet penalty
-        // that makes slapdash cost time (flat, per the Cargo lesson)
-        const k = (now - dazeT0) / (MISS_STALL * 1000);
-        target = dazeHeading + BUMP_WOBBLE * Math.sin(4 * Math.PI * k) * (1 - k);
-        drive = MISS_DRIVE;
       } else if (touch) {
-        autoTarget = null;
-        const dx = touch.x - head.x, dy = touch.y - head.y;
-        target = Math.atan2(dy, dx);
-        drive = Math.max(IDLE_DRIVE, Math.min(Math.hypot(dx, dy) / TOUCH_FULL, 1));
-      } else if (autoTarget) {
-        // firm manual tilt overrides the tap-autopilot — measured as a
-        // change from the lean held at tap time, since gravity's x/y
-        // components are large at ANY held angle
-        if (tiltOn && tiltBase &&
-          Math.hypot(smX - tiltBase.x, smY - tiltBase.y) > MANUAL_TILT)
-          autoTarget = null;
-        else {
-          const dx = autoTarget.x - head.x, dy = autoTarget.y - head.y;
+        /* the anchored stick — the museum strand restored (Roger
+           2026-12-11: finger steering once beat the gyroscope hollow
+           and we lost it). The stick anchors where the finger lands;
+           direction and pace read the deflection from that anchor, so
+           a held finger sustains a course — no carrot-chasing, no
+           finger travel. Small deflection: dead. Beyond: proportional
+           with a creep floor so fine control lives near the centre */
+        const dx = touch.x - stick.x, dy = touch.y - stick.y;
+        const defl = Math.hypot(dx, dy);
+        if (defl > STICK_DEAD) {
           target = Math.atan2(dy, dx);
-          drive = Math.max(IDLE_DRIVE, Math.min(Math.hypot(dx, dy) / AUTO_FULL, 1));
+          drive = Math.max(IDLE_DRIVE,
+            Math.min((defl - STICK_DEAD) / STICK_FULL, 1));
         }
-      } else if (holdPhase) {
-        // dithering after a tapped catch; a deliberate re-tilt ends it
-        if (tiltOn && tiltBase &&
-          Math.hypot(smX - tiltBase.x, smY - tiltBase.y) > MANUAL_TILT)
-          holdPhase = 0;
-        if (holdPhase === 1 || holdPhase === 2) {
-          if (!feintTo) feintTo = pickFeint(null);
-          if (feintTo && (now - holdT0 > FEINT_MAX * 1000 ||
-            Math.hypot(head.x - feintFrom.x, head.y - feintFrom.y) > FEINT_DIST)) {
-            holdPhase++;
-            holdT0 = now;
-            feintFrom = { x: head.x, y: head.y };
-            feintTo = holdPhase === 2 ? pickFeint(feintTo) : null;
-          }
-          if (holdPhase < 3 && feintTo) {
-            target = Math.atan2(feintTo.y - head.y, feintTo.x - head.x);
-            drive = FEINT_DRIVE;
-          } else holdPhase = 3;
-        }
-        if (holdPhase === 3) {
-          // give way to the slope with a slow turn; on the level there is
-          // nothing to give way to, so ordinary play resumes
-          const mag = tiltOn ? Math.hypot(smX, smY) : 0;
-          if (mag <= TILT_DEAD) holdPhase = 0;
-          else {
-            const d = wrapAngle(Math.atan2(-smY, smX) - heading);
-            heading += Math.max(-SETTLE_TURN * dt, Math.min(SETTLE_TURN * dt, d));
-            drive = FEINT_DRIVE;
-            if (Math.abs(d) < 0.15 || now - holdT0 > SETTLE_MAX * 1000) holdPhase = 0;
-          }
-        }
-      } else if (now < bumpUntil) {
-        // puzzled after meeting a wall: a head-shake on the way along it
-        const k = (now - bumpT0) / (BUMP_SECS * 1000);
-        target = bumpTarget + BUMP_WOBBLE * Math.sin(4 * Math.PI * k) * (1 - k);
-        drive = BUMP_DRIVE;
       } else if (tiltOn) {
-        const st = SLEEP_ON ? sleepwalk(fresh) : null;
-        if (st !== null) {
-          sleepy = true;
-          target = st;
-          drive = lastDrive + (SLEEP_DRIVE - lastDrive) * Math.min(1, 2 * dt);
-        } else {
-          const mag = Math.hypot(smX, smY);
-          if (mag > TILT_DEAD) {
-            target = Math.atan2(-smY, smX);
-            drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
-          }
+        const mag = Math.hypot(smX, smY);
+        if (mag > TILT_DEAD) {
+          target = Math.atan2(-smY, smX);
+          drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
         }
       }
       if (target !== null) {
-        const manual = (STEER_DIRECT || STEER_RAW) && !homeRun;
-        if (manual) {
-          heading = target;   // the SimpleSnake audition: instant
+        /* manual steering is instant (the museum lesson: snake-ness
+           lives in the trail body, not a rotating head); the homeRun
+           keeps finite turning — it is a scripted animation, not a
+           hand */
+        if (!homeRun) {
+          heading = target;
         } else {
           const d = wrapAngle(target - heading);
-          // proportional approach (smooth arrival, no overshoot) capped
-          // by TURN_RATE for large swings
           const amt = d * Math.min(1, TURN_RESPOND * dt);
           heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
         }
@@ -924,7 +831,13 @@
       const hy = head.y < HEAD_R ? 1 : head.y > Hd - HEAD_R ? -1 : 0;
       head.x = Math.max(HEAD_R, Math.min(Wd - HEAD_R, head.x));
       head.y = Math.max(HEAD_R, Math.min(Hd - HEAD_R, head.y));
-      if ((hx || hy) && now > bumpUntil) bump(hx, hy, now);
+      if ((hx || hy) && now > bumpUntil) {
+        /* eyes, never hands: the blink says the wall was met, and
+           steering stays with the player (the puzzled wall-spell was
+           one plastic part too many — Roger 2026-12-11) */
+        if (blinkT0 < 0) blinkT0 = now;
+        bumpUntil = now + BUMP_SECS * 1000;   // blink cooldown reuse
+      }
 
       if (homeRun) {
         if (homeRun.phase === 'swim' &&
@@ -1032,11 +945,9 @@
               const dot = hx2 * ux + hy2 * uy;
               heading = Math.atan2(hy2 - 2 * dot * uy, hx2 - 2 * dot * ux)
                 + (Math.random() - 0.5) * 0.9;
-              if (!STEER_DIRECT) {   // the Mini never stalls the driver
-                dazeT0 = now;
-                dazeUntil = now + MISS_STALL * 1000;
-                dazeHeading = heading;
-              }
+              /* no stall, ever (2026-12-11): the recoil and the amber
+                 carry the rebuff; the snake stays the player's */
+
             }
             logEvent('refuse', { v: n.v, want: table * (nextIdx + 1) });
           }
@@ -1148,15 +1059,20 @@
          while a finger steers, a wide ring at the touch point reads
          as the coin the finger pushes — the same touch/drag
          vocabulary everywhere */
-      if (touch && state === 'play') {
+      if (touch && stick && state === 'play') {
+        /* the stick drawn honestly: ring where it anchored, knob where
+           the finger is — the deflection between them IS the steering */
+        const ringInk = PAL.mode === 'light'
+          ? 'rgba(70,85,100,.5)' : 'rgba(255,255,255,.55)';
         ctx.beginPath();
-        ctx.arc(touch.x, touch.y, NUM_R * 1.9, 0, 7);
+        ctx.arc(stick.x, stick.y, NUM_R * 1.9, 0, 7);
         ctx.lineWidth = 2.5;
-        ctx.strokeStyle = PAL.mode === 'light'
-          ? 'rgba(70,85,100,.5)'      /* white vanished on daylight —
-             Roger's "do we have the ring?" was really "I can't see it" */
-          : 'rgba(255,255,255,.55)';
+        ctx.strokeStyle = ringInk;
         ctx.stroke();
+        ctx.beginPath();
+        ctx.arc(touch.x, touch.y, NUM_R * 0.55, 0, 7);
+        ctx.fillStyle = ringInk;
+        ctx.fill();
       }
 
       // the snake takes its table's colour — same table-coding as the

@@ -604,39 +604,21 @@
 
     /* ---------- input ---------- */
     let smX = 0, smY = 0, tiltOn = false;
-    /* rest detection (Roger 2026-12-11): a device truly at rest — in a
-       stand, on a table — is not being steered, whatever its leaning
-       angle; a constant 60° rest drove the snake downhill all on its
-       own. actSm tracks how much the device is physically moving
-       (user acceleration where offered, else the frame-to-frame change
-       in gravity). Below ACT_DEAD for ACT_REST ms the pilot is absent:
-       the snake halts. A hand at play never goes that quiet — even a
-       steady lean carries tremor — or so the audition must judge */
-    const ACT_DEAD = 0.05;   // m/s² — smoothed activity below this is stillness
-    const ACT_REST = 700;    // ms of stillness before the pilot is declared absent
-    let actSm = 0, restT0 = 0, lastGx = null, lastGy = null;
+    /* rest detection was tried and REMOVED same-day (2026-12-11):
+       the pilot-absent test could not tell hand tremor from a stand —
+       tremor is gentler than the noise floor — so it stuttered genuine
+       play (Roger's speed=600 video). The premise that a device can
+       feel unpiloted was sound; the measurement is not there. The
+       simpler truth stands: real players hold the device */
     window.addEventListener('devicemotion', (e) => {
       const g = e.accelerationIncludingGravity;
       if (!g || g.x === null) return;
       const gx = AXIS_FLIP ? -g.x : g.x;
       const gy = AXIS_FLIP ? -g.y : g.y;
-      let act;
-      if (e.acceleration && e.acceleration.x !== null)
-        act = Math.hypot(e.acceleration.x || 0, e.acceleration.y || 0, e.acceleration.z || 0);
-      else {
-        act = lastGx === null ? 0 : Math.hypot(gx - lastGx, gy - lastGy);
-        lastGx = gx; lastGy = gy;
-      }
-      actSm += (act - actSm) * 0.15;
-      if (actSm >= ACT_DEAD) restT0 = 0;
-      else if (!restT0) restT0 = performance.now();
       smX += (gx - smX) * SMOOTHING;
       smY += (gy - smY) * SMOOTHING;
       tiltOn = true;
     });
-    function pilotAbsent(now) {
-      return restT0 > 0 && now - restT0 > ACT_REST;
-    }
 
     let touch = null;
     cv.addEventListener('pointerdown', (t) => {
@@ -894,11 +876,6 @@
           }
         }
       }
-      /* the absent pilot: truly at rest, tilt steering is nobody's
-         instruction — halt, whatever the lean (touch still steers:
-         a finger is unambiguous) */
-      if (!touch && !homeRun && pilotAbsent(now)) { target = null; drive = 0; }
-
       if (target !== null) {
         const manual = STEER_DIRECT && !homeRun;
         if (manual) {

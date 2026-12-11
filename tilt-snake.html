@@ -210,6 +210,11 @@
        homeRun, sleepwalk) keeps the finite turn — its expressiveness
        depends on it. Audition flag, not yet a verdict */
     const STEER_DIRECT = new URLSearchParams(location.search).get('steer') === 'direct';
+    /* ?steer=raw (Roger 2026-12-11): "if you leave just raw gyroscope
+       and raw touch, what happens?" — unsmoothed gravity, instant
+       heading, touch at full pace the moment the finger lands.
+       Nothing filtered, nothing mediated: the device answers */
+    const STEER_RAW = new URLSearchParams(location.search).get('steer') === 'raw';
     // (own parse: qs is declared further down — temporal dead zone)
     const SEG_R = 15;
     const SEG_GAP = 30;       // centre spacing between tail segments
@@ -610,11 +615,13 @@
        play (Roger's speed=600 video). The premise that a device can
        feel unpiloted was sound; the measurement is not there. The
        simpler truth stands: real players hold the device */
+    let rawGx = 0, rawGy = 0;   // unsmoothed, for the raw audition
     window.addEventListener('devicemotion', (e) => {
       const g = e.accelerationIncludingGravity;
       if (!g || g.x === null) return;
       const gx = AXIS_FLIP ? -g.x : g.x;
       const gy = AXIS_FLIP ? -g.y : g.y;
+      rawGx = gx; rawGy = gy;
       smX += (gx - smX) * SMOOTHING;
       smY += (gy - smY) * SMOOTHING;
       tiltOn = true;
@@ -785,6 +792,19 @@
           target = Math.atan2(dy, dx);
           drive = Math.max(IDLE_DRIVE, Math.min(dist / AUTO_FULL, 1));
         } else drive = 0;
+      } else if (STEER_RAW) {
+        if (touch) {
+          const dx = touch.x - head.x, dy = touch.y - head.y;
+          target = Math.atan2(dy, dx);
+          drive = 1;   // full pace the moment the finger is down — the
+                       // puzzle-drag transitive: the snake is carried
+        } else if (tiltOn) {
+          const mag = Math.hypot(rawGx, rawGy);
+          if (mag > TILT_DEAD) {
+            target = Math.atan2(-rawGy, rawGx);
+            drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
+          }
+        }
       } else if (STEER_DIRECT) {
         /* the Mini audition (Roger 2026-12-11): manual input always
            wins, and nothing — no stall, feint, autopilot or puzzled
@@ -877,7 +897,7 @@
         }
       }
       if (target !== null) {
-        const manual = STEER_DIRECT && !homeRun;
+        const manual = (STEER_DIRECT || STEER_RAW) && !homeRun;
         if (manual) {
           heading = target;   // the SimpleSnake audition: instant
         } else {

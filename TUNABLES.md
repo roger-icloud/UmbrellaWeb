@@ -258,6 +258,22 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   instantly (machinery keeps finite turning); audition, then decide
   the model, not just the calibration.
 
+- **THE STEERING DAY, REVERTED (2026-12-11, evening)** — a morning of
+  rapid audition iterations (recalibration, steer=direct, steer=raw,
+  rest detection, anchored stick, hysteresis) changed too many
+  interacting variables to reason about; Roger's call, agreed: revert
+  to the pre-experiment baseline and work forward slowly. The file is
+  now the morning's original steering (TURN_RESPOND 6, TURN_RATE 5,
+  FULL_TILT 3.5, TOUCH_FULL 120, SMOOTHING 0.18, autopilot/feints/
+  bump machinery all intact) PLUS exactly one keeper: no input, no
+  motion (the halt — the idle creep had carried the snake downhill
+  to wander at the wall). Lessons that survive the revert: (1) the
+  breadcrumbs were never the lag — input filtering and calibration
+  were; (2) instant reversal teleports the head onto its own body;
+  (3) a control relationship the player can't see doesn't exist;
+  (4) one variable at a time, self-tested before shipping. The
+  pre-revert experiments live in git history if ever wanted.
+
 - **Tilt-snake steering calibration (2026-12-11)** — felt lag was
   input filtering and conservative curves, NOT the breadcrumb trail:
   SMOOTHING 0.18→0.30 (~270ms→~140ms to register a tilt change),

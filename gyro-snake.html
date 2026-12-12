@@ -526,7 +526,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-12.2';
+const VERSION = '2026-12-12.3';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
@@ -585,6 +585,8 @@ function combineMovementVectors() {
     return keyboardMagnitude > tiltMagnitude ? keyboard.movementVector : tilt.vector;
 }
 
+window.addEventListener('devicemotion', handleMotion);   /* unconditional — see enableTilt note */
+
 function enableTilt() {
     const done = () => {
         tilt.permitted = true;
@@ -598,13 +600,14 @@ function enableTilt() {
     }, 2500);
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
         DeviceMotionEvent.requestPermission().then(state => {
-            if (state === 'granted') {
-                window.addEventListener('devicemotion', handleMotion);
-                done();
-            }
+            /* iOS remembers the answer per site; on some versions the promise
+               then never resolves at all — which is why the listener above is
+               attached unconditionally and this only governs the gate */
+            if (state === 'granted') done();
         }).catch(() => {});
+        /* belt and braces: if the promise never settles, the gate still clears */
+        setTimeout(() => { if (!tilt.permitted) done(); }, 1200);
     } else {
-        window.addEventListener('devicemotion', handleMotion);
         done();
     }
 }

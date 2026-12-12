@@ -526,7 +526,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-12.4';
+const VERSION = '2026-12-12.5';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
@@ -600,7 +600,7 @@ function enableTilt() {
             const tag = document.getElementById('versionTag');
             if (tag) {
                 tag.dataset.warnt = '1';
-                tag.textContent = VERSION + ' NO DATA — Settings › Safari › Motion & Orientation Access must be ON';
+                tag.textContent = VERSION + ' NO DATA — permission cached: quit Safari fully, or clear Website Data for this site';
             }
         }
     }, 2500);

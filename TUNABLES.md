@@ -355,7 +355,7 @@ steering, integration deferred. Direction reads head-to-finger so the
 finger works beside the head, not on it. Tunables (fractions of board
 width): TOUCH_DEAD_FRAC 0.07 (dead zone — head stays visible and
 unjittered), TOUCH_FULL_FRAC 0.30 (distance for full speed),
-TOUCH_MAX 0.6 (museum joystick cap, for clean comparison). No joystick
+TOUCH_MAX 0.9 (raised from the museum 0.6 at Roger's request; ?cap=N auditions). No joystick
 in this file — uncontaminated audition; keyboard kept for desktop.
 Honest limit (Roger): touch minimises occlusion, never eliminates it —
 the hand covers targets wherever it is; only off-board controls solve

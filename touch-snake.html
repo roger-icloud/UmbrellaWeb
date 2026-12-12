@@ -507,7 +507,9 @@ function resizeCanvas() {
    beyond it until full. Tunables are fractions of board width. */
 const TOUCH_DEAD_FRAC = 0.07;
 const TOUCH_FULL_FRAC = 0.30;
-const TOUCH_MAX = 0.6;   /* same cap as the museum joystick, for clean comparison */
+let TOUCH_MAX = 0.9;   /* raised from the museum 0.6 (Roger 2026-12-12: 'a bit speedier'); ?cap=N auditions other values */
+const capParam = +new URLSearchParams(location.search).get('cap');
+if (capParam >= 0.3 && capParam <= 1.5) TOUCH_MAX = capParam;
 
 const touch = {
     active: false,

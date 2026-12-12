@@ -386,3 +386,15 @@ slowing the snake; the test is how it reads in the hand.
   a finger (Roger, 2026-12-12). Implications unexplored — finer point,
   less occlusion, possibly different sample behaviour; also hover
   detection exists on Pencil-equipped iPads. Noted, not scheduled.
+
+## Gyro snake — tilt steering audition (2026-12-12, v2026-12-12.1)
+
+gyro-snake.html: third sibling, tilt-only. Direction downhill, speed
+proportional to lean: TILT_DEAD_DEG 4 tremor dead zone, FULL_TILT_DEG
+25, TILT_MAX 0.9 of movementSpeed. Neutral zero captured from the first
+motion sample — which streams in right after the permission tap, i.e.
+naturally at playing position. iOS mandatory confirmation: full-screen
+gate with an enable button (DeviceMotionEvent.requestPermission needs a
+user gesture). Verified by scripted motion events: lean right 20°
+drives right at 0.69; return to neutral halts exactly, zero drift.
+Portrait assumed — rotation remains the deferred family problem.

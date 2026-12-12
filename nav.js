@@ -33,6 +33,7 @@
        while the rebuild grows out of it */
     { label: 'Simple snake', href: 'simple-snake.html' },
     { label: 'Touch snake', href: 'touch-snake.html' },  /* ring-around-head audition (Roger 2026-12-12) — sibling experiment, integration later */
+    { label: 'Gyro snake', href: 'gyro-snake.html' },  /* tilt-only sibling audition (Roger 2026-12-12) */
     { type: 'sep' },
     ...(standalone || !fsCapable ? [] : [{ label: 'Fullscreen', action: 'fullscreen' }]),
     { label: 'Feedback', href: 'feedback.html' },

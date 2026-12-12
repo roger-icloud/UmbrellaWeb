@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <title>Gyro Snake</title>
+    <script src="gate.js?v=3"></script>
+    <style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    max-width: 100%;
+}
+
+h1 {
+    font-size: 28px;
+    font-weight: bold;
+    color: #333;
+}
+
+.table-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 340px;
+}
+
+.table-chip {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid rgba(128, 128, 128, 0.35);
+    background: #fff;
+    color: #555;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+}
+
+.table-chip.active {
+    background: rgba(52, 199, 89, 0.85);
+    border-color: rgba(52, 199, 89, 0.6);
+    color: white;
+}
+
+.game-container {
+    background: #e8e8e8;
+    border-radius: 24px;
+    border: 4px solid rgba(52, 199, 89, 0.6);
+    overflow: hidden;
+}
+
+#gameCanvas {
+    touch-action: none;
+    display: block;
+}
+
+
+
+
+
+
+.completion-message {
+    font-size: 24px;
+    font-weight: 600;
+    color: #34c759;
+    margin: 8px 0;
+}
+
+.tilt-gate {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(250, 250, 250, 0.92);
+    z-index: 10;
+}
+
+.version-tag {
+    font-size: 12px;
+    font-weight: 400;
+    color: #999;
+    vertical-align: middle;
+}
+
+.hidden {
+    display: none;
+}
+
+.reset-button {
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    background: #007aff;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.reset-button:hover {
+    background: #0056b3;
+}
+
+.reset-button:active {
+    background: #004494;
+}
+
+@media (max-width: 600px) {
+    h1 {
+        font-size: 22px;
+    }
+
+    
+    }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Gyro Snake <span class="version-tag" id="versionTag"></span></h1>
+        <div class="table-row" id="tableRow"></div>
+        <div class="game-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <div id="completionMessage" class="completion-message hidden">
+            Complete!
+        </div>
+        <button id="resetButton" class="reset-button">Reset Game</button>
+        <div id="tiltGate" class="tilt-gate">
+            <button class="reset-button" onclick="enableTilt()">Enable tilt steering</button>
+        </div>
+    </div>
+    <script>
+'use strict';
+class GameModel {
+    constructor() {
+        this.snakePosition = { x: 150, y: 150 };
+        this.table = 2;
+        this.balls = [];
+        this.tailSegments = [];
+        this.nextNumber = 1;
+        this.isComplete = false;
+        
+        /* scaling law (Roger 2026-12-12): all sizes are specified at a
+           600px reference board and scale proportionally with the real
+           board, so the game is the same density on phone and desktop —
+           smaller on a phone, never more crowded. Speed scales too:
+           constant in board-widths per second, not pixels.
+           ?size=N (audition knob) multiplies object sizes only. */
+        this.referenceBoard = 600;
+        this.scale = 1;
+        this.sizeKnob = 1;
+        this.snakeRadius = 18;
+        this.ballRadius = 24;
+        this.movementSpeed = 600;
+        this.collisionPadding = 6;
+        this.targetBallCount = 12;
+        
+        this.boardSize = { width: 0, height: 0 };
+        this.headHistory = [];
+        this.segmentSpacing = 50;
+        this.minimumHistoryDistance = 2;
+    }
+    
+    configureBoard(size) {
+        if (size.width <= 0 || size.height <= 0) return;
+        
+        const oldSize = { ...this.boardSize };
+        this.boardSize = { ...size };
+        this.scale = size.width / this.referenceBoard;
+        const k = this.scale * this.sizeKnob;
+        this.snakeRadius = 18 * k;
+        this.ballRadius = 28.8 * k;  /* +20% diameter (Roger 2026-12-12): legibility on phones; revert to 24 if crowding returns */
+        this.segmentSpacing = 50 * this.scale;
+        this.collisionPadding = 6 * this.scale;
+        this.movementSpeed = 600 * this.scale;
+        
+        if ((oldSize.width === 0 && oldSize.height === 0) || this.balls.length === 0) {
+            this.reset();
+        } else {
+            this.snakePosition = this.clamped(this.snakePosition);
+        }
+    }
+    
+    reset() {
+        if (this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
+        
+        this.snakePosition = {
+            x: this.boardSize.width / 2,
+            y: this.boardSize.height / 2
+        };
+        this.nextNumber = 1;
+        this.isComplete = false;
+        this.tailSegments = [];
+        this.headHistory = [{ ...this.snakePosition }];
+        
+        /* tables, not counting — the prototype was always a tables
+           snake in intent (Roger 2026-12-12): the balls are this
+           table's multiples in order, ordinals 1..12 underneath */
+        const generatedBalls = [];
+        for (let ordinal = 1; ordinal <= this.targetBallCount; ordinal++) {
+            const position = this.randomBallPosition(generatedBalls.map(b => b.position));
+            generatedBalls.push({
+                id: `ball-${ordinal}`,
+                ordinal: ordinal,
+                number: ordinal * this.table,
+                position: position,
+                isCollected: false
+            });
+        }
+        this.balls = generatedBalls;
+    }
+    
+    update(movementVector, deltaTime) {
+        if (this.isComplete || this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
+        
+        const dx = movementVector.x * this.movementSpeed * deltaTime;
+        const dy = movementVector.y * this.movementSpeed * deltaTime;
+        const proposed = {
+            x: this.snakePosition.x + dx,
+            y: this.snakePosition.y + dy
+        };
+        this.snakePosition = this.clamped(proposed);
+        this.recordHeadPosition();
+        this.updateTailPositions();
+        this.collectIfNeeded();
+    }
+    
+    collectIfNeeded() {
+        const index = this.balls.findIndex(
+            ball => ball.ordinal === this.nextNumber && !ball.isCollected
+        );
+        
+        if (index === -1) return;
+        
+        const ball = this.balls[index];
+        const distance = Math.hypot(
+            this.snakePosition.x - ball.position.x,
+            this.snakePosition.y - ball.position.y
+        );
+        const collectionDistance = this.snakeRadius + this.ballRadius + this.collisionPadding;
+        
+        if (distance > collectionDistance) return;
+        
+        this.balls[index].isCollected = true;
+        this.tailSegments.push({
+            id: `segment-${ball.ordinal}`,
+            number: ball.number,
+            position: { ...ball.position }
+        });
+        this.nextNumber++;
+        this.isComplete = this.nextNumber > this.targetBallCount;
+        this.updateTailPositions();
+    }
+    
+    recordHeadPosition() {
+        if (this.headHistory.length === 0) {
+            this.headHistory.push({ ...this.snakePosition });
+            return;
+        }
+        
+        const lastPosition = this.headHistory[this.headHistory.length - 1];
+        const distance = this.distanceBetween(lastPosition, this.snakePosition);
+        
+        if (distance < this.minimumHistoryDistance) return;
+        
+        this.headHistory.push({ ...this.snakePosition });
+        this.trimHeadHistory();
+    }
+    
+    updateTailPositions() {
+        if (this.headHistory.length === 0) return;
+        
+        for (let index = 0; index < this.tailSegments.length; index++) {
+            const distanceBehindHead = (index + 1) * this.segmentSpacing;
+            const position = this.historicalPosition(distanceBehindHead);
+            if (position) {
+                this.tailSegments[index].position = { ...position };
+            }
+        }
+    }
+    
+    historicalPosition(targetDistance) {
+        if (this.headHistory.length <= 1) return this.headHistory[0];
+        
+        let travelledDistance = 0;
+        
+        for (let index = this.headHistory.length - 1; index >= 1; index--) {
+            const current = this.headHistory[index];
+            const previous = this.headHistory[index - 1];
+            const segmentDistance = this.distanceBetween(current, previous);
+            
+            if (travelledDistance + segmentDistance >= targetDistance) {
+                const remainingDistance = targetDistance - travelledDistance;
+                const ratio = segmentDistance === 0 ? 0 : remainingDistance / segmentDistance;
+                return {
+                    x: current.x + (previous.x - current.x) * ratio,
+                    y: current.y + (previous.y - current.y) * ratio
+                };
+            }
+            
+            travelledDistance += segmentDistance;
+        }
+        
+        return this.headHistory[0];
+    }
+    
+    trimHeadHistory() {
+        const requiredDistance = Math.max(
+            this.tailSegments.length + 2,
+            this.targetBallCount + 2
+        ) * this.segmentSpacing;
+        
+        let travelledDistance = 0;
+        
+        if (this.headHistory.length <= 2) return;
+        
+        for (let index = this.headHistory.length - 1; index >= 1; index--) {
+            travelledDistance += this.distanceBetween(
+                this.headHistory[index],
+                this.headHistory[index - 1]
+            );
+            
+            if (travelledDistance > requiredDistance) {
+                this.headHistory = this.headHistory.slice(index - 1);
+                return;
+            }
+        }
+    }
+    
+    setTable(t) {
+        /* between games only — the family convention: a table is
+           chosen, then the round is played out under it */
+        this.table = Math.max(2, Math.min(12, t | 0));
+        this.reset();
+    }
+
+    clamped(position) {
+        return {
+            x: Math.min(
+                Math.max(position.x, this.snakeRadius),
+                Math.max(this.snakeRadius, this.boardSize.width - this.snakeRadius)
+            ),
+            y: Math.min(
+                Math.max(position.y, this.snakeRadius),
+                Math.max(this.snakeRadius, this.boardSize.height - this.snakeRadius)
+            )
+        };
+    }
+    
+    randomBallPosition(existingPositions) {
+        const margin = this.ballRadius + 16;
+        const minX = margin;
+        const maxX = Math.max(margin, this.boardSize.width - margin);
+        const minY = margin;
+        const maxY = Math.max(margin, this.boardSize.height - margin);
+        
+        for (let i = 0; i < 100; i++) {
+            const candidate = {
+                x: Math.random() * (maxX - minX) + minX,
+                y: Math.random() * (maxY - minY) + minY
+            };
+            
+            const isAwayFromSnake = this.distanceBetween(candidate, this.snakePosition) > this.ballRadius * 3;
+            const isAwayFromBalls = existingPositions.every(
+                pos => this.distanceBetween(candidate, pos) > this.ballRadius * 2.4
+            );
+            
+            if (isAwayFromSnake && isAwayFromBalls) {
+                return candidate;
+            }
+        }
+        
+        return {
+            x: Math.random() * (maxX - minX) + minX,
+            y: Math.random() * (maxY - minY) + minY
+        };
+    }
+    
+    distanceBetween(first, second) {
+        return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+}
+
+
+
+
+class KeyboardController {
+    constructor() {
+        this.movementVector = { x: 0, y: 0 };
+        this.isActive = false;
+        this.activeKeys = new Set();
+        
+        this.movementSpeed = 0.6;
+    }
+    
+    init() {
+        document.addEventListener('keydown', (e) => this.handleKeyPress(e));
+        document.addEventListener('keyup', (e) => this.handleKeyRelease(e));
+    }
+    
+    handleKeyPress(event) {
+        const key = this.getKeyString(event);
+        if (key) {
+            this.activeKeys.add(key);
+            this.updateMovementVector();
+        }
+    }
+    
+    handleKeyRelease(event) {
+        const key = this.getKeyString(event);
+        if (key) {
+            this.activeKeys.delete(key);
+            this.updateMovementVector();
+        }
+    }
+    
+    getKeyString(event) {
+        // Arrow keys
+        if (event.key === 'ArrowUp') return '↑';
+        if (event.key === 'ArrowDown') return '↓';
+        if (event.key === 'ArrowLeft') return '←';
+        if (event.key === 'ArrowRight') return '→';
+        
+        // WASD
+        if (event.key === 'w' || event.key === 'W') return '↑';
+        if (event.key === 's' || event.key === 'S') return '↓';
+        if (event.key === 'a' || event.key === 'A') return '←';
+        if (event.key === 'd' || event.key === 'D') return '→';
+        
+        // IJKL
+        if (event.key === 'i' || event.key === 'I') return '↑';
+        if (event.key === 'k' || event.key === 'K') return '↓';
+        if (event.key === 'j' || event.key === 'J') return '←';
+        if (event.key === 'l' || event.key === 'L') return '→';
+        
+        return null;
+    }
+    
+    updateMovementVector() {
+        if (this.activeKeys.size === 0) {
+            this.movementVector = { x: 0, y: 0 };
+            this.isActive = false;
+            return;
+        }
+        
+        this.isActive = true;
+        
+        let x = 0;
+        let y = 0;
+        
+        if (this.activeKeys.has('↑')) y -= 1;
+        if (this.activeKeys.has('↓')) y += 1;
+        if (this.activeKeys.has('←')) x -= 1;
+        if (this.activeKeys.has('→')) x += 1;
+        
+        // Normalize diagonal movement
+        const magnitude = Math.hypot(x, y);
+        if (magnitude > 0) {
+            x = (x / magnitude) * this.movementSpeed;
+            y = (y / magnitude) * this.movementSpeed;
+        }
+        
+        this.movementVector = { x, y };
+    }
+}
+
+
+// Initialize game
+const game = new GameModel();
+const keyboard = new KeyboardController();
+
+// Canvas setup
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const completionMessage = document.getElementById('completionMessage');
+const resetButton = document.getElementById('resetButton');
+
+// Game loop
+let lastTime = performance.now();
+const targetFPS = 60;
+const frameInterval = 1000 / targetFPS;
+
+function resizeCanvas() {
+    const container = document.querySelector('.game-container');
+    const maxWidth = Math.min(window.innerWidth - 40, 600);
+    const maxHeight = Math.min(window.innerHeight - 210, 600);  /* no joystick below the board — touch happens ON it, so the board keeps the room */
+    const size = Math.min(maxWidth, maxHeight);
+    
+    canvas.width = size;
+    canvas.height = size;
+    
+    game.configureBoard({ width: size, height: size });
+}
+
+/* gyroscope steering (Roger 2026-12-12): tilt direction IS the
+   instruction — direction downhill, speed proportional to lean.
+   Neutral zero is captured when the player taps the enable button,
+   because that is naturally the playing position. Dead zone discards
+   tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
+   a deferred family problem). */
+const VERSION = '2026-12-12.1';
+document.getElementById('versionTag').textContent = VERSION;
+
+const TILT_DEAD_DEG = 4;
+const FULL_TILT_DEG = 25;
+const TILT_MAX = 0.9;   /* fraction of movementSpeed at full lean — the joystick-era cap, pending wrist verdict */
+
+const tilt = {
+    permitted: false,
+    available: false,
+    zeroBeta: null, zeroGamma: null,
+    vector: { x: 0, y: 0 },
+    lastBeta: 0, lastGamma: 0
+};
+
+function handleMotion(evt) {
+    if (!Number.isFinite(evt.beta) || !Number.isFinite(evt.gamma)) return;
+    tilt.available = true;
+    tilt.lastBeta = evt.beta;
+    tilt.lastGamma = evt.gamma;
+    if (tilt.zeroBeta === null) {
+        tilt.zeroBeta = evt.beta;
+        tilt.zeroGamma = evt.gamma;
+    }
+}
+
+function updateTiltVector() {
+    if (!tilt.permitted || tilt.zeroBeta === null) {
+        tilt.vector = { x: 0, y: 0 };
+        return;
+    }
+    /* lean relative to the captured neutral, degrees */
+    const gx = tilt.lastGamma - tilt.zeroGamma;   /* +right */
+    const gy = tilt.lastBeta - tilt.zeroBeta;     /* +forward/down */
+    const mag = Math.hypot(gx, gy);
+    if (mag <= TILT_DEAD_DEG) {
+        tilt.vector = { x: 0, y: 0 };
+        return;
+    }
+    const frac = Math.min(1, (mag - TILT_DEAD_DEG) / (FULL_TILT_DEG - TILT_DEAD_DEG)) * TILT_MAX;
+    tilt.vector = { x: (gx / mag) * frac, y: (gy / mag) * frac };
+}
+
+/* the mandatory confirmation: iOS requires a user gesture before the
+   gyroscope answers, so the game asks — honestly and once */
+function combineMovementVectors() {
+    updateTiltVector();
+    const keyboardMagnitude = Math.hypot(
+        keyboard.movementVector.x,
+        keyboard.movementVector.y
+    );
+    const tiltMagnitude = Math.hypot(tilt.vector.x, tilt.vector.y);
+    return keyboardMagnitude > tiltMagnitude ? keyboard.movementVector : tilt.vector;
+}
+
+function enableTilt() {
+    const done = () => {
+        tilt.permitted = true;
+        document.getElementById('tiltGate').classList.add('hidden');
+    };
+    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
+        DeviceMotionEvent.requestPermission().then(state => {
+            if (state === 'granted') {
+                window.addEventListener('devicemotion', handleMotion);
+                done();
+            }
+        }).catch(() => {});
+    } else {
+        window.addEventListener('devicemotion', handleMotion);
+        done();
+    }
+}
+
+function drawBall(ball) {
+    const isActive = ball.ordinal === game.nextNumber;
+    
+    // Ball circle
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.fillStyle = isActive ? '#ff9500' : 'rgba(0, 122, 255, 0.45)';
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    
+    // Number
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold ' + Math.round(20 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ball.number, ball.position.x, ball.position.y);
+}
+
+function drawTailSegment(segment) {
+    // Segment circle
+    ctx.beginPath();
+    ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(52, 199, 89, 0.72)';
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    
+    // Number
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold ' + Math.round(18 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(segment.number, segment.position.x, segment.position.y);
+}
+
+function drawSnake() {
+    // Snake circle with gradient
+    const gradient = ctx.createRadialGradient(
+        game.snakePosition.x - game.snakeRadius,
+        game.snakePosition.y - game.snakeRadius,
+        4,
+        game.snakePosition.x,
+        game.snakePosition.y,
+        game.snakeRadius * 2
+    );
+    gradient.addColorStop(0, '#34c759');
+    gradient.addColorStop(1, '#30d158');
+    
+    ctx.beginPath();
+    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+}
+
+function render() {
+    // Clear canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw tail segments
+    game.tailSegments.forEach(drawTailSegment);
+    
+    // Draw balls
+    game.balls.forEach(ball => {
+        if (!ball.isCollected) {
+            drawBall(ball);
+        }
+    });
+    
+    // Draw snake
+    drawSnake();
+}
+
+function gameLoop(currentTime) {
+    const deltaTime = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+    
+    const movementVector = combineMovementVectors();
+    game.update(movementVector, deltaTime);
+    
+    render();
+    
+    // Update completion message
+    if (game.isComplete) {
+        completionMessage.classList.remove('hidden');
+    } else {
+        completionMessage.classList.add('hidden');
+    }
+    
+    requestAnimationFrame(gameLoop);
+}
+
+function resetGame() {
+    game.reset();
+    completionMessage.classList.add('hidden');
+}
+
+// the table chips: choose between rounds — once a ball is collected
+// the round belongs to its table (the family convention), and the
+// choice reopens at completion or reset
+const tableRow = document.getElementById('tableRow');
+function refreshChips() {
+    const locked = game.nextNumber > 1 && !game.isComplete;
+    tableRow.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', +b.dataset.t === game.table);
+        b.style.opacity = locked && +b.dataset.t !== game.table ? '0.35' : '1';
+    });
+}
+for (let t = 2; t <= 12; t++) {
+    const b = document.createElement('button');
+    b.className = 'table-chip';
+    b.textContent = t;
+    b.dataset.t = t;
+    b.addEventListener('click', () => {
+        if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
+        game.setTable(t);
+        refreshChips();
+    });
+    tableRow.appendChild(b);
+}
+const sizeParam = +new URLSearchParams(location.search).get('size');
+if (sizeParam >= 0.5 && sizeParam <= 1.6) {
+    game.sizeKnob = sizeParam;
+    game.configureBoard(game.boardSize);
+    game.reset();
+}
+const startT = +new URLSearchParams(location.search).get('t');
+if (startT >= 2 && startT <= 12) game.table = startT;
+
+// keep the chips honest as the round progresses
+const origUpdate = game.update.bind(game);
+game.update = (v, dt) => { origUpdate(v, dt); refreshChips(); };
+
+// Initialize
+window.addEventListener('resize', resizeCanvas);
+resetButton.addEventListener('click', resetGame);
+refreshChips();
+
+// Start
+resizeCanvas();
+keyboard.init();
+requestAnimationFrame(gameLoop);
+
+    </script>
+    <script src="nav.js?v=37"></script>
+</body>
+</html>

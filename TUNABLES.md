@@ -336,10 +336,14 @@ follows it). Phones are a first-class medium — kids 'on the go'
 
 ### Open items (noted, not yet scheduled)
 
-- simple-snake: rotating to landscape mid-game is not a suitable play
-  area, and reverting to portrait retains the landscape board size
-  (Roger, 2026-12-12). Needs: re-fit on orientation change, or the
+- simple-snake/touch-snake: rotating to landscape mid-game is not a
+  suitable play area; reverting to portrait retains the landscape board
+  size; and rotation bunches the balls into a corner cluster — positions
+  are never rescaled when the board re-fits (Roger, 2026-12-12, both
+  files). Needs: positions scaled proportionally on re-fit, or the
   family standard — polite rotate-back overlay while landscape.
+  Deferred until touch/tilt are settled; portrait-first matches the
+  real users.
 - simple-snake ball radius: reference value raised 24 → 28.8 (+20%
   diameter, Roger 2026-12-12) for phone legibility; revert if crowding
   returns at small scales.

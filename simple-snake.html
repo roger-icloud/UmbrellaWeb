@@ -222,7 +222,7 @@ class GameModel {
         this.scale = size.width / this.referenceBoard;
         const k = this.scale * this.sizeKnob;
         this.snakeRadius = 18 * k;
-        this.ballRadius = 24 * k;
+        this.ballRadius = 28.8 * k;  /* +20% diameter (Roger 2026-12-12): legibility on phones; revert to 24 if crowding returns */
         this.segmentSpacing = 50 * this.scale;
         this.collisionPadding = 6 * this.scale;
         this.movementSpeed = 600 * this.scale;

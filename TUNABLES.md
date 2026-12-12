@@ -333,3 +333,13 @@ from its element's real size rather than a hardcoded 120px assumption
 (the CSS already shrank the stick on narrow screens; the geometry now
 follows it). Phones are a first-class medium — kids 'on the go'
 (Roger); haptics arrive with the Swift port.
+
+### Open items (noted, not yet scheduled)
+
+- simple-snake: rotating to landscape mid-game is not a suitable play
+  area, and reverting to portrait retains the landscape board size
+  (Roger, 2026-12-12). Needs: re-fit on orientation change, or the
+  family standard — polite rotate-back overlay while landscape.
+- simple-snake ball radius: reference value raised 24 → 28.8 (+20%
+  diameter, Roger 2026-12-12) for phone legibility; revert if crowding
+  returns at small scales.

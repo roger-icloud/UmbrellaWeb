@@ -85,6 +85,22 @@ h1 {
 
 
 
+.rotate-overlay {
+    position: fixed;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(250, 250, 250, 0.96);
+    z-index: 20;
+    font-size: 20px;
+    color: #555;
+    font-weight: 600;
+}
+.rotate-overlay.show {
+    display: flex;
+}
+
 .completion-message {
     font-size: 24px;
     font-weight: 600;
@@ -153,6 +169,8 @@ h1 {
             Complete!
         </div>
         <button id="resetButton" class="reset-button">Reset Game</button>
+        <div class="rotate-overlay" id="rotateOverlay">Turn upright to play</div>
+
         <div id="tiltGate" class="tilt-gate">
             <button class="reset-button" onclick="enableTilt()">Enable tilt steering</button>
         </div>
@@ -514,6 +532,8 @@ function resizeCanvas() {
     const maxHeight = Math.min(window.innerHeight - 210, 600);  /* no joystick below the board — touch happens ON it, so the board keeps the room */
     const size = Math.min(maxWidth, maxHeight);
     
+    if (orientationPaused()) return;   /* mid-game rotation must not re-fit the world — the overlay owns the pause */
+    
     canvas.width = size;
     canvas.height = size;
     
@@ -526,7 +546,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-12.6';
+const VERSION = '2026-12-12.7';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
@@ -708,12 +728,27 @@ function render() {
     drawSnake();
 }
 
+/* orientation rule (Roger 2026-12-12): the game declares portrait.
+   Rotating a handheld mid-game pauses behind this overlay rather than
+   re-fitting — the board, balls and calibration belong to one geometry.
+   Desktop landscape is legitimate play and exempt. Swift will enforce
+   the same rule natively; the web rehearses it. */
+function orientationPaused() {
+    const handheld = 'ontouchstart' in window;
+    const landscape = window.innerWidth > window.innerHeight;
+    const paused = handheld && landscape;
+    document.getElementById('rotateOverlay').classList.toggle('show', paused);
+    return paused;
+}
+
 function gameLoop(currentTime) {
     const deltaTime = (currentTime - lastTime) / 1000;
     lastTime = currentTime;
     
-    const movementVector = combineMovementVectors();
-    game.update(movementVector, deltaTime);
+    if (!orientationPaused()) {
+        const movementVector = combineMovementVectors();
+        game.update(movementVector, deltaTime);
+    }
     
     render();
     

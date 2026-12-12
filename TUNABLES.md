@@ -408,3 +408,17 @@ not devicemotion. Rule: scripted input must be built from the spec's
 event shapes (real constructor, init dict), not from assumptions about
 the implementation under test. A test that confirms your assumptions
 is worse than no test — it certifies the bug.
+
+## Orientation rule — family standard adopted (2026-12-12)
+
+Each game declares its orientation (portrait for the snakes). Rotating
+a handheld mid-game pauses behind a polite "Turn upright" overlay —
+the game does NOT re-fit; the board, balls and calibration belong to
+one geometry. Desktop landscape is legitimate and exempt (keyed on
+ontouchstart). Re-fit resumes only when back in the declared
+orientation. This dissolves the whole family of rotation defects
+(bunching balls, stale sizes, tilt miscalibration) rather than fixing
+each — Roger's bunch-solve. Swift will enforce natively; the web
+rehearses it. Landscape as a CHOSEN orientation remains a per-game
+design decision for later. Verified on all three snakes: overlay
+shows in landscape, board size frozen, portrait return resumes clean.

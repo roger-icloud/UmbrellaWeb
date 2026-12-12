@@ -504,12 +504,16 @@ function resizeCanvas() {
    reads head-to-finger, so the finger works BESIDE the head rather
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
-   beyond it until full. Tunables are fractions of board width. */
+   beyond it. */
 const TOUCH_DEAD_FRAC = 0.07;
-const TOUCH_FULL_FRAC = 0.30;
-let TOUCH_MAX = 0.9;   /* raised from the museum 0.6 (Roger 2026-12-12: 'a bit speedier'); ?cap=N auditions other values */
-const capParam = +new URLSearchParams(location.search).get('cap');
-if (capParam >= 0.3 && capParam <= 1.5) TOUCH_MAX = capParam;
+/* the puzzle-drag chase (Roger 2026-12-12): responsiveness means the
+   head tracks the finger the way a spawned puzzle piece does — glued,
+   not hurrying. The chase gain closes any gap in about GLUE_MS;
+   CHASE_MAX (board-widths/sec) is the ceiling, generous enough that
+   the finger, not the snake, sets the pace. The dead zone still holds
+   the head beside the finger rather than under it. */
+const GLUE_MS = 90;
+const CHASE_MAX = 3.0;
 
 const touch = {
     active: false,
@@ -561,7 +565,6 @@ function updateTouchVector() {
         return;
     }
     const dead = TOUCH_DEAD_FRAC * game.boardSize.width;
-    const full = TOUCH_FULL_FRAC * game.boardSize.width;
     const dx = touch.x - game.snakePosition.x;
     const dy = touch.y - game.snakePosition.y;
     const dist = Math.hypot(dx, dy);
@@ -569,7 +572,12 @@ function updateTouchVector() {
         touch.vector = { x: 0, y: 0 };
         return;
     }
-    const mag = Math.min(1, (dist - dead) / (full - dead)) * TOUCH_MAX;
+    /* speed needed to close the gap in GLUE_MS, capped — expressed in
+       movement-vector units (fractions of movementSpeed) */
+    const chasePxSec = dist / (GLUE_MS / 1000);
+    const capPxSec = CHASE_MAX * game.boardSize.width;
+    const pxSec = Math.min(chasePxSec, capPxSec);
+    const mag = pxSec / game.movementSpeed;
     touch.vector = { x: (dx / dist) * mag, y: (dy / dist) * mag };
 }
 

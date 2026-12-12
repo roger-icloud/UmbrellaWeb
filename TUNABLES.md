@@ -355,7 +355,7 @@ steering, integration deferred. Direction reads head-to-finger so the
 finger works beside the head, not on it. Tunables (fractions of board
 width): TOUCH_DEAD_FRAC 0.07 (dead zone — head stays visible and
 unjittered), TOUCH_FULL_FRAC 0.30 (distance for full speed),
-TOUCH_MAX 0.9 (raised from the museum 0.6 at Roger's request; ?cap=N auditions). No joystick
+speed cap raised then REPLACED by the puzzle-drag chase same day: the head tracks the finger with high gain — gap closes in ~GLUE_MS 90ms, ceiling CHASE_MAX 3.0 board-widths/sec — glued like a spawned puzzle piece (Roger: responsiveness is 'the heart of the touch control issue'). Verified: gap settles to dead-zone size within 400ms and holds while dragging. No joystick
 in this file — uncontaminated audition; keyboard kept for desktop.
 Honest limit (Roger): touch minimises occlusion, never eliminates it —
 the hand covers targets wherever it is; only off-board controls solve

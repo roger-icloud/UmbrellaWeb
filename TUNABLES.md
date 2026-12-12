@@ -379,3 +379,10 @@ lerp varied with frame rate, which mattered exactly where jerkiness
 lived. Residual jerky perception at high chase speed is display
 quantization (~30px/frame at full pace on iPad) — irreducible without
 slowing the snake; the test is how it reads in the hand.
+
+### Open items (addendum)
+
+- Pencil users: some children may steer with an Apple Pencil rather than
+  a finger (Roger, 2026-12-12). Implications unexplored — finer point,
+  less occlusion, possibly different sample behaviour; also hover
+  detection exists on Pencil-equipped iPads. Noted, not scheduled.

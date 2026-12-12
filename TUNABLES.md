@@ -398,3 +398,13 @@ gate with an enable button (DeviceMotionEvent.requestPermission needs a
 user gesture). Verified by scripted motion events: lean right 20°
 drives right at 0.69; return to neutral halts exactly, zero drift.
 Portrait assumed — rotation remains the deferred family problem.
+
+### Test fidelity lesson (2026-12-12)
+
+The gyro zeros bug survived two "passing" self-tests because the tests
+dispatched fake events carrying the properties I expected rather than
+the ones the API actually sends — beta/gamma live on deviceorientation,
+not devicemotion. Rule: scripted input must be built from the spec's
+event shapes (real constructor, init dict), not from assumptions about
+the implementation under test. A test that confirms your assumptions
+is worse than no test — it certifies the bug.

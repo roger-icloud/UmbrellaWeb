@@ -526,7 +526,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-12.3';
+const VERSION = '2026-12-12.4';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
@@ -555,8 +555,11 @@ function handleMotion(evt) {
 function updateTiltVector() {
     /* diagnostic window (temporary): what the gyroscope is actually saying */
     const tag = document.getElementById('versionTag');
-    if (tag) tag.textContent = VERSION + ' β' + Math.round(tilt.lastBeta) + ' γ' + Math.round(tilt.lastGamma) +
+    if (tag && tilt.available) tag.textContent = VERSION + ' β' + Math.round(tilt.lastBeta) + ' γ' + Math.round(tilt.lastGamma) +
         ' v' + Math.hypot(tilt.vector.x, tilt.vector.y).toFixed(2);
+    else if (tag && tilt.permitted && !tag.dataset.warnt) {
+        tag.textContent = VERSION + ' waiting for gyroscope…';
+    }
     if (!tilt.permitted || tilt.zeroBeta === null) {
         tilt.vector = { x: 0, y: 0 };
         return;
@@ -595,7 +598,10 @@ function enableTilt() {
     setTimeout(() => {
         if (!tilt.available) {
             const tag = document.getElementById('versionTag');
-            if (tag) tag.textContent = VERSION + ' no gyroscope data — check Settings › Safari/browser › Motion access';
+            if (tag) {
+                tag.dataset.warnt = '1';
+                tag.textContent = VERSION + ' NO DATA — Settings › Safari › Motion & Orientation Access must be ON';
+            }
         }
     }, 2500);
     if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {

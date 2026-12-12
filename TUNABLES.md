@@ -343,3 +343,17 @@ follows it). Phones are a first-class medium — kids 'on the go'
 - simple-snake ball radius: reference value raised 24 → 28.8 (+20%
   diameter, Roger 2026-12-12) for phone legibility; revert if crowding
   returns at small scales.
+
+## Touch snake — the ring experiment (2026-12-12)
+
+touch-snake.html: sibling of simple-snake.html for auditioning touch
+steering, integration deferred. Direction reads head-to-finger so the
+finger works beside the head, not on it. Tunables (fractions of board
+width): TOUCH_DEAD_FRAC 0.07 (dead zone — head stays visible and
+unjittered), TOUCH_FULL_FRAC 0.30 (distance for full speed),
+TOUCH_MAX 0.6 (museum joystick cap, for clean comparison). No joystick
+in this file — uncontaminated audition; keyboard kept for desktop.
+Honest limit (Roger): touch minimises occlusion, never eliminates it —
+the hand covers targets wherever it is; only off-board controls solve
+that. Landscape deferred: if viable, keep board size/scale and move the
+joystick beside rather than beneath.

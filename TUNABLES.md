@@ -369,3 +369,13 @@ sample as a visible step — invisible on phones, jerky on iPad where each
 step covers more pixels (Roger). Fix: smooth the FINGER position only
 (never the snake) — TOUCH_LERP 0.4/frame ≈ 25ms time constant. Cost:
 ~6px extra tracking lag while circling, accepted. 1.0 disables.
+
+### Version tags + time-based smoothing (2026-12-12, v2026-12-12.4)
+
+touch-snake carries a VERSION constant shown grey beside the title so
+screen captures are self-labelling (Roger's idea); bump on every change.
+Finger smoothing is now time-based (TOUCH_TAU_MS 40) — the per-frame
+lerp varied with frame rate, which mattered exactly where jerkiness
+lived. Residual jerky perception at high chase speed is display
+quantization (~30px/frame at full pace on iPad) — irreducible without
+slowing the snake; the test is how it reads in the hand.

@@ -92,6 +92,13 @@ h1 {
     margin: 8px 0;
 }
 
+.version-tag {
+    font-size: 12px;
+    font-weight: 400;
+    color: #999;
+    vertical-align: middle;
+}
+
 .hidden {
     display: none;
 }
@@ -126,7 +133,7 @@ h1 {
 </head>
 <body>
     <div class="container">
-        <h1>Touch Snake</h1>
+        <h1>Touch Snake <span class="version-tag" id="versionTag"></span></h1>
         <div class="table-row" id="tableRow"></div>
         <div class="game-container">
             <canvas id="gameCanvas"></canvas>
@@ -505,6 +512,9 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
+const VERSION = '2026-12-12.4';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+document.getElementById('versionTag').textContent = VERSION;
+
 const TOUCH_DEAD_FRAC = 0.07;
 /* the puzzle-drag chase (Roger 2026-12-12): responsiveness means the
    head tracks the finger the way a spawned puzzle piece does — glued,
@@ -521,7 +531,7 @@ const CHASE_MAX = 3.0;
    the FINGER position — never the snake — bridges the samples. 0.4 per
    frame at 60fps is a ~25ms time constant: invisible as lag, visible as
    calm. 1.0 disables (raw samples). */
-const TOUCH_LERP = 0.4;
+const TOUCH_TAU_MS = 40;   /* time constant — frame-rate independent (the 0.4/frame version was not, which mattered exactly where jerkiness lived) */
 
 const touch = {
     active: false,
@@ -573,8 +583,12 @@ function updateTouchVector() {
         touch.vector = { x: 0, y: 0 };
         return;
     }
-    touch.sx += (touch.x - touch.sx) * TOUCH_LERP;
-    touch.sy += (touch.y - touch.sy) * TOUCH_LERP;
+    const now = performance.now();
+    const dtMs = touch.lastT ? Math.min(now - touch.lastT, 100) : 16;
+    touch.lastT = now;
+    const lerp = 1 - Math.exp(-dtMs / TOUCH_TAU_MS);
+    touch.sx += (touch.x - touch.sx) * lerp;
+    touch.sy += (touch.y - touch.sy) * lerp;
     const dead = TOUCH_DEAD_FRAC * game.boardSize.width;
     const dx = touch.sx - game.snakePosition.x;
     const dy = touch.sy - game.snakePosition.y;

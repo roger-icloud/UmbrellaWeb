@@ -361,3 +361,11 @@ Honest limit (Roger): touch minimises occlusion, never eliminates it —
 the hand covers targets wherever it is; only off-board controls solve
 that. Landscape deferred: if viable, keep board size/scale and move the
 joystick beside rather than beneath.
+
+### Finger smoothing — TOUCH_LERP (2026-12-12)
+
+iOS samples finger positions discretely; the stiff glue reproduced each
+sample as a visible step — invisible on phones, jerky on iPad where each
+step covers more pixels (Roger). Fix: smooth the FINGER position only
+(never the snake) — TOUCH_LERP 0.4/frame ≈ 25ms time constant. Cost:
+~6px extra tracking lag while circling, accepted. 1.0 disables.

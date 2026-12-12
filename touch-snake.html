@@ -515,9 +515,18 @@ const TOUCH_DEAD_FRAC = 0.07;
 const GLUE_MS = 90;
 const CHASE_MAX = 3.0;
 
+/* finger smoothing (Roger 2026-12-12): iOS delivers finger positions in
+   discrete samples; the glue is stiff enough to reproduce each sample as
+   a visible step, and the bigger the board the bigger the step. Smoothing
+   the FINGER position — never the snake — bridges the samples. 0.4 per
+   frame at 60fps is a ~25ms time constant: invisible as lag, visible as
+   calm. 1.0 disables (raw samples). */
+const TOUCH_LERP = 0.4;
+
 const touch = {
     active: false,
     x: 0, y: 0,
+    sx: 0, sy: 0,
     vector: { x: 0, y: 0 }
 };
 
@@ -535,8 +544,8 @@ function touchStart(evt) {
     evt.preventDefault();
     const p = boardPoint(evt.touches ? evt.touches[0] : evt);
     touch.active = true;
-    touch.x = p.x;
-    touch.y = p.y;
+    touch.x = touch.sx = p.x;
+    touch.y = touch.sy = p.y;
 }
 function touchMove(evt) {
     if (!touch.active) return;
@@ -564,9 +573,11 @@ function updateTouchVector() {
         touch.vector = { x: 0, y: 0 };
         return;
     }
+    touch.sx += (touch.x - touch.sx) * TOUCH_LERP;
+    touch.sy += (touch.y - touch.sy) * TOUCH_LERP;
     const dead = TOUCH_DEAD_FRAC * game.boardSize.width;
-    const dx = touch.x - game.snakePosition.x;
-    const dy = touch.y - game.snakePosition.y;
+    const dx = touch.sx - game.snakePosition.x;
+    const dy = touch.sy - game.snakePosition.y;
     const dist = Math.hypot(dx, dy);
     if (dist <= dead) {
         touch.vector = { x: 0, y: 0 };

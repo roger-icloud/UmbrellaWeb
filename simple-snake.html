@@ -1,0 +1,802 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Simple Snake — Any Number of Times</title>
+    <script src="gate.js?v=3"></script>
+    <style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    padding: 20px;
+    max-width: 100%;
+}
+
+h1 {
+    font-size: 28px;
+    font-weight: bold;
+    color: #333;
+}
+
+.game-container {
+    background: #e8e8e8;
+    border-radius: 24px;
+    border: 4px solid rgba(52, 199, 89, 0.6);
+    overflow: hidden;
+}
+
+#gameCanvas {
+    display: block;
+}
+
+.joystick-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+}
+
+.joystick {
+    position: relative;
+    width: 120px;
+    height: 120px;
+}
+
+.joystick-background {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(128, 128, 128, 0.5);
+    border-radius: 50%;
+    border: 2px solid rgba(128, 128, 128, 0.3);
+}
+
+.joystick-knob {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: linear-gradient(to bottom, #ff0000, #808080);
+    border-radius: 50%;
+    border: 2px solid white;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    cursor: grab;
+}
+
+.joystick-knob:active {
+    cursor: grabbing;
+}
+
+.completion-message {
+    font-size: 24px;
+    font-weight: 600;
+    color: #34c759;
+    margin: 8px 0;
+}
+
+.hidden {
+    display: none;
+}
+
+.reset-button {
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    background: #007aff;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.reset-button:hover {
+    background: #0056b3;
+}
+
+.reset-button:active {
+    background: #004494;
+}
+
+@media (max-width: 600px) {
+    h1 {
+        font-size: 22px;
+    }
+
+    .joystick {
+        width: 90px;
+        height: 90px;
+    }
+
+    .joystick-knob {
+        width: 40px;
+        height: 40px;
+    }
+}
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Number Snake</h1>
+        <div class="game-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+        <div class="joystick-container">
+            <div id="joystick" class="joystick">
+                <div class="joystick-background"></div>
+                <div class="joystick-knob"></div>
+            </div>
+        </div>
+        <div id="completionMessage" class="completion-message hidden">
+            Complete!
+        </div>
+        <button id="resetButton" class="reset-button">Reset Game</button>
+    </div>
+    <script>
+'use strict';
+class GameModel {
+    constructor() {
+        this.snakePosition = { x: 150, y: 150 };
+        this.balls = [];
+        this.tailSegments = [];
+        this.nextNumber = 1;
+        this.isComplete = false;
+        
+        this.snakeRadius = 18;
+        this.ballRadius = 24;
+        this.movementSpeed = 600;
+        this.collisionPadding = 6;
+        this.targetBallCount = 12;
+        
+        this.boardSize = { width: 0, height: 0 };
+        this.headHistory = [];
+        this.segmentSpacing = 50;
+        this.minimumHistoryDistance = 2;
+    }
+    
+    configureBoard(size) {
+        if (size.width <= 0 || size.height <= 0) return;
+        
+        const oldSize = { ...this.boardSize };
+        this.boardSize = { ...size };
+        
+        if ((oldSize.width === 0 && oldSize.height === 0) || this.balls.length === 0) {
+            this.reset();
+        } else {
+            this.snakePosition = this.clamped(this.snakePosition);
+        }
+    }
+    
+    reset() {
+        if (this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
+        
+        this.snakePosition = {
+            x: this.boardSize.width / 2,
+            y: this.boardSize.height / 2
+        };
+        this.nextNumber = 1;
+        this.isComplete = false;
+        this.tailSegments = [];
+        this.headHistory = [{ ...this.snakePosition }];
+        
+        const generatedBalls = [];
+        for (let number = 1; number <= this.targetBallCount; number++) {
+            const position = this.randomBallPosition(generatedBalls.map(b => b.position));
+            generatedBalls.push({
+                id: `ball-${number}`,
+                number: number,
+                position: position,
+                isCollected: false
+            });
+        }
+        this.balls = generatedBalls;
+    }
+    
+    update(movementVector, deltaTime) {
+        if (this.isComplete || this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
+        
+        const dx = movementVector.x * this.movementSpeed * deltaTime;
+        const dy = movementVector.y * this.movementSpeed * deltaTime;
+        const proposed = {
+            x: this.snakePosition.x + dx,
+            y: this.snakePosition.y + dy
+        };
+        this.snakePosition = this.clamped(proposed);
+        this.recordHeadPosition();
+        this.updateTailPositions();
+        this.collectIfNeeded();
+    }
+    
+    collectIfNeeded() {
+        const index = this.balls.findIndex(
+            ball => ball.number === this.nextNumber && !ball.isCollected
+        );
+        
+        if (index === -1) return;
+        
+        const ball = this.balls[index];
+        const distance = Math.hypot(
+            this.snakePosition.x - ball.position.x,
+            this.snakePosition.y - ball.position.y
+        );
+        const collectionDistance = this.snakeRadius + this.ballRadius + this.collisionPadding;
+        
+        if (distance > collectionDistance) return;
+        
+        this.balls[index].isCollected = true;
+        this.tailSegments.push({
+            id: `segment-${ball.number}`,
+            number: ball.number,
+            position: { ...ball.position }
+        });
+        this.nextNumber++;
+        this.isComplete = this.nextNumber > this.targetBallCount;
+        this.updateTailPositions();
+    }
+    
+    recordHeadPosition() {
+        if (this.headHistory.length === 0) {
+            this.headHistory.push({ ...this.snakePosition });
+            return;
+        }
+        
+        const lastPosition = this.headHistory[this.headHistory.length - 1];
+        const distance = this.distanceBetween(lastPosition, this.snakePosition);
+        
+        if (distance < this.minimumHistoryDistance) return;
+        
+        this.headHistory.push({ ...this.snakePosition });
+        this.trimHeadHistory();
+    }
+    
+    updateTailPositions() {
+        if (this.headHistory.length === 0) return;
+        
+        for (let index = 0; index < this.tailSegments.length; index++) {
+            const distanceBehindHead = (index + 1) * this.segmentSpacing;
+            const position = this.historicalPosition(distanceBehindHead);
+            if (position) {
+                this.tailSegments[index].position = { ...position };
+            }
+        }
+    }
+    
+    historicalPosition(targetDistance) {
+        if (this.headHistory.length <= 1) return this.headHistory[0];
+        
+        let travelledDistance = 0;
+        
+        for (let index = this.headHistory.length - 1; index >= 1; index--) {
+            const current = this.headHistory[index];
+            const previous = this.headHistory[index - 1];
+            const segmentDistance = this.distanceBetween(current, previous);
+            
+            if (travelledDistance + segmentDistance >= targetDistance) {
+                const remainingDistance = targetDistance - travelledDistance;
+                const ratio = segmentDistance === 0 ? 0 : remainingDistance / segmentDistance;
+                return {
+                    x: current.x + (previous.x - current.x) * ratio,
+                    y: current.y + (previous.y - current.y) * ratio
+                };
+            }
+            
+            travelledDistance += segmentDistance;
+        }
+        
+        return this.headHistory[0];
+    }
+    
+    trimHeadHistory() {
+        const requiredDistance = Math.max(
+            this.tailSegments.length + 2,
+            this.targetBallCount + 2
+        ) * this.segmentSpacing;
+        
+        let travelledDistance = 0;
+        
+        if (this.headHistory.length <= 2) return;
+        
+        for (let index = this.headHistory.length - 1; index >= 1; index--) {
+            travelledDistance += this.distanceBetween(
+                this.headHistory[index],
+                this.headHistory[index - 1]
+            );
+            
+            if (travelledDistance > requiredDistance) {
+                this.headHistory = this.headHistory.slice(index - 1);
+                return;
+            }
+        }
+    }
+    
+    clamped(position) {
+        return {
+            x: Math.min(
+                Math.max(position.x, this.snakeRadius),
+                Math.max(this.snakeRadius, this.boardSize.width - this.snakeRadius)
+            ),
+            y: Math.min(
+                Math.max(position.y, this.snakeRadius),
+                Math.max(this.snakeRadius, this.boardSize.height - this.snakeRadius)
+            )
+        };
+    }
+    
+    randomBallPosition(existingPositions) {
+        const margin = this.ballRadius + 16;
+        const minX = margin;
+        const maxX = Math.max(margin, this.boardSize.width - margin);
+        const minY = margin;
+        const maxY = Math.max(margin, this.boardSize.height - margin);
+        
+        for (let i = 0; i < 100; i++) {
+            const candidate = {
+                x: Math.random() * (maxX - minX) + minX,
+                y: Math.random() * (maxY - minY) + minY
+            };
+            
+            const isAwayFromSnake = this.distanceBetween(candidate, this.snakePosition) > this.ballRadius * 3;
+            const isAwayFromBalls = existingPositions.every(
+                pos => this.distanceBetween(candidate, pos) > this.ballRadius * 2.4
+            );
+            
+            if (isAwayFromSnake && isAwayFromBalls) {
+                return candidate;
+            }
+        }
+        
+        return {
+            x: Math.random() * (maxX - minX) + minX,
+            y: Math.random() * (maxY - minY) + minY
+        };
+    }
+    
+    distanceBetween(first, second) {
+        return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+}
+
+
+class JoystickController {
+    constructor() {
+        this.movementVector = { x: 0, y: 0 };
+        this.isActive = false;
+        this.joystickPosition = { x: 60, y: 60 };
+        
+        this.joystickRadius = 60;
+        this.knobRadius = 25;
+        this.maxDistance = 40;
+        
+        this.element = null;
+        this.knobElement = null;
+    }
+    
+    init(elementId) {
+        this.element = document.getElementById(elementId);
+        this.knobElement = this.element.querySelector('.joystick-knob');
+        
+        if (!this.element || !this.knobElement) {
+            console.error('Joystick elements not found');
+            return;
+        }
+        
+        this.setupTouchEvents();
+        this.setupMouseEvents();
+    }
+    
+    setupTouchEvents() {
+        this.element.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            this.handleTouch(e.touches[0]);
+        });
+        
+        this.element.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            this.handleDrag(e.touches[0]);
+        });
+        
+        this.element.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            this.endTouch();
+        });
+        
+        this.element.addEventListener('touchcancel', (e) => {
+            e.preventDefault();
+            this.endTouch();
+        });
+    }
+    
+    setupMouseEvents() {
+        this.element.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            this.handleTouch(e);
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (this.isActive) {
+                e.preventDefault();
+                this.handleDrag(e);
+            }
+        });
+        
+        document.addEventListener('mouseup', (e) => {
+            if (this.isActive) {
+                e.preventDefault();
+                this.endTouch();
+            }
+        });
+    }
+    
+    handleTouch(event) {
+        const rect = this.element.getBoundingClientRect();
+        const center = {
+            x: rect.width / 2,
+            y: rect.height / 2
+        };
+        
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        
+        const distance = Math.hypot(x - center.x, y - center.y);
+        
+        if (distance <= this.joystickRadius) {
+            this.isActive = true;
+            this.joystickPosition = { x, y };
+            
+            const deltaX = (x - center.x) / this.maxDistance;
+            const deltaY = (y - center.y) / this.maxDistance;
+            
+            const magnitude = Math.hypot(deltaX, deltaY);
+            const clampedMagnitude = Math.min(magnitude, 1.0);
+            
+            if (magnitude > 0) {
+                this.movementVector = {
+                    x: (deltaX / magnitude) * clampedMagnitude,
+                    y: (deltaY / magnitude) * clampedMagnitude
+                };
+            } else {
+                this.movementVector = { x: 0, y: 0 };
+            }
+            
+            this.updateKnobPosition();
+        }
+    }
+    
+    handleDrag(event) {
+        const rect = this.element.getBoundingClientRect();
+        const center = {
+            x: rect.width / 2,
+            y: rect.height / 2
+        };
+        
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        
+        const deltaX = x - center.x;
+        const deltaY = y - center.y;
+        const distance = Math.hypot(deltaX, deltaY);
+        
+        this.isActive = true;
+        
+        if (distance <= this.maxDistance) {
+            this.joystickPosition = { x, y };
+        } else {
+            const angle = Math.atan2(deltaY, deltaX);
+            this.joystickPosition = {
+                x: center.x + Math.cos(angle) * this.maxDistance,
+                y: center.y + Math.sin(angle) * this.maxDistance
+            };
+        }
+        
+        const normalizedX = deltaX / this.maxDistance;
+        const normalizedY = deltaY / this.maxDistance;
+        const magnitude = Math.hypot(normalizedX, normalizedY);
+        const clampedMagnitude = Math.min(magnitude, 1.0);
+        
+        const maxSpeed = 0.6;
+        const speedMultiplier = clampedMagnitude * maxSpeed;
+        
+        if (magnitude > 0) {
+            this.movementVector = {
+                x: (normalizedX / magnitude) * speedMultiplier,
+                y: (normalizedY / magnitude) * speedMultiplier
+            };
+        } else {
+            this.movementVector = { x: 0, y: 0 };
+        }
+        
+        this.updateKnobPosition();
+    }
+    
+    endTouch() {
+        this.movementVector = { x: 0, y: 0 };
+        this.isActive = false;
+        this.joystickPosition = { x: 60, y: 60 };
+        this.updateKnobPosition();
+    }
+    
+    updateKnobPosition() {
+        if (!this.knobElement) return;
+        
+        const offsetX = this.isActive ? this.joystickPosition.x - 60 : 0;
+        const offsetY = this.isActive ? this.joystickPosition.y - 60 : 0;
+        
+        this.knobElement.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
+    }
+}
+
+
+class KeyboardController {
+    constructor() {
+        this.movementVector = { x: 0, y: 0 };
+        this.isActive = false;
+        this.activeKeys = new Set();
+        
+        this.movementSpeed = 0.6;
+    }
+    
+    init() {
+        document.addEventListener('keydown', (e) => this.handleKeyPress(e));
+        document.addEventListener('keyup', (e) => this.handleKeyRelease(e));
+    }
+    
+    handleKeyPress(event) {
+        const key = this.getKeyString(event);
+        if (key) {
+            this.activeKeys.add(key);
+            this.updateMovementVector();
+        }
+    }
+    
+    handleKeyRelease(event) {
+        const key = this.getKeyString(event);
+        if (key) {
+            this.activeKeys.delete(key);
+            this.updateMovementVector();
+        }
+    }
+    
+    getKeyString(event) {
+        // Arrow keys
+        if (event.key === 'ArrowUp') return '↑';
+        if (event.key === 'ArrowDown') return '↓';
+        if (event.key === 'ArrowLeft') return '←';
+        if (event.key === 'ArrowRight') return '→';
+        
+        // WASD
+        if (event.key === 'w' || event.key === 'W') return '↑';
+        if (event.key === 's' || event.key === 'S') return '↓';
+        if (event.key === 'a' || event.key === 'A') return '←';
+        if (event.key === 'd' || event.key === 'D') return '→';
+        
+        // IJKL
+        if (event.key === 'i' || event.key === 'I') return '↑';
+        if (event.key === 'k' || event.key === 'K') return '↓';
+        if (event.key === 'j' || event.key === 'J') return '←';
+        if (event.key === 'l' || event.key === 'L') return '→';
+        
+        return null;
+    }
+    
+    updateMovementVector() {
+        if (this.activeKeys.size === 0) {
+            this.movementVector = { x: 0, y: 0 };
+            this.isActive = false;
+            return;
+        }
+        
+        this.isActive = true;
+        
+        let x = 0;
+        let y = 0;
+        
+        if (this.activeKeys.has('↑')) y -= 1;
+        if (this.activeKeys.has('↓')) y += 1;
+        if (this.activeKeys.has('←')) x -= 1;
+        if (this.activeKeys.has('→')) x += 1;
+        
+        // Normalize diagonal movement
+        const magnitude = Math.hypot(x, y);
+        if (magnitude > 0) {
+            x = (x / magnitude) * this.movementSpeed;
+            y = (y / magnitude) * this.movementSpeed;
+        }
+        
+        this.movementVector = { x, y };
+    }
+}
+
+
+// Initialize game
+const game = new GameModel();
+const joystick = new JoystickController();
+const keyboard = new KeyboardController();
+
+// Canvas setup
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+const completionMessage = document.getElementById('completionMessage');
+const resetButton = document.getElementById('resetButton');
+
+// Game loop
+let lastTime = performance.now();
+const targetFPS = 60;
+const frameInterval = 1000 / targetFPS;
+
+function resizeCanvas() {
+    const container = document.querySelector('.game-container');
+    const maxWidth = Math.min(window.innerWidth - 40, 600);
+    const maxHeight = Math.min(window.innerHeight - 300, 600);
+    const size = Math.min(maxWidth, maxHeight);
+    
+    canvas.width = size;
+    canvas.height = size;
+    
+    game.configureBoard({ width: size, height: size });
+}
+
+function combineMovementVectors() {
+    const joystickMagnitude = Math.hypot(
+        joystick.movementVector.x,
+        joystick.movementVector.y
+    );
+    const keyboardMagnitude = Math.hypot(
+        keyboard.movementVector.x,
+        keyboard.movementVector.y
+    );
+    
+    // Use the strongest input
+    if (keyboardMagnitude > joystickMagnitude) {
+        return keyboard.movementVector;
+    } else {
+        return joystick.movementVector;
+    }
+}
+
+function drawBall(ball) {
+    const isActive = ball.number === game.nextNumber;
+    
+    // Ball circle
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.fillStyle = isActive ? '#ff9500' : 'rgba(0, 122, 255, 0.45)';
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    
+    // Number
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 20px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ball.number, ball.position.x, ball.position.y);
+}
+
+function drawTailSegment(segment) {
+    // Segment circle
+    ctx.beginPath();
+    ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(52, 199, 89, 0.72)';
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    
+    // Number
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold 18px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(segment.number, segment.position.x, segment.position.y);
+}
+
+function drawSnake() {
+    // Snake circle with gradient
+    const gradient = ctx.createRadialGradient(
+        game.snakePosition.x - game.snakeRadius,
+        game.snakePosition.y - game.snakeRadius,
+        4,
+        game.snakePosition.x,
+        game.snakePosition.y,
+        game.snakeRadius * 2
+    );
+    gradient.addColorStop(0, '#34c759');
+    gradient.addColorStop(1, '#30d158');
+    
+    ctx.beginPath();
+    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+}
+
+function render() {
+    // Clear canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw tail segments
+    game.tailSegments.forEach(drawTailSegment);
+    
+    // Draw balls
+    game.balls.forEach(ball => {
+        if (!ball.isCollected) {
+            drawBall(ball);
+        }
+    });
+    
+    // Draw snake
+    drawSnake();
+}
+
+function gameLoop(currentTime) {
+    const deltaTime = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+    
+    const movementVector = combineMovementVectors();
+    game.update(movementVector, deltaTime);
+    
+    render();
+    
+    // Update completion message
+    if (game.isComplete) {
+        completionMessage.classList.remove('hidden');
+    } else {
+        completionMessage.classList.add('hidden');
+    }
+    
+    requestAnimationFrame(gameLoop);
+}
+
+function resetGame() {
+    game.reset();
+    completionMessage.classList.add('hidden');
+}
+
+// Initialize
+window.addEventListener('resize', resizeCanvas);
+resetButton.addEventListener('click', resetGame);
+
+// Start
+resizeCanvas();
+joystick.init('joystick');
+keyboard.init();
+requestAnimationFrame(gameLoop);
+
+    </script>
+    <script src="nav.js?v=35"></script>
+</body>
+</html>

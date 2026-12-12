@@ -28,6 +28,10 @@
        landscape phones — the tiles home is the real crossroads, so the
        menu keeps only home + housekeeping, in their existing order */
     { label: 'Home', href: 'index.html' },
+    /* the workbench piece (Roger 2026-12-12): the innocent ancestor,
+       on the snake menu only — not advertised on the index tiles
+       while the rebuild grows out of it */
+    { label: 'Simple snake', href: 'simple-snake.html' },
     { type: 'sep' },
     ...(standalone || !fsCapable ? [] : [{ label: 'Fullscreen', action: 'fullscreen' }]),
     { label: 'Feedback', href: 'feedback.html' },

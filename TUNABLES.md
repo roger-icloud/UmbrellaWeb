@@ -422,3 +422,11 @@ each — Roger's bunch-solve. Swift will enforce natively; the web
 rehearses it. Landscape as a CHOSEN orientation remains a per-game
 design decision for later. Verified on all three snakes: overlay
 shows in landscape, board size frozen, portrait return resumes clean.
+
+### Logged ideas (2026-12-12)
+
+- Open-mouth stripping (Roger): a long snake could travel through one
+  of the open mouths (as in tilt ball's holes) and be stripped of all
+  the numbers that were multiples of that open mouth — the mouth as
+  divisor-sieve, the snake emerging diminished. Unexplored; kin to both
+  tilt-ball holes and the snake's body-as-table.

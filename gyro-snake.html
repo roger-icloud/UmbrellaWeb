@@ -526,7 +526,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-12.5';
+const VERSION = '2026-12-12.6';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
@@ -588,7 +588,7 @@ function combineMovementVectors() {
     return keyboardMagnitude > tiltMagnitude ? keyboard.movementVector : tilt.vector;
 }
 
-window.addEventListener('devicemotion', handleMotion);   /* unconditional — see enableTilt note */
+window.addEventListener('deviceorientation', handleMotion);   /* beta/gamma live on orientation events — devicemotion carries acceleration, not lean angles (the zeros bug) */
 
 function enableTilt() {
     const done = () => {
@@ -604,8 +604,8 @@ function enableTilt() {
             }
         }
     }, 2500);
-    if (typeof DeviceMotionEvent !== 'undefined' && typeof DeviceMotionEvent.requestPermission === 'function') {
-        DeviceMotionEvent.requestPermission().then(state => {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(state => {
             /* iOS remembers the answer per site; on some versions the promise
                then never resolves at all — which is why the listener above is
                attached unconditionally and this only governs the gate */

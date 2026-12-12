@@ -38,6 +38,33 @@ h1 {
     color: #333;
 }
 
+.table-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 340px;
+}
+
+.table-chip {
+    width: 30px;
+    height: 30px;
+    border-radius: 50%;
+    border: 2px solid rgba(128, 128, 128, 0.35);
+    background: #fff;
+    color: #555;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+}
+
+.table-chip.active {
+    background: rgba(52, 199, 89, 0.85);
+    border-color: rgba(52, 199, 89, 0.6);
+    color: white;
+}
+
 .game-container {
     background: #e8e8e8;
     border-radius: 24px;
@@ -137,6 +164,7 @@ h1 {
 <body>
     <div class="container">
         <h1>Number Snake</h1>
+        <div class="table-row" id="tableRow"></div>
         <div class="game-container">
             <canvas id="gameCanvas"></canvas>
         </div>
@@ -156,6 +184,7 @@ h1 {
 class GameModel {
     constructor() {
         this.snakePosition = { x: 150, y: 150 };
+        this.table = 2;
         this.balls = [];
         this.tailSegments = [];
         this.nextNumber = 1;
@@ -198,12 +227,16 @@ class GameModel {
         this.tailSegments = [];
         this.headHistory = [{ ...this.snakePosition }];
         
+        /* tables, not counting — the prototype was always a tables
+           snake in intent (Roger 2026-12-12): the balls are this
+           table's multiples in order, ordinals 1..12 underneath */
         const generatedBalls = [];
-        for (let number = 1; number <= this.targetBallCount; number++) {
+        for (let ordinal = 1; ordinal <= this.targetBallCount; ordinal++) {
             const position = this.randomBallPosition(generatedBalls.map(b => b.position));
             generatedBalls.push({
-                id: `ball-${number}`,
-                number: number,
+                id: `ball-${ordinal}`,
+                ordinal: ordinal,
+                number: ordinal * this.table,
                 position: position,
                 isCollected: false
             });
@@ -228,7 +261,7 @@ class GameModel {
     
     collectIfNeeded() {
         const index = this.balls.findIndex(
-            ball => ball.number === this.nextNumber && !ball.isCollected
+            ball => ball.ordinal === this.nextNumber && !ball.isCollected
         );
         
         if (index === -1) return;
@@ -244,7 +277,7 @@ class GameModel {
         
         this.balls[index].isCollected = true;
         this.tailSegments.push({
-            id: `segment-${ball.number}`,
+            id: `segment-${ball.ordinal}`,
             number: ball.number,
             position: { ...ball.position }
         });
@@ -328,6 +361,13 @@ class GameModel {
         }
     }
     
+    setTable(t) {
+        /* between games only — the family convention: a table is
+           chosen, then the round is played out under it */
+        this.table = Math.max(2, Math.min(12, t | 0));
+        this.reset();
+    }
+
     clamped(position) {
         return {
             x: Math.min(
@@ -673,7 +713,7 @@ function combineMovementVectors() {
 }
 
 function drawBall(ball) {
-    const isActive = ball.number === game.nextNumber;
+    const isActive = ball.ordinal === game.nextNumber;
     
     // Ball circle
     ctx.beginPath();
@@ -786,9 +826,40 @@ function resetGame() {
     completionMessage.classList.add('hidden');
 }
 
+// the table chips: choose between rounds — once a ball is collected
+// the round belongs to its table (the family convention), and the
+// choice reopens at completion or reset
+const tableRow = document.getElementById('tableRow');
+function refreshChips() {
+    const locked = game.nextNumber > 1 && !game.isComplete;
+    tableRow.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', +b.dataset.t === game.table);
+        b.style.opacity = locked && +b.dataset.t !== game.table ? '0.35' : '1';
+    });
+}
+for (let t = 2; t <= 12; t++) {
+    const b = document.createElement('button');
+    b.className = 'table-chip';
+    b.textContent = t;
+    b.dataset.t = t;
+    b.addEventListener('click', () => {
+        if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
+        game.setTable(t);
+        refreshChips();
+    });
+    tableRow.appendChild(b);
+}
+const startT = +new URLSearchParams(location.search).get('t');
+if (startT >= 2 && startT <= 12) game.table = startT;
+
+// keep the chips honest as the round progresses
+const origUpdate = game.update.bind(game);
+game.update = (v, dt) => { origUpdate(v, dt); refreshChips(); };
+
 // Initialize
 window.addEventListener('resize', resizeCanvas);
 resetButton.addEventListener('click', resetGame);
+refreshChips();
 
 // Start
 resizeCanvas();

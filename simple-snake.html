@@ -193,6 +193,15 @@ class GameModel {
         this.nextNumber = 1;
         this.isComplete = false;
         
+        /* scaling law (Roger 2026-12-12): all sizes are specified at a
+           600px reference board and scale proportionally with the real
+           board, so the game is the same density on phone and desktop —
+           smaller on a phone, never more crowded. Speed scales too:
+           constant in board-widths per second, not pixels.
+           ?size=N (audition knob) multiplies object sizes only. */
+        this.referenceBoard = 600;
+        this.scale = 1;
+        this.sizeKnob = 1;
         this.snakeRadius = 18;
         this.ballRadius = 24;
         this.movementSpeed = 600;
@@ -210,6 +219,13 @@ class GameModel {
         
         const oldSize = { ...this.boardSize };
         this.boardSize = { ...size };
+        this.scale = size.width / this.referenceBoard;
+        const k = this.scale * this.sizeKnob;
+        this.snakeRadius = 18 * k;
+        this.ballRadius = 24 * k;
+        this.segmentSpacing = 50 * this.scale;
+        this.collisionPadding = 6 * this.scale;
+        this.movementSpeed = 600 * this.scale;
         
         if ((oldSize.width === 0 && oldSize.height === 0) || this.balls.length === 0) {
             this.reset();
@@ -425,6 +441,9 @@ class JoystickController {
         this.isActive = false;
         this.joystickPosition = { x: 60, y: 60 };
         
+        /* geometry derives from the element's real size (the CSS shrinks
+           it on narrow screens; a finger does not scale, so the stick has
+           a floor, but the throw must match the visible circle) */
         this.joystickRadius = 60;
         this.knobRadius = 25;
         this.maxDistance = 40;
@@ -491,6 +510,8 @@ class JoystickController {
     
     handleTouch(event) {
         const rect = this.element.getBoundingClientRect();
+        this.joystickRadius = rect.width / 2;
+        this.maxDistance = rect.width / 3;
         const center = {
             x: rect.width / 2,
             y: rect.height / 2
@@ -526,6 +547,8 @@ class JoystickController {
     
     handleDrag(event) {
         const rect = this.element.getBoundingClientRect();
+        this.joystickRadius = rect.width / 2;
+        this.maxDistance = rect.width / 3;
         const center = {
             x: rect.width / 2,
             y: rect.height / 2
@@ -573,15 +596,17 @@ class JoystickController {
     endTouch() {
         this.movementVector = { x: 0, y: 0 };
         this.isActive = false;
-        this.joystickPosition = { x: 60, y: 60 };
+        const c = this.element ? this.element.getBoundingClientRect().width / 2 : 60;
+        this.joystickPosition = { x: c, y: c };
         this.updateKnobPosition();
     }
     
     updateKnobPosition() {
         if (!this.knobElement) return;
         
-        const offsetX = this.isActive ? this.joystickPosition.x - 60 : 0;
-        const offsetY = this.isActive ? this.joystickPosition.y - 60 : 0;
+        const c = this.element ? this.element.getBoundingClientRect().width / 2 : 60;
+        const offsetX = this.isActive ? this.joystickPosition.x - c : 0;
+        const offsetY = this.isActive ? this.joystickPosition.y - c : 0;
         
         this.knobElement.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
     }
@@ -733,7 +758,7 @@ function drawBall(ball) {
     
     // Number
     ctx.fillStyle = 'white';
-    ctx.font = 'bold 20px -apple-system, sans-serif';
+    ctx.font = 'bold ' + Math.round(20 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(ball.number, ball.position.x, ball.position.y);
@@ -755,7 +780,7 @@ function drawTailSegment(segment) {
     
     // Number
     ctx.fillStyle = 'white';
-    ctx.font = 'bold 18px -apple-system, sans-serif';
+    ctx.font = 'bold ' + Math.round(18 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(segment.number, segment.position.x, segment.position.y);
@@ -851,6 +876,12 @@ for (let t = 2; t <= 12; t++) {
         refreshChips();
     });
     tableRow.appendChild(b);
+}
+const sizeParam = +new URLSearchParams(location.search).get('size');
+if (sizeParam >= 0.5 && sizeParam <= 1.6) {
+    game.sizeKnob = sizeParam;
+    game.configureBoard(game.boardSize);
+    game.reset();
 }
 const startT = +new URLSearchParams(location.search).get('t');
 if (startT >= 2 && startT <= 12) game.table = startT;

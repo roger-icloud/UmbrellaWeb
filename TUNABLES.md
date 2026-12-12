@@ -318,3 +318,18 @@ Round verdicts: **fluency** (fast+clean), **guessing** (fast+messy),
   records, sync questions — all deferred until named users exist
   (Roger 2026-12-09). Guest record stays per-device-per-browser,
   keyed to the exact site address, and can be evicted by the browser.
+
+## Scaling law — simple snake (2026-12-12)
+
+All object sizes in simple-snake.html are specified at a 600px reference
+board and scale proportionally with the real board (`this.scale =
+boardWidth / 600`): snake and ball radii, segment spacing, collision
+padding — and movement speed, so pace is constant in board-widths per
+second on every device, not pixels. Consequence: a phone board is
+smaller but never denser — same game, scaled down. Fonts scale with
+the balls. Audition knob `?size=N` (0.5–1.6) multiplies object sizes
+only, for wrist-judged density tuning. The joystick throw now derives
+from its element's real size rather than a hardcoded 120px assumption
+(the CSS already shrank the stick on narrow screens; the geometry now
+follows it). Phones are a first-class medium — kids 'on the go'
+(Roger); haptics arrive with the Swift port.

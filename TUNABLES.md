@@ -442,3 +442,17 @@ provides the damping. Drive-type physics, not per-device exceptions.
 Verified: full lean reaches ~63% at 180ms, ~90% by 800ms; level coasts
 to rest in under a second, no creep at rest. Old tilt-snake untouched
 pending its own revision day (Roger).
+
+## Dual orientation — landscape accommodation (2026-12-13)
+
+The three snake siblings are declared dual-orientation: landscape is
+legitimate play, controls move beside the board rather than beneath.
+The enabler is deeper than layout: positions now rescale
+proportionally when the board size changes — since every size derives
+from the board by the scaling law, the world is genuinely unchanged at
+any size, rotation costs nothing mid-game, and the desktop-resize
+bunching is fixed properly rather than worked around. The rotate
+overlay is retired in these files (it remains the right answer for
+portrait-only games). Board caps at 600px as ever; handheld landscape
+reserves less chrome. Roger's original framing: retain gameboard size
+and scale, joystick beside instead of underneath.

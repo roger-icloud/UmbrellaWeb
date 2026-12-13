@@ -559,7 +559,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-13.3';
+const VERSION = '2026-12-13.4';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
@@ -613,15 +613,13 @@ function updateTiltVector() {
            axes, which do not rotate with the screen */
         const dx = tilt.lastGamma - tilt.zeroGamma;   /* device +right */
         const dy = tilt.lastBeta - tilt.zeroBeta;     /* device +forward */
-        /* rotate into SCREEN axes: when the device turns to landscape
-           the screen's right/down are the device's old axes swung by
-           the orientation angle — steer where the screen says, not
-           where the hardware remembers (Roger's landscape report) */
-        const angle = (screen.orientation && screen.orientation.angle) ||
-                      (typeof window.orientation === 'number' ? window.orientation : 0);
-        const rad = -angle * Math.PI / 180;
-        const gx = dx * Math.cos(rad) - dy * Math.sin(rad);
-        const gy = dx * Math.sin(rad) + dy * Math.cos(rad);
+        /* PARKED (2026-12-13): rotating these into screen axes for
+           landscape play — some iPads report their NATURAL orientation
+           as landscape, so the angle is unreliable even in portrait
+           and the correction muddied correct portrait steering. Until
+           properly documented, the snake reads device axes: correct in
+           portrait, rotated in landscape, honest about it. */
+        const gx = dx, gy = dy;
         const mag = Math.hypot(gx, gy);
         if (mag > TILT_DEAD_DEG) {
             const frac = Math.min(1, (mag - TILT_DEAD_DEG) / (FULL_TILT_DEG - TILT_DEAD_DEG)) * TILT_MAX;

@@ -456,3 +456,14 @@ overlay is retired in these files (it remains the right answer for
 portrait-only games). Board caps at 600px as ever; handheld landscape
 reserves less chrome. Roger's original framing: retain gameboard size
 and scale, joystick beside instead of underneath.
+
+### Landscape gyro — PARKED (2026-12-13, v2026-12-13.4)
+
+Rotating the lean vector into screen axes was reverted same-morning:
+some iPads report their natural orientation as landscape, so the
+orientation angle is unreliable even in portrait, and the correction
+muddied correct portrait steering (Roger's testing confusion, exactly
+right). Gyro reads device axes: correct in portrait, rotated in
+landscape, honestly documented. Revisit only with authoritative
+per-device documentation or a physical test matrix — poor value until
+then. Touch and joystick keep dual orientation (no axes involved).

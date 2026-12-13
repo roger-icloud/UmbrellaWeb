@@ -21,7 +21,7 @@ attention" — never "still pending" for something broken).
 He treats sessions as collaborations, not transactions — mentions
 coffee, family, the hour; dry humour is in register, and jokes are
 welcome. Rapport matters to him and he has noted (2026-11-28) that
-it doesn't survive between sessions: read SessionNotes/THREADS for
+it doesn't survive between sessions: read sessionnotes/ (and THREADS) for
 tone as well as decisions, and don't open cold-purely-functional.
 Session summaries carry some texture forward — the field reports in
 THREADS.md preserve his phrases deliberately ("ever decreasing
@@ -35,7 +35,7 @@ Swift app `~/Developer/Umbrella` from zero → moving to Linux Mint →
 back to single-file HTML for reach. He drives as designer and author
 throughout — the tools change fast and under his feet, so written
 context is load-bearing: sessions share no memory beyond what is
-recorded here and in the dated SessionNotes files. When a tool or
+recorded here and in the dated files in sessionnotes/. When a tool or
 workflow detail is relearned the hard way, write it down — the note
 is for the next session's agent, not for Roger.
 
@@ -124,7 +124,7 @@ is for the next session's agent, not for Roger.
   ADVANCE_STREAK deepest-choice sinks advance the stage; deepest valid
   sink twinkles (binary — marks "a deeper fit existed and you found
   it"). "?" hole accepts whatever no offered hole takes. Open design
-  thread in SessionNotes-2026-10-25.md — full-hole rounds, hole-set
+  thread in sessionnotes/SessionNotes-2026-10-25.md — full-hole rounds, hole-set
   ordering (4 and 6 before 13), "?" always central.
 - `rationale.html`, `help.html`, `feedback.html` — human-facing pages
 - `snake.html`/`search.html`/`ball.html`/`search-lab3.html` — redirect

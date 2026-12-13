@@ -430,3 +430,15 @@ shows in landscape, board size frozen, portrait return resumes clean.
   the numbers that were multiples of that open mouth — the mouth as
   divisor-sieve, the snake emerging diminished. Unexplored; kin to both
   tilt-ball holes and the snake's body-as-table.
+
+### Momentum — gyro snake (2026-12-13, v2026-12-13.1)
+
+MOMENTUM_TAU_MS 180: velocity spools toward the tilt ask rather than
+equalling it — input heard instantly, mass answers at its own weight.
+Rationale (agreed framing): a tilted device is a hand OFF the creature,
+no finger on the brake, so the body honours input with physical grace;
+touch (finger glued) permits instant obedience because the hand
+provides the damping. Drive-type physics, not per-device exceptions.
+Verified: full lean reaches ~63% at 180ms, ~90% by 800ms; level coasts
+to rest in under a second, no creep at rest. Old tilt-snake untouched
+pending its own revision day (Roger).

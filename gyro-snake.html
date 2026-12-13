@@ -546,18 +546,27 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-12.7';
+const VERSION = '2026-12-13.1';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
 const FULL_TILT_DEG = 25;
 const TILT_MAX = 0.9;   /* fraction of movementSpeed at full lean — the joystick-era cap, pending wrist verdict */
+/* momentum (Roger 2026-12-13): a tilted device is a hand OFF the
+   creature — no finger on the brake — so the body honours the input
+   with physical grace: velocity spools toward what the lean asks and
+   coasts down on release, rather than starting and stopping dead.
+   The input is still heard instantly; only the mass answers slowly.
+   Tau is the creature's weight in milliseconds — smaller is nimbler. */
+const MOMENTUM_TAU_MS = 180;
 
 const tilt = {
     permitted: false,
     available: false,
     zeroBeta: null, zeroGamma: null,
     vector: { x: 0, y: 0 },
+    vel: { x: 0, y: 0 },
+    lastT: 0,
     lastBeta: 0, lastGamma: 0
 };
 
@@ -580,20 +589,33 @@ function updateTiltVector() {
     else if (tag && tilt.permitted && !tag.dataset.warnt) {
         tag.textContent = VERSION + ' waiting for gyroscope…';
     }
-    if (!tilt.permitted || tilt.zeroBeta === null) {
-        tilt.vector = { x: 0, y: 0 };
-        return;
+    /* clock for the momentum integration */
+    const nowT = performance.now();
+    const dtMs = tilt.lastT ? Math.min(nowT - tilt.lastT, 100) : 16;
+    tilt.lastT = nowT;
+
+    let askX = 0, askY = 0;
+    if (tilt.permitted && tilt.zeroBeta !== null) {
+        /* lean relative to the captured neutral, degrees */
+        const gx = tilt.lastGamma - tilt.zeroGamma;   /* +right */
+        const gy = tilt.lastBeta - tilt.zeroBeta;     /* +forward/down */
+        const mag = Math.hypot(gx, gy);
+        if (mag > TILT_DEAD_DEG) {
+            const frac = Math.min(1, (mag - TILT_DEAD_DEG) / (FULL_TILT_DEG - TILT_DEAD_DEG)) * TILT_MAX;
+            askX = (gx / mag) * frac;
+            askY = (gy / mag) * frac;
+        }
     }
-    /* lean relative to the captured neutral, degrees */
-    const gx = tilt.lastGamma - tilt.zeroGamma;   /* +right */
-    const gy = tilt.lastBeta - tilt.zeroBeta;     /* +forward/down */
-    const mag = Math.hypot(gx, gy);
-    if (mag <= TILT_DEAD_DEG) {
-        tilt.vector = { x: 0, y: 0 };
-        return;
+    /* momentum: velocity spools toward the ask — the input is heard
+       instantly, the mass answers at its own weight. Level means the
+       ask is zero and the creature coasts gently to rest. */
+    const k = 1 - Math.exp(-dtMs / MOMENTUM_TAU_MS);
+    tilt.vel.x += (askX - tilt.vel.x) * k;
+    tilt.vel.y += (askY - tilt.vel.y) * k;
+    if (Math.hypot(tilt.vel.x, tilt.vel.y) < 0.004 && askX === 0 && askY === 0) {
+        tilt.vel.x = 0; tilt.vel.y = 0;   /* full rest — no endless creep */
     }
-    const frac = Math.min(1, (mag - TILT_DEAD_DEG) / (FULL_TILT_DEG - TILT_DEAD_DEG)) * TILT_MAX;
-    tilt.vector = { x: (gx / mag) * frac, y: (gy / mag) * frac };
+    tilt.vector = { x: tilt.vel.x, y: tilt.vel.y };
 }
 
 /* the mandatory confirmation: iOS requires a user gesture before the

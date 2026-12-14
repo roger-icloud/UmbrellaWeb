@@ -31,9 +31,7 @@
     /* the workbench piece (Roger 2026-12-12): the innocent ancestor,
        on the snake menu only — not advertised on the index tiles
        while the rebuild grows out of it */
-    { label: 'Simple snake', href: 'simple-snake.html' },
-    { label: 'Touch snake', href: 'touch-snake.html' },  /* ring-around-head audition (Roger 2026-12-12) — sibling experiment, integration later */
-    { label: 'Gyro snake', href: 'gyro-snake.html' },  /* tilt-only sibling audition (Roger 2026-12-12) */
+    { label: 'Snake', href: 'snake.html' },  /* the merged snake (2026-12-14): one core, three input modes — touch, tilt, stick — switched on the page; the three sibling files remain as uncontaminated references */
     { type: 'sep' },
     ...(standalone || !fsCapable ? [] : [{ label: 'Fullscreen', action: 'fullscreen' }]),
     { label: 'Feedback', href: 'feedback.html' },

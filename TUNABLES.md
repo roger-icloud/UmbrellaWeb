@@ -509,3 +509,18 @@ pick-up), then mirrors 1:1, and while the finger is down the doughnut
 ring is drawn around the head (TOUCH_RING = 0.95 head-diameters, thin
 white stroke — a coin the finger pushes from beneath). The head is
 never under the fingertip by design of the lift, not by a dead zone.
+
+### The merged snake (2026-12-14, snake.html v2026-12-14.4)
+
+The three sibling auditions are one page: snake.html (the redirect stub
+is retired — old tilt's redirect target no longer earns the canonical
+name). One shared game core; three small input modules — touch (the
+spawn drag with doughnut), tilt (momentum, portrait-only, gate),
+stick (the joystick) — switched by three small mode chips on the page,
+the choice persisted per device. Keyboard always live for desktop
+testing. The rotate overlay belongs to tilt mode alone; touch and
+stick stay dual-orientation. The menu carries one Snake entry; the
+three sibling files remain in place as uncontaminated references but
+leave the menu. Verified: modes switch live, each input drives, board
+touch is inert outside touch mode, overlay logic per mode per
+orientation.

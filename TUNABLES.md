@@ -467,3 +467,24 @@ right). Gyro reads device axes: correct in portrait, rotated in
 landscape, honestly documented. Revisit only with authoritative
 per-device documentation or a physical test matrix — poor value until
 then. Touch and joystick keep dual orientation (no axes involved).
+
+## Batch — 2026-12-14 (Roger's haul)
+
+- Gyro snake is portrait-declared again: the polite rotate overlay
+  pauses play in handheld landscape, same mechanism as the old tilt
+  snake. Landscape gyro remains parked (see 2026-12-13 entry).
+- Landscape layout (simple + touch): board keeps its PORTRAIT
+  dimensions and proportions; chips array down the LHS in a compact
+  column, joystick fixed RHS, reset shrunk small on the LHS (Roger's
+  sketch, implemented as specified).
+- Touch ring: TOUCH_DEAD_FRAC 0.07 → 0.091 (+30%) so the finger parks
+  clear of the head on small screens; drawn as a true RING (annulus
+  band) — inside it the head does not participate in steering.
+- Head size: snakeRadius now equals ballRadius everywhere — one circle
+  size for the whole snake (Roger). Side effect: collection slightly
+  more forgiving since both radii sum into the catch distance.
+- Hints: the instant orange highlight is GONE. The active ball wears
+  no marker until hintDelayMs (4000) passes without collection, then a
+  quiet silver-grey halo — the family's hint register. Tunable on the
+  game object. Common code note: identical logic in all three sibling
+  files until the integration consolidation.

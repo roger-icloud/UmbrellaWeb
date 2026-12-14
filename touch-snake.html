@@ -87,19 +87,39 @@ h1 {
 
 
 body.landscape .container {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    column-gap: 18px;
+    flex-direction: column;
 }
-body.landscape h1,
+/* Roger's landscape arrangement (2026-12-14): the table chips array
+   down the LEFT of the board, the joystick stands on its right, and
+   the reset shrinks to a small control beneath the chips */
 body.landscape .table-row {
-    flex-basis: 100%;
-    text-align: center;
-    justify-content: center;
+    position: fixed;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-60%);
+    flex-direction: column;
+    gap: 5px;
 }
-body.landscape h1 { margin: 4px 0 2px; font-size: 20px; }
+body.landscape .table-chip {
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+}
+body.landscape h1 {
+    position: fixed;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    font-size: 17px;
+}
+body.landscape .reset-button {
+    position: fixed;
+    left: 10px;
+    bottom: 12px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
 body.landscape .completion-message { flex-basis: 100%; margin: 4px 0; }
 
 .completion-message {
@@ -171,6 +191,7 @@ class GameModel {
         this.balls = [];
         this.tailSegments = [];
         this.nextNumber = 1;
+        this.nextActiveAt = performance.now();
         this.isComplete = false;
         
         /* scaling law (Roger 2026-12-12): all sizes are specified at a
@@ -192,6 +213,12 @@ class GameModel {
         this.headHistory = [];
         this.segmentSpacing = 50;
         this.minimumHistoryDistance = 2;
+        /* the hint is earned by waiting, not given (Roger 2026-12-14):
+           the active ball wears no marker at all until HINT_DELAY_MS
+           has passed without collection — then a quiet silver-grey
+           halo, the family's hint register, never the loud orange */
+        this.hintDelayMs = 4000;
+        this.nextActiveAt = 0;
     }
     
     configureBoard(size) {
@@ -212,7 +239,7 @@ class GameModel {
         }
         this.scale = size.width / this.referenceBoard;
         const k = this.scale * this.sizeKnob;
-        this.snakeRadius = 18 * k;
+        this.snakeRadius = 28.8 * k;  /* head matches the balls (Roger 2026-12-14) — one circle size for all of the snake */
         this.ballRadius = 28.8 * k;  /* +20% diameter (Roger 2026-12-12): legibility on phones; revert to 24 if crowding returns */
         this.segmentSpacing = 50 * this.scale;
         this.collisionPadding = 6 * this.scale;
@@ -233,6 +260,7 @@ class GameModel {
             y: this.boardSize.height / 2
         };
         this.nextNumber = 1;
+        this.nextActiveAt = performance.now();
         this.isComplete = false;
         this.tailSegments = [];
         this.headHistory = [{ ...this.snakePosition }];
@@ -292,6 +320,7 @@ class GameModel {
             position: { ...ball.position }
         });
         this.nextNumber++;
+        this.nextActiveAt = performance.now();
         this.isComplete = this.nextNumber > this.targetBallCount;
         this.updateTailPositions();
     }
@@ -526,11 +555,14 @@ const frameInterval = 1000 / targetFPS;
 
 function resizeCanvas() {
     const container = document.querySelector('.game-container');
-    /* dual orientation (2026-12-13): as simple-snake — controls beside,
-       header only above */
+    /* dual orientation, Roger's layout (2026-12-14): in landscape the
+       board keeps its PORTRAIT dimensions and proportions — sized by
+       the device's shorter dimension — and the chrome rearranges
+       around it rather than shrinking it */
     const landscape = window.innerWidth > window.innerHeight && 'ontouchstart' in window;
-    const maxWidth = Math.min(window.innerWidth - (landscape ? 140 : 40), 600);
-    const maxHeight = Math.min(window.innerHeight - (landscape ? 170 : 210), 600);  /* no joystick below the board — touch happens ON it, so the board keeps the room */
+    const driver = landscape ? window.innerHeight : window.innerWidth;
+    const maxWidth = Math.min(driver - 40, 600);
+    const maxHeight = landscape ? maxWidth : Math.min(window.innerHeight - 210, 600);
     const size = Math.min(maxWidth, maxHeight);
     
     canvas.width = size;
@@ -545,10 +577,10 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-13.1';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-14.1';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
-const TOUCH_DEAD_FRAC = 0.07;
+const TOUCH_DEAD_FRAC = 0.091;   /* +30% (Roger 2026-12-14): small screens need the bigger quiet zone so the finger parks clear of the head */
 /* the puzzle-drag chase (Roger 2026-12-12): responsiveness means the
    head tracks the finger the way a spawned puzzle piece does — glued,
    not hurrying. The chase gain closes any gap in about GLUE_MS;
@@ -652,10 +684,14 @@ function combineMovementVectors() {
 function drawTouchRing() {
     if (game.boardSize.width <= 0) return;
     const dead = TOUCH_DEAD_FRAC * game.boardSize.width;
+    /* a ring, not a circle (Roger 2026-12-14): the annulus band marks
+       the quiet zone's edge — inside it the head rests unseen by the
+       steering, outside it the finger works */
+    const band = game.snakeRadius * 0.9;
     ctx.beginPath();
-    ctx.arc(game.snakePosition.x, game.snakePosition.y, dead, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(120, 120, 120, 0.35)';
-    ctx.lineWidth = 1.5;
+    ctx.arc(game.snakePosition.x, game.snakePosition.y, dead + band / 2, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(120, 120, 120, 0.28)';
+    ctx.lineWidth = band;
     ctx.stroke();
     if (touch.active) {
         ctx.beginPath();
@@ -667,11 +703,22 @@ function drawTouchRing() {
 
 function drawBall(ball) {
     const isActive = ball.ordinal === game.nextNumber;
+    const hintDue = isActive && performance.now() - game.nextActiveAt > game.hintDelayMs;
+    
+    /* the hint halo — silver-grey, the family's quiet register — only
+       after the wait, never before */
+    if (hintDue) {
+        ctx.beginPath();
+        ctx.arc(ball.position.x, ball.position.y, game.ballRadius + 5 * game.scale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(150, 155, 160, 0.85)';
+        ctx.lineWidth = 4 * game.scale;
+        ctx.stroke();
+    }
     
     // Ball circle
     ctx.beginPath();
     ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
-    ctx.fillStyle = isActive ? '#ff9500' : 'rgba(0, 122, 255, 0.45)';
+    ctx.fillStyle = 'rgba(0, 122, 255, 0.45)';
     ctx.fill();
     
     // White border

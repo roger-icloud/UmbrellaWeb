@@ -86,21 +86,11 @@ h1 {
 
 
 
-body.landscape .container {
-    flex-direction: row;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    column-gap: 18px;
+.rotate-overlay.show {
+    display: flex;
 }
-body.landscape h1,
-body.landscape .table-row {
-    flex-basis: 100%;
-    text-align: center;
-    justify-content: center;
-}
-body.landscape h1 { margin: 4px 0 2px; font-size: 20px; }
-body.landscape .completion-message { flex-basis: 100%; margin: 4px 0; }
+
+.completion-message { flex-basis: 100%; margin: 4px 0; }
 
 .completion-message {
     font-size: 24px;
@@ -170,6 +160,7 @@ body.landscape .completion-message { flex-basis: 100%; margin: 4px 0; }
             Complete!
         </div>
         <button id="resetButton" class="reset-button">Reset Game</button>
+        <div class="rotate-overlay" id="rotateOverlay">Turn upright to play</div>
 
         <div id="tiltGate" class="tilt-gate">
             <button class="reset-button" onclick="enableTilt()">Enable tilt steering</button>
@@ -184,6 +175,7 @@ class GameModel {
         this.balls = [];
         this.tailSegments = [];
         this.nextNumber = 1;
+        this.nextActiveAt = performance.now();
         this.isComplete = false;
         
         /* scaling law (Roger 2026-12-12): all sizes are specified at a
@@ -205,6 +197,12 @@ class GameModel {
         this.headHistory = [];
         this.segmentSpacing = 50;
         this.minimumHistoryDistance = 2;
+        /* the hint is earned by waiting, not given (Roger 2026-12-14):
+           the active ball wears no marker at all until HINT_DELAY_MS
+           has passed without collection — then a quiet silver-grey
+           halo, the family's hint register, never the loud orange */
+        this.hintDelayMs = 4000;
+        this.nextActiveAt = 0;
     }
     
     configureBoard(size) {
@@ -225,7 +223,7 @@ class GameModel {
         }
         this.scale = size.width / this.referenceBoard;
         const k = this.scale * this.sizeKnob;
-        this.snakeRadius = 18 * k;
+        this.snakeRadius = 28.8 * k;  /* head matches the balls (Roger 2026-12-14) — one circle size for all of the snake */
         this.ballRadius = 28.8 * k;  /* +20% diameter (Roger 2026-12-12): legibility on phones; revert to 24 if crowding returns */
         this.segmentSpacing = 50 * this.scale;
         this.collisionPadding = 6 * this.scale;
@@ -246,6 +244,7 @@ class GameModel {
             y: this.boardSize.height / 2
         };
         this.nextNumber = 1;
+        this.nextActiveAt = performance.now();
         this.isComplete = false;
         this.tailSegments = [];
         this.headHistory = [{ ...this.snakePosition }];
@@ -305,6 +304,7 @@ class GameModel {
             position: { ...ball.position }
         });
         this.nextNumber++;
+        this.nextActiveAt = performance.now();
         this.isComplete = this.nextNumber > this.targetBallCount;
         this.updateTailPositions();
     }
@@ -539,17 +539,15 @@ const frameInterval = 1000 / targetFPS;
 
 function resizeCanvas() {
     const container = document.querySelector('.game-container');
-    /* dual orientation (2026-12-13): as simple-snake — controls beside,
-       header only above */
-    const landscape = window.innerWidth > window.innerHeight && 'ontouchstart' in window;
-    const maxWidth = Math.min(window.innerWidth - (landscape ? 140 : 40), 600);
-    const maxHeight = Math.min(window.innerHeight - (landscape ? 170 : 210), 600);  /* no joystick below the board — touch happens ON it, so the board keeps the room */
+    /* portrait-declared (2026-12-14): landscape tilt is the parked
+       problem — the overlay asks for upright rather than re-fitting */
+    const maxWidth = Math.min(window.innerWidth - 40, 600);
+    const maxHeight = Math.min(window.innerHeight - 210, 600);  /* no joystick below the board — touch happens ON it, so the board keeps the room */
     const size = Math.min(maxWidth, maxHeight);
     
     canvas.width = size;
     canvas.height = size;
     
-    document.body.classList.toggle('landscape', landscape);
     game.configureBoard({ width: size, height: size });
 }
 
@@ -559,7 +557,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-13.4';
+const VERSION = '2026-12-14.1';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;
@@ -683,11 +681,22 @@ function enableTilt() {
 
 function drawBall(ball) {
     const isActive = ball.ordinal === game.nextNumber;
+    const hintDue = isActive && performance.now() - game.nextActiveAt > game.hintDelayMs;
+    
+    /* the hint halo — silver-grey, the family's quiet register — only
+       after the wait, never before */
+    if (hintDue) {
+        ctx.beginPath();
+        ctx.arc(ball.position.x, ball.position.y, game.ballRadius + 5 * game.scale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(150, 155, 160, 0.85)';
+        ctx.lineWidth = 4 * game.scale;
+        ctx.stroke();
+    }
     
     // Ball circle
     ctx.beginPath();
     ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
-    ctx.fillStyle = isActive ? '#ff9500' : 'rgba(0, 122, 255, 0.45)';
+    ctx.fillStyle = 'rgba(0, 122, 255, 0.45)';
     ctx.fill();
     
     // White border
@@ -771,12 +780,23 @@ function render() {
     drawSnake();
 }
 
+/* orientation rule: gyro is portrait-only until the landscape axis
+   problem is properly solved (parked 2026-12-13) */
+function orientationPaused() {
+    const handheld = 'ontouchstart' in window;
+    const paused = handheld && window.innerWidth > window.innerHeight;
+    document.getElementById('rotateOverlay').classList.toggle('show', paused);
+    return paused;
+}
+
 function gameLoop(currentTime) {
     const deltaTime = (currentTime - lastTime) / 1000;
     lastTime = currentTime;
     
-    const movementVector = combineMovementVectors();
-    game.update(movementVector, deltaTime);
+    if (!orientationPaused()) {
+        const movementVector = combineMovementVectors();
+        game.update(movementVector, deltaTime);
+    }
     
     render();
     

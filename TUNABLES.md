@@ -488,3 +488,15 @@ then. Touch and joystick keep dual orientation (no axes involved).
   quiet silver-grey halo — the family's hint register. Tunable on the
   game object. Common code note: identical logic in all three sibling
   files until the integration consolidation.
+
+### Touch steering — the spawn drag (2026-12-14, v2026-12-14.2)
+
+Touch is now the puzzle spawn piece's own physics: the head mirrors
+the finger exactly 1:1 from the grab point — the finger-to-head offset
+at touchdown persists through the drag, so a finger parked beside the
+head never covers it. No ring, no chase, no dead zone; the annulus
+experiment is retired (Roger: the ring differed from his intention —
+the spawn drag was always the intention). Finger smoothing
+(TOUCH_TAU_MS 40) retained — it smooths the input samples, never the
+snake. Verified: drags mirror to the pixel, re-grab re-anchors, zero
+drift on straight lines.

@@ -577,7 +577,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-14.2';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-14.3';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -588,6 +588,11 @@ document.getElementById('versionTag').textContent = VERSION;
    the FINGER position — never the snake — bridges the samples. Time constant
    ~40ms: invisible as lag, visible as calm. */
 const TOUCH_TAU_MS = 40;   /* time constant — frame-rate independent (the 0.4/frame version was not, which mattered exactly where jerkiness lived) */
+const TOUCH_LIFT = 1.0;     /* head-diameters the head rides above the
+   finger while dragged — the puzzle grammar (Roger 2026-12-14): a coin
+   the finger pushes from beneath, never hidden under it */
+const TOUCH_RING = 0.95;    /* the doughnut ring radius, head-diameters —
+   drawn while the finger is down, exactly as the puzzle draws it */
 
 const touch = {
     active: false,
@@ -652,13 +657,14 @@ function updateTouchVector() {
     touch.sx += (touch.x - touch.sx) * lerp;
     touch.sy += (touch.y - touch.sy) * lerp;
     /* the spawn drag (Roger 2026-12-14): the head mirrors the finger's
-       movement exactly, 1:1 from the grab — the offset between finger
-       and head at touchdown persists, so a finger parked BESIDE the
-       head never covers it. No ring, no chase — the puzzle piece's
-       own physics. The vector is whatever carries the head to its
-       mirrored position this frame. */
+       movement exactly, 1:1 from the grab, and rides one head-diameter
+       ABOVE the finger like the puzzle's dragged piece — a coin the
+       finger pushes from beneath, its doughnut ring drawn while held.
+       The vector is whatever carries the head to its mirrored position
+       this frame. */
+    const lift = game.snakeRadius * 2 * TOUCH_LIFT;
     const wantX = touch.headX + (touch.sx - touch.grabX);
-    const wantY = touch.headY + (touch.sy - touch.grabY);
+    const wantY = touch.headY + (touch.sy - touch.grabY) - lift;
     const dtSec = Math.max(dtMs / 1000, 0.001);
     touch.vector = {
         x: (wantX - game.snakePosition.x) / (game.movementSpeed * dtSec),
@@ -760,6 +766,16 @@ function drawSnake() {
     ctx.stroke();
 }
 
+function drawTouchDoughnut() {
+    if (!touch.active || game.boardSize.width <= 0) return;
+    ctx.beginPath();
+    ctx.arc(game.snakePosition.x, game.snakePosition.y,
+            game.snakeRadius * 2 * TOUCH_RING, 0, Math.PI * 2);
+    ctx.lineWidth = 2.5 * game.scale * game.sizeKnob;
+    ctx.strokeStyle = 'rgba(255,255,255,.55)';
+    ctx.stroke();
+}
+
 function render() {
     // Clear canvas
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -776,6 +792,7 @@ function render() {
     
     // Draw snake
     drawSnake();
+    drawTouchDoughnut();
 }
 
 function gameLoop(currentTime) {

@@ -500,3 +500,12 @@ the spawn drag was always the intention). Finger smoothing
 (TOUCH_TAU_MS 40) retained — it smooths the input samples, never the
 snake. Verified: drags mirror to the pixel, re-grab re-anchors, zero
 drift on straight lines.
+
+### Touch — the puzzle doughnut (2026-12-14, v2026-12-14.3)
+
+The drag is now the puzzle spawn's grammar exactly: on grab the head
+lifts one head-diameter above the finger (TOUCH_LIFT = 1.0 — the
+pick-up), then mirrors 1:1, and while the finger is down the doughnut
+ring is drawn around the head (TOUCH_RING = 0.95 head-diameters, thin
+white stroke — a coin the finger pushes from beneath). The head is
+never under the fingertip by design of the lift, not by a dead zone.

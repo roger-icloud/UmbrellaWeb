@@ -86,6 +86,20 @@ h1 {
 
 
 
+.rotate-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #101418;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 22px;
+    font-weight: 600;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
 .rotate-overlay.show {
     display: flex;
 }
@@ -557,7 +571,7 @@ function resizeCanvas() {
    because that is naturally the playing position. Dead zone discards
    tremor; full speed at FULL_TILT_DEG. Portrait assumed (rotation is
    a deferred family problem). */
-const VERSION = '2026-12-14.1';
+const VERSION = '2026-12-14.2';
 document.getElementById('versionTag').textContent = VERSION;
 
 const TILT_DEAD_DEG = 4;

@@ -580,6 +580,9 @@ joystick's 120px appetite. Touch and tilt unaffected everywhere.
 
 ### Tilt ball — rail retired, gentle spawn, light palette (2026-12-15)
 
+FIX same hour: the feed defaulted to tap-to-release on the rail it
+no longer has — balls never came. Feed is now always automatic.
+
 Roger's simplification pass, ahead of any big change: (1) the rack
 rail below the table is retired — the table takes the full height;
 (2) balls materialise ON the table one at a time, puzzle-fashion —

@@ -366,7 +366,9 @@
     /* touch to release: no ball feeds by itself — the child picks
        one from the rack, which asks them to choose rather than tap
        idly. 'auto' is the old self-feeding rack. ?feed=auto */
-    const RACK_FEED = qs.get('feed') === 'auto' ? 'auto' : 'touch';
+    const RACK_FEED = 'auto';   /* always automatic (2026-12-15): the
+        rail it once tapped on is retired — there is nothing left to
+        tap, the balls simply come */
     const RACK_BREATHE = 0.04;   // waiting rack's faint swell (0 = still)
     const HOLE_GLIDE = 1.2;      // s for holes to slide to a new row between rounds
 

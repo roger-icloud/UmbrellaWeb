@@ -869,14 +869,18 @@ const frameInterval = 1000 / targetFPS;
 
 function resizeCanvas() {
     const container = document.querySelector('.game-container');
+    /* measure the VISUAL viewport where offered — innerWidth/innerHeight
+       lie mid-rotation on iOS (the small-board weed, 2026-12-15) */
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
     /* dual orientation, Roger's layout (2026-12-14): in landscape the
        board keeps its PORTRAIT dimensions and proportions — sized by
        the device's shorter dimension — and the chrome rearranges
        around it rather than shrinking it */
-    const landscape = window.innerWidth > window.innerHeight && 'ontouchstart' in window;
-    const driver = landscape ? window.innerHeight : window.innerWidth;
+    const landscape = vw > vh && 'ontouchstart' in window;
+    const driver = landscape ? vh : vw;
     const maxWidth = Math.min(driver - 40, 600);
-    const maxHeight = landscape ? maxWidth : Math.min(window.innerHeight - 210, 600);
+    const maxHeight = landscape ? maxWidth : Math.min(vh - 210, 600);
     const size = Math.min(maxWidth, maxHeight);
     
     canvas.width = size;
@@ -891,7 +895,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-14.4';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-15.1';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -1321,7 +1325,23 @@ const origUpdate = game.update.bind(game);
 game.update = (v, dt) => { origUpdate(v, dt); refreshChips(); };
 
 // Initialize
-window.addEventListener('resize', resizeCanvas);
+/* rotation on iOS reports transitional dimensions at the instant of
+   the event — the resize that matters is the one AFTER the flip has
+   settled. Re-measure on a short ladder: immediate, then twice more
+   as the viewport finishes turning (2026-12-15 — Roger's small-board
+   weed: rotate to landscape in tilt, read the message, rotate back,
+   and the board kept the mid-flip size) */
+let resizeTimerA = 0, resizeTimerB = 0;
+function scheduleResize() {
+    resizeCanvas();
+    clearTimeout(resizeTimerA);
+    clearTimeout(resizeTimerB);
+    resizeTimerA = setTimeout(resizeCanvas, 150);
+    resizeTimerB = setTimeout(resizeCanvas, 450);
+}
+window.addEventListener('resize', scheduleResize);
+window.addEventListener('orientationchange', scheduleResize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
 resetButton.addEventListener('click', resetGame);
 refreshChips();
 

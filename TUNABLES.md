@@ -524,3 +524,13 @@ three sibling files remain in place as uncontaminated references but
 leave the menu. Verified: modes switch live, each input drives, board
 touch is inert outside touch mode, overlay logic per mode per
 orientation.
+
+### The small-board weed (2026-12-15, snake.html v2026-12-15.1)
+
+Rotating back from the tilt landscape overlay sometimes left the board
+sized for the mid-flip transition dimensions. Fix: measure
+visualViewport where offered (innerWidth/innerHeight lie mid-rotation
+on iOS) and re-measure on a settle ladder — immediate, +150ms, +450ms
+— on resize, orientationchange, and visualViewport resize. Resizing is
+idempotent so the ladder costs nothing. Verified in emulation; the
+true court is Roger's iPad rotation.

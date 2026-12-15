@@ -889,7 +889,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-15.2';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-15.3';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -997,10 +997,14 @@ const TILT_MAX = 0.9;
    the mass answers slowly. Tau is the creature's weight in ms. */
 const MOMENTUM_TAU_MS = 180;
 
+/* NEUTRAL IS HORIZONTAL (Roger 2026-12-15): zero lean means the device
+   physically level — flat, screen up, the tray-carrier's zero. Not
+   captured, not adapted: the medium does not adjust to the user.
+   Level is a fact about the world; the child who learns it here has
+   learned something true everywhere. */
 const tilt = {
     permitted: false,
     available: false,
-    zeroBeta: null, zeroGamma: null,
     vector: { x: 0, y: 0 },
     vel: { x: 0, y: 0 },
     lastT: 0,
@@ -1012,10 +1016,6 @@ function handleMotion(evt) {
     tilt.available = true;
     tilt.lastBeta = evt.beta;
     tilt.lastGamma = evt.gamma;
-    if (tilt.zeroBeta === null) {
-        tilt.zeroBeta = evt.beta;
-        tilt.zeroGamma = evt.gamma;
-    }
 }
 /* attached unconditionally at load: beta/gamma live on deviceorientation
    events — devicemotion carries acceleration, not lean angles (the
@@ -1037,15 +1037,15 @@ function updateTiltVector() {
     tilt.lastT = nowT;
 
     let askX = 0, askY = 0;
-    if (tilt.permitted && tilt.zeroBeta !== null) {
-        /* lean relative to the captured neutral, degrees — in DEVICE
+    if (tilt.permitted) {
+        /* lean relative to true horizontal, degrees — in DEVICE
            axes, which do not rotate with the screen. PARKED (2026-12-13):
            rotating these into screen axes for landscape play — some
            iPads report their NATURAL orientation as landscape, so the
            angle is unreliable even in portrait. Tilt mode is
            portrait-only until properly documented. */
-        const gx = tilt.lastGamma - tilt.zeroGamma;
-        const gy = tilt.lastBeta - tilt.zeroBeta;
+        const gx = tilt.lastGamma;
+        const gy = tilt.lastBeta;
         const mag = Math.hypot(gx, gy);
         if (mag > TILT_DEAD_DEG) {
             const frac = Math.min(1, (mag - TILT_DEAD_DEG) / (FULL_TILT_DEG - TILT_DEAD_DEG)) * TILT_MAX;

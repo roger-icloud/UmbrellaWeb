@@ -543,3 +543,16 @@ be chosen mid-round). The "Complete!" text is removed — the completion
 animation will speak for itself when it arrives. Height reserve
 shrinks 210 → 165, buying back board height exactly where Safari's
 chrome steals it.
+
+### NEUTRAL IS HORIZONTAL — a MAJOR behaviour change (2026-12-15, v2026-12-15.3)
+
+Tilt zero is no longer captured at grant time: zero lean now means the
+device physically level — flat, screen up, the tray-carrier's zero
+(Roger: "horizontal is horizontal... user will learn what level is,
+which is a useful skill in carrying a tray"; the medium does not
+adjust to the user). MAJOR CONSEQUENCE for play: resting play position
+now means holding the device noticeably forward-tilted to move down
+the board — dead-zone is 4°, full speed at 25° from TRUE LEVEL.
+Roger's capitals rule logged same day: major behaviour changes are to
+be flagged in CAPITALS because he is a self-confessed careless reader
+in a hurry.

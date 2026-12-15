@@ -556,3 +556,13 @@ the board — dead-zone is 4°, full speed at 25° from TRUE LEVEL.
 Roger's capitals rule logged same day: major behaviour changes are to
 be flagged in CAPITALS because he is a self-confessed careless reader
 in a hurry.
+
+### Measure the chrome, never guess it (2026-12-15, snake.html v2026-12-15.5)
+
+The fixed height reserve is gone: the board now measures what the
+chrome actually uses (everything above it, plus the mode row below)
+and takes what is honestly left — stable across devices and Safari's
+moods, no per-device tweaking (Roger's rule). Layout economies in the
+same pass: container gaps 16 → 10, padding 20 → 10, title 28 → 22px,
+chips 30 → 28px. Verified fits at iP8-with-Safari-bars height (555px)
+up to iPad Air. Floor of 200px board guards pathological cases.

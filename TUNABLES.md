@@ -566,3 +566,14 @@ moods, no per-device tweaking (Roger's rule). Layout economies in the
 same pass: container gaps 16 → 10, padding 20 → 10, title 28 → 22px,
 chips 30 → 28px. Verified fits at iP8-with-Safari-bars height (555px)
 up to iPad Air. Floor of 200px board guards pathological cases.
+
+### The board fits the furniture, whatever it is (2026-12-15, v2026-12-15.6)
+
+Measurement now covers everything below the board — joystick included —
+and mode switches re-trigger the fit (the joystick appearing after the
+measurement was the residual clip). Roger wins back space with his own
+suggestion: in stick mode the mode chips stack vertically beside the
+joystick instead of costing a row. Honest consequence: in stick mode
+on a Safari-dressed phone the board shrinks (283px at worst in
+emulation) rather than obscuring anything — the visible price of the
+joystick's 120px appetite. Touch and tilt unaffected everywhere.

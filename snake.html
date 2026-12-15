@@ -229,6 +229,22 @@ body.landscape .mode-row {
     transform: none;
 }
 
+/* stick mode portrait (Roger 2026-12-15): the mode chips stack
+   vertically beside the joystick rather than costing a row of their
+   own — the joystick is the tall furniture, the chips ride free */
+body.mode-stick .mode-row {
+    position: fixed;
+    right: 10px;
+    bottom: 10px;
+    flex-direction: column;
+    gap: 5px;
+    z-index: 5;
+}
+body.mode-stick .mode-chip {
+    padding: 4px 8px;
+    font-size: 11px;
+}
+
 /* ------- the tilt gate and the rotate overlay (tilt mode only) ------- */
 .tilt-gate {
     position: fixed;
@@ -878,15 +894,29 @@ function resizeCanvas() {
        demands vary by device, browser mood and scroll, so the board
        takes what is honestly left: everything above the board's home
        plus everything below it, measured live) */
-    let maxHeight;
-    if (landscape) {
-        maxHeight = maxWidth;
-    } else {
-        const gcTop = document.querySelector('.game-container').getBoundingClientRect().top;
-        const modeH = document.getElementById('modeRow').getBoundingClientRect().height || 30;
-        maxHeight = Math.min(vh - gcTop - modeH - 26, 600);   /* 26: gaps above and below the board */
+    /* measure everything, guess nothing (Roger 2026-12-15): lay out at
+       the width-driven size, then measure how far the furniture —
+       mode chips, joystick, whatever the mode carries — overflows the
+       viewport bottom, and shrink the board by exactly that. Nothing
+       is ever obscured, on any device, in any browser mood; and where
+       space is spare the board grows back. One pass converges because
+       the overflow is linear in the board size. */
+    let size = Math.min(maxWidth, 600);
+    if (!landscape) {
+        canvas.width = size;
+        canvas.height = size;
+        document.body.classList.remove('landscape');
+        const bottom = document.querySelector('.container').getBoundingClientRect().bottom
+            || document.getElementById('modeRow').getBoundingClientRect().bottom;
+        /* the joystick in stick mode may poke lower than the container —
+           measure the lowest furniture honestly */
+        const joyBottom = document.querySelector('.joystick-container').getBoundingClientRect().bottom;
+        const modeBottom = document.getElementById('modeRow').getBoundingClientRect().bottom;
+        const lowest = Math.max(bottom, joyBottom, modeBottom);
+        const over = lowest - (vh - 6);
+        size = size - Math.max(0, over);
     }
-    const size = Math.max(200, Math.min(maxWidth, maxHeight));
+    size = Math.max(200, Math.min(size, 600));
     
     canvas.width = size;
     canvas.height = size;
@@ -900,7 +930,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-15.5';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-15.6';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -1118,6 +1148,9 @@ function setMode(mode) {
     }
     const tag = document.getElementById('versionTag');
     if (mode !== 'tilt' && !tag.dataset.warnt) tag.textContent = VERSION;
+    /* the furniture changed — the fit must be re-measured */
+    if (typeof scheduleResize === 'function') scheduleResize();
+    else resizeCanvas();
 }
 document.querySelectorAll('.mode-chip').forEach(b => {
     b.addEventListener('click', () => setMode(b.dataset.mode));

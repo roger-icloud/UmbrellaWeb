@@ -298,10 +298,6 @@ body.landscape .mode-row {
             <canvas id="gameCanvas"></canvas>
         </div>
 
-        <div id="completionMessage" class="completion-message hidden">
-            Complete!
-        </div>
-        <button id="resetButton" class="reset-button">Reset Game</button>
         <div class="mode-row" id="modeRow">
             <button class="mode-chip" data-mode="touch">Touch</button>
             <button class="mode-chip" data-mode="tilt">Tilt</button>
@@ -859,8 +855,6 @@ const joystick = new JoystickController();
 // Canvas setup
 const canvas = document.getElementById('gameCanvas');
 const ctx = canvas.getContext('2d');
-const completionMessage = document.getElementById('completionMessage');
-const resetButton = document.getElementById('resetButton');
 
 // Game loop
 let lastTime = performance.now();
@@ -880,7 +874,7 @@ function resizeCanvas() {
     const landscape = vw > vh && 'ontouchstart' in window;
     const driver = landscape ? vh : vw;
     const maxWidth = Math.min(driver - 40, 600);
-    const maxHeight = landscape ? maxWidth : Math.min(vh - 210, 600);
+    const maxHeight = landscape ? maxWidth : Math.min(vh - 165, 600);
     const size = Math.min(maxWidth, maxHeight);
     
     canvas.width = size;
@@ -895,7 +889,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-15.1';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-15.2';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -1273,19 +1267,7 @@ function gameLoop(currentTime) {
     
     render();
     
-    // Update completion message
-    if (game.isComplete) {
-        completionMessage.classList.remove('hidden');
-    } else {
-        completionMessage.classList.add('hidden');
-    }
-    
     requestAnimationFrame(gameLoop);
-}
-
-function resetGame() {
-    game.reset();
-    completionMessage.classList.add('hidden');
 }
 
 // the table chips: choose between rounds — once a ball is collected
@@ -1305,6 +1287,13 @@ for (let t = 2; t <= 12; t++) {
     b.textContent = t;
     b.dataset.t = t;
     b.addEventListener('click', () => {
+        if (+b.dataset.t === game.table) {
+            /* re-tapping the active table restarts its round — the
+               reset button retired into this (Roger 2026-12-15) */
+            game.reset();
+            refreshChips();
+            return;
+        }
         if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
         game.setTable(t);
         refreshChips();
@@ -1342,7 +1331,6 @@ function scheduleResize() {
 window.addEventListener('resize', scheduleResize);
 window.addEventListener('orientationchange', scheduleResize);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
-resetButton.addEventListener('click', resetGame);
 refreshChips();
 
 // Start

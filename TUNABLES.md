@@ -534,3 +534,12 @@ on iOS) and re-measure on a settle ladder — immediate, +150ms, +450ms
 — on resize, orientationchange, and visualViewport resize. Resizing is
 idempotent so the ladder costs nothing. Verified in emulation; the
 true court is Roger's iPad rotation.
+
+### Reset retires into the chips (2026-12-15, snake.html v2026-12-15.2)
+
+Reset Game button removed — re-tapping the ACTIVE table chip restarts
+its round (the family lock is untouched: a DIFFERENT table still can't
+be chosen mid-round). The "Complete!" text is removed — the completion
+animation will speak for itself when it arrives. Height reserve
+shrinks 210 → 165, buying back board height exactly where Safari's
+chrome steals it.

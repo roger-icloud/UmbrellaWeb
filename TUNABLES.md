@@ -577,3 +577,19 @@ joystick instead of costing a row. Honest consequence: in stick mode
 on a Safari-dressed phone the board shrinks (283px at worst in
 emulation) rather than obscuring anything — the visible price of the
 joystick's 120px appetite. Touch and tilt unaffected everywhere.
+
+### Tilt ball — rail retired, gentle spawn, light palette (2026-12-15)
+
+Roger's simplification pass, ahead of any big change: (1) the rack
+rail below the table is retired — the table takes the full height;
+(2) balls materialise ON the table one at a time, puzzle-fashion —
+the deal-fade pop is the entrance, the violent launch-arc gone;
+the spawn point picks a spot clear of every mouth; (3) the palette
+goes light (#f5f5f5 family). Dealing logic, stages, "?",
+encore, gulp — all unchanged; heads-swallowing stays (Roger likes
+it: "a bit set theory, no worse for that"). HONEST LEDGER: the
+rack's pick-and-swap machinery (tap a waiting ball, exchange it
+mid-play) is now unreachable — the code lies dormant behind the
+simplification, not deleted, pending the verdict on whether
+choosing ball order was gameplay or clutter. Dead-zone note for
+snake confirmed same morning: rest is within 4° of TRUE level.

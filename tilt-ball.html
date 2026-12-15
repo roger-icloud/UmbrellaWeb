@@ -10,7 +10,7 @@
     content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <meta name="theme-color" content="#101418">
+  <meta name="theme-color" content="#f5f5f5">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <title>Tilt Ball — Any Number of Times</title>
@@ -21,7 +21,7 @@
       padding: 0;
       height: 100%;
       overflow: hidden;
-      background: #101418;
+      background: #f5f5f5;
       touch-action: none;
       -webkit-user-select: none;
       user-select: none;
@@ -41,8 +41,8 @@
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      background: rgba(10, 14, 18, .85);
-      color: #cfd8e0;
+      background: rgba(245, 245, 245, .93);
+      color: #333;
       z-index: 10;
       text-align: center;
       padding: 24px;
@@ -60,7 +60,7 @@
 
     #overlay .sub {
       font-size: 13px;
-      color: #8a97a3;
+      color: #778;
       margin-top: 14px;
       max-width: 340px;
     }
@@ -72,8 +72,8 @@
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      background: rgba(10, 14, 18, .85);
-      color: #cfd8e0;
+      background: rgba(245, 245, 245, .93);
+      color: #333;
       z-index: 9;
       text-align: center;
       padding: 24px;
@@ -81,7 +81,7 @@
 
     #rotOverlay .sub {
       font-size: 13px;
-      color: #8a97a3;
+      color: #778;
       margin-top: 14px;
       max-width: 340px;
     }
@@ -95,7 +95,7 @@
       align-items: center;
       justify-content: center;
       font-size: 15px;
-      color: #cfd8e0;
+      color: #333;
       opacity: 0;
       pointer-events: none;
       transition: opacity .45s;
@@ -113,9 +113,9 @@
       font-size: 15px;
       font-family: inherit;
       border-radius: 10px;
-      border: 1px solid #3a4a58;
-      background: rgba(30, 42, 54, .9);
-      color: #cfd8e0;
+      border: 1px solid #bbc;
+      background: rgba(255, 255, 255, .92);
+      color: #333;
     }
 
     #doneBar button.quiet {
@@ -446,7 +446,9 @@
     /* the table sits above the rack rail — holes and walls use the
        play height, the strip below belongs to the waiting balls.
        (a function declaration so the early resize() call sees it) */
-    function playH() { return Hd - RACK_H; }
+    function playH() { return Hd; }   /* the rail is retired
+        (2026-12-15): balls spawn on the table one at a time, puzzle
+        fashion, and the strip below belongs to the gameboard again */
 
     /* rails lay each row out centred on the table, so any count
        reads symmetric; positions refresh on resize (Wd/Hd change) */
@@ -670,17 +672,33 @@
       cleanSinks = 0;
     }
 
-    /* rack ball idx slides onto the table and goes live */
+    /* the spawn point — somewhere clear of every mouth (Roger
+       2026-12-15: the rail is gone; the ball materialises on the
+       table puzzle-fashion, never hurled) */
+    function spawnPoint() {
+      for (let tries = 0; tries < 40; tries++) {
+        const x = Wd / 2 + (Math.random() - 0.5) * Wd * 0.5;
+        const y = playH() * 0.58 + (Math.random() - 0.5) * playH() * 0.32;
+        let clear = true;
+        for (const h of activeHoles())
+          if (Math.hypot(x - holeX(h), y - holeY(h)) < HOLE_R * 3) { clear = false; break; }
+        if (clear) return { x, y };
+      }
+      return { x: Wd / 2, y: playH() * 0.62 };
+    }
+
+    /* rack ball idx materialises on the table and goes live — the
+       deal fade IS the entrance now (the violent launch-arc retired
+       with the rail, Roger 2026-12-15) */
     function launchBall(idx, now) {
-      const s = rackSlots()[idx];
       const it = rack.splice(idx, 1)[0];
-      flight = {
-        x0: s.x, y0: s.y,
-        x1: Wd / 2 + (Math.random() - 0.5) * Wd * 0.2,
-        y1: playH() - 70,
-        t0: now, dur: LAUNCH_SECS * 1000,
-        mode: 'launch', v: it.v, home: it.home
-      };
+      ballNum = it.v; ballHome = it.home;
+      const p = spawnPoint();
+      ball.x = p.x; ball.y = p.y; ball.vx = ball.vy = 0;
+      heading = -Math.PI / 2;
+      refused = false; sink = null;
+      ballTax = 1; slop = 0;
+      ballBorn = now;
       auto = null;
     }
 
@@ -1266,42 +1284,6 @@
 
       /* the table-rest warm glow is retired (Roger 2026-11-18):
          the round's pause is now silent — the holes just change. */
-
-      /* the rack — the round's waiting balls below the divider;
-         front of the queue carries a gentle "you're next" pulse */
-      const slots = rackSlots();
-      ctx.strokeStyle = 'rgba(120,150,175,.18)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.moveTo(0, playH()); ctx.lineTo(Wd, playH()); ctx.stroke();
-      for (let i = 0; i < slots.length; i++) {
-        const s = slots[i], it = rack[i];
-        const a = Math.min((now - rackBorn - i * 60) / 500, 1);
-        if (a <= 0) continue;
-        ctx.globalAlpha = a;
-        /* waiting for a choice: the whole rack breathes, a slow
-           wave along the rail */
-        const waiting = RACK_FEED === 'touch' && !ballNum && !flight;
-        const rr = RACK_R * (waiting
-          ? 1 + RACK_BREATHE * Math.sin(now / 650 - i * 0.6) : 1);
-        if (i === 0 && RACK_FEED === 'auto') {
-          const p = 0.5 + 0.5 * Math.sin(now / 420);
-          ctx.strokeStyle = `rgba(142,201,255,${0.25 + 0.2 * p})`;
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.arc(s.x, s.y, RACK_R + 4 + 2 * p, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.fillStyle = '#16324e';
-        ctx.beginPath(); ctx.arc(s.x, s.y, rr, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(120,150,175,.4)';
-        ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.arc(s.x, s.y, rr - 1, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = '#cfd8e0';
-        ctx.font = '700 ' + Math.round(rr * 0.95) +
-          'px Andika, -apple-system, system-ui, sans-serif';
-        ctx.fillText(String(it.v), s.x, s.y + 1);
-        ctx.globalAlpha = 1;
-      }
 
       /* a ball in flight — launch grows rack-size → live, return
          shrinks back to a slot */

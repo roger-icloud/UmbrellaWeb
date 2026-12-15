@@ -889,7 +889,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-15.3';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-15.4';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -995,7 +995,7 @@ const TILT_MAX = 0.9;
    with physical grace: velocity spools toward what the lean asks and
    coasts down on release. The input is still heard instantly; only
    the mass answers slowly. Tau is the creature's weight in ms. */
-const MOMENTUM_TAU_MS = 180;
+const MOMENTUM_TAU_MS = 153;   /* 180 less 15% — Roger's wrist asked for nimbler (2026-12-15); the creature's weight in ms, fully tunable */
 
 /* NEUTRAL IS HORIZONTAL (Roger 2026-12-15): zero lean means the device
    physically level — flat, screen up, the tray-carrier's zero. Not

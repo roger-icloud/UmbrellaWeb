@@ -47,3 +47,19 @@ the one progression a child builds evaporates at tab-close), and
 small furniture (persists, trivial). Any cross-screen awareness —
 "tilt snake aware of achievement elsewhere" — must draw on uw_guest,
 which means first wiring the games that don't yet write to it.
+
+## The standing principle (Roger, 2026-12-16 — verbatim)
+
+**"Punishment never, deprivation never, constructive support always."**
+
+The maxim the whole adaptive design answers to. Worked out in dialogue
+same day: the child's choice of table is sovereign — never refused,
+never locked; struggle is met by provision, never judgement — the deal
+adjusts within their choice (known facts first), hints unfold more
+generously on thin ice, the exit is always open and never shameful,
+and afterwards the offerings quietly favour the supporting facts.
+Silence is structural: the child only ever experiences being offered
+things they can succeed at. Evidence flows generously downward
+(mastery in one game can ease introductions elsewhere) and the record
+stays truthful (a hint-used round is not clear — bookkeeping honesty,
+not penalty).

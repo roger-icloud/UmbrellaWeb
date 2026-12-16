@@ -174,7 +174,10 @@
     const TURN_RESPOND = 6;   // /s proportional approach to target heading
     const TILT_DEAD = 0.4;    // gravity magnitude below which heading holds
     const FULL_TILT = 3.5;    // gravity magnitude giving full speed
-    const IDLE_DRIVE = 0.15;  // fraction of speed while level / holding
+    const IDLE_DRIVE = 0.05;  // fraction of speed while level / holding —
+        // Roger 2026-12-16: at 0.15 the resting ball wandered and bounced
+        // off the cushions perpetually, reading as urgency if not
+        // impatience; at a quiet roll it simply idles
     const TOUCH_FULL = 120;   // drag distance (design-px) giving full speed
     const AUTO_DRIVE = 1.0;   // top drive while homing on a tapped hole
     /* drive falls to IDLE_DRIVE on arrival — a floor above it left the

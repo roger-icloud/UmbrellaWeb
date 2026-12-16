@@ -8,6 +8,7 @@
 
     <title>Snake — Any Number of Times</title>
     <script src="gate.js?v=3"></script>
+    <script src="touchdrag.js?v=1"></script>
     <style>
 * {
     margin: 0;
@@ -947,12 +948,10 @@ const TOUCH_LIFT = 1.0;     /* head-diameters the head rides above the
 const TOUCH_RING = 0.95;    /* the doughnut ring radius, head-diameters —
    drawn while the finger is down, exactly as the puzzle draws it */
 
+/* the shared family grammar lives in touchdrag.js (Roger 2026-12-16);
+   the snake keeps only its own vector shell here */
 const touch = {
     active: false,
-    x: 0, y: 0,
-    sx: 0, sy: 0,
-    grabX: 0, grabY: 0,       /* where the finger landed */
-    headX: 0, headY: 0,       /* where the head was at that moment */
     vector: { x: 0, y: 0 }
 };
 
@@ -966,63 +965,42 @@ function boardPoint(evt) {
     };
 }
 
-function touchStart(evt) {
-    if (inputMode !== 'touch') return;
-    evt.preventDefault();
-    const p = boardPoint(evt.touches ? evt.touches[0] : evt);
-    touch.active = true;
-    touch.x = touch.sx = p.x;
-    touch.y = touch.sy = p.y;
-    touch.grabX = p.x;
-    touch.grabY = p.y;
-    touch.headX = game.snakePosition.x;
-    touch.headY = game.snakePosition.y;
-}
-function touchMove(evt) {
-    if (!touch.active) return;
-    evt.preventDefault();
-    const p = boardPoint(evt.touches ? evt.touches[0] : evt);
-    touch.x = p.x;
-    touch.y = p.y;
-}
-function touchEnd(evt) {
-    evt.preventDefault();
-    touch.active = false;
-    touch.vector = { x: 0, y: 0 };
-}
-
-canvas.addEventListener('touchstart', touchStart, { passive: false });
-canvas.addEventListener('touchmove', touchMove, { passive: false });
-canvas.addEventListener('touchend', touchEnd, { passive: false });
-canvas.addEventListener('touchcancel', touchEnd, { passive: false });
-canvas.addEventListener('mousedown', touchStart);
-document.addEventListener('mousemove', (e) => { if (touch.active) touchMove(e); });
-document.addEventListener('mouseup', touchEnd);
+const td = TouchDrag.attach(canvas, {
+    lift: TOUCH_LIFT,
+    ring: TOUCH_RING,
+    tauMs: TOUCH_TAU_MS,
+    objectDiameter: () => game.snakeRadius * 2,
+    ringWidth: () => 2.5 * game.scale * game.sizeKnob,
+    getPos: () => game.snakePosition,
+    enabled: () => inputMode === 'touch',
+    onGrab: () => {},
+    toBoard: (cx, cy) => {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: (cx - rect.left) * canvas.width / rect.width,
+            y: (cy - rect.top) * canvas.height / rect.height
+        };
+    }
+});
+/* the module's state mirrors onto the legacy shell — the head's grab
+   bookkeeping now lives entirely inside it */
+Object.defineProperty(touch, 'active', {
+    get: () => td.state.active
+});
 
 function updateTouchVector() {
     if (!touch.active || game.boardSize.width <= 0) {
         touch.vector = { x: 0, y: 0 };
         return;
     }
-    const now = performance.now();
-    const dtMs = touch.lastT ? Math.min(now - touch.lastT, 100) : 16;
-    touch.lastT = now;
-    const lerp = 1 - Math.exp(-dtMs / TOUCH_TAU_MS);
-    touch.sx += (touch.x - touch.sx) * lerp;
-    touch.sy += (touch.y - touch.sy) * lerp;
-    /* the spawn drag (Roger 2026-12-14): the head mirrors the finger's
-       movement exactly, 1:1 from the grab, and rides one head-diameter
-       ABOVE the finger like the puzzle's dragged piece — a coin the
-       finger pushes from beneath, its doughnut ring drawn while held.
-       The vector is whatever carries the head to its mirrored position
-       this frame. */
-    const lift = game.snakeRadius * 2 * TOUCH_LIFT;
-    const wantX = touch.headX + (touch.sx - touch.grabX);
-    const wantY = touch.headY + (touch.sy - touch.grabY) - lift;
-    const dtSec = Math.max(dtMs / 1000, 0.001);
+    const want = td.update(performance.now());
+    if (!want) { touch.vector = { x: 0, y: 0 }; return; }
+    /* the vector is whatever carries the head to its mirrored position
+       this frame — the grammar itself now lives in touchdrag.js */
+    const dtSec = Math.max(want.dtMs / 1000, 0.001);
     touch.vector = {
-        x: (wantX - game.snakePosition.x) / (game.movementSpeed * dtSec),
-        y: (wantY - game.snakePosition.y) / (game.movementSpeed * dtSec)
+        x: (want.x - game.snakePosition.x) / (game.movementSpeed * dtSec),
+        y: (want.y - game.snakePosition.y) / (game.movementSpeed * dtSec)
     };
 }
 
@@ -1272,13 +1250,8 @@ function drawSnake() {
 }
 
 function drawTouchDoughnut() {
-    if (inputMode !== 'touch' || !touch.active || game.boardSize.width <= 0) return;
-    ctx.beginPath();
-    ctx.arc(game.snakePosition.x, game.snakePosition.y,
-            game.snakeRadius * 2 * TOUCH_RING, 0, Math.PI * 2);
-    ctx.lineWidth = 2.5 * game.scale * game.sizeKnob;
-    ctx.strokeStyle = 'rgba(255,255,255,.55)';
-    ctx.stroke();
+    if (inputMode !== 'touch' || game.boardSize.width <= 0) return;
+    td.draw(ctx);
 }
 
 function render() {

@@ -625,3 +625,32 @@ is a DIFFERENT valid number — 6,9,16,91,66,99 qualify; 69 and 96
 rotate to themselves so carry no line; 49 is safe because no rotation
 of a 4 reads as a digit. Stroke kept light (Roger: "happy if
 underlining isn't too heavy").
+
+### touchdrag.js — the shared finger-drag grammar (2026-12-16)
+
+Roger: "is there a single function in a common file for this — if not
+I suggest it would be a good idea". There is now: touchdrag.js holds
+the whole family grammar — grab anywhere, object mirrored 1:1 from
+the grab and riding one diameter above the finger, the FINGER smoothed
+(tau 40ms) never the object, the doughnut ring riding with the carried
+object, tap-vs-drag discrimination. snake.html migrated onto it (pure
+refactor — the grammar was already exactly this; verified the head
+still carries 1:1). tilt-ball.html adopted it NEW: drag now CARRIES
+the ball rather than steering it — while carried the table's rules
+are suspended (no captures, no refusals); releasing inside a mouth
+is the dunk. Verified: ball carried 184px in test drag; tap-to-send
+intact.
+
+### Tilt ball — transformation collisions and orphans (2026-12-16)
+
+Roger spotted two consequences of the fed-creature rule. First: two
+mouths must never wear one number — morph targets are now early
+promotions along CURRICULUM_ORDER [2,10,3,5,4,6,8,9,7,13,11,12],
+and a stage arrival already worn is no arrival (the hole simply
+doesn't duplicate). Second, his stranded 8: the rack is dealt for
+the board as it WAS, so a transformation could orphan waiting balls
+— at stages without "?" a ball could have NOWHERE to go. Fixed by
+re-dealing orphans at the morph moment itself: the appetite-th
+deposit consumes the live ball, so only waiting balls can ever be
+orphaned, and each is swapped for a value the new board serves.
+Verified: 8 morphs in one test session, zero orphans.

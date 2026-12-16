@@ -226,6 +226,18 @@
        great snake faces, just touching at the fullest rows */
     const MOUTH_RY = HOLE_R * 0.68;  // an open mouth is wide, not tall
     const GULP_SECS = 1.3;    // mouth closes on a correct sink, reopens
+
+    /* hole retirement (Roger 2026-12-16 — the fed-creature rule):
+       a hole counts its successful deposits; at its appetite it is
+       FED — satisfied — and retires in honour, fading gently away.
+       Nothing is taken from the child: mastery itself changes the
+       board, and retirement is its own reward. Per-hole appetites:
+       the 2 is a glutton no meal satisfies quickly, since evenness
+       is visible at a glance and feeding it is no challenge. */
+    const HOLE_APPETITE = 3;      // deposits that retire an ordinary hole
+    const APPETITES = { 2: 5 };   // per-hole overrides; "?" never retires
+    const RETIRE_FADE = 1.6;      // s of gentle fading as it goes
+    const MIN_NUMBERED_HOLES = 2; // retirement may never strand the board
     const HEAD_STAG = FACE_R * 0.7;  /* Roger 2026-11-23: heads stagger
        vertically within a row so neighbouring faces don't overlap —
        the mouth moves with its head, so the aim stays honest */
@@ -574,7 +586,7 @@
 
     /* which holes would accept n — every hole is always open */
     function fitsSet(n) {
-      return activeHoles().filter(h => holeFits(h, n));
+      return activeHoles().filter(h => !h.retired && holeFits(h, n));
     }
 
     /* the values a hole will ever serve: its own multiples up to
@@ -1122,6 +1134,18 @@
           slop = 0;
           sunk.push({ v: ballNum, hole: sink.hole });
           hasTaken.add(sink.hole);
+          /* the fed count — a numbered hole that reaches its appetite
+             retires, provided the board keeps enough mouths to play */
+          const fh = sink.hole;
+          if (fh.v !== 0 && !fh.retired) {
+            fh.fed = (fh.fed || 0) + 1;
+            const appetite = APPETITES[fh.v] || HOLE_APPETITE;
+            const numbered = activeHoles().filter(h => h.v !== 0 && !h.retired);
+            if (fh.fed >= appetite && numbered.length > MIN_NUMBERED_HOLES) {
+              fh.retired = true;
+              fh.retireT = now;   /* fades out once the gulp has closed */
+            }
+          }
           if (SINK_GLINT)
             glints.push({ hole: sink.hole, at: now, s: TWINKLE_SECS, kind: 'spark' });
           const fs = fitsSet(ballNum).filter(h => h.v !== 0);
@@ -1133,6 +1157,7 @@
         }
       } else {
         for (const h of activeHoles()) {
+          if (h.retired) continue;
           if (auto && h !== auto.hole) continue;
           const dx = ball.x - holeX(h), dy = ball.y - holeY(h);
           const d = Math.hypot(dx, dy);
@@ -1181,7 +1206,16 @@
       for (const h of activeHoles()) {
         const appear = h.born === undefined ? 1
           : Math.min((now - h.born) / (HOLE_FADE * 1000), 1);
-        ctx.globalAlpha = appear;
+        /* a retired hole lingers through its last gulp, then fades
+           gently away — the satisfied creature going home */
+        let retireAlpha = 1;
+        if (h.retired) {
+          const since = (now - h.retireT) / 1000 - GULP_SECS;
+          if (since < 0) retireAlpha = 1;
+          else retireAlpha = Math.max(0, 1 - since / RETIRE_FADE);
+          if (retireAlpha <= 0) continue;
+        }
+        ctx.globalAlpha = appear * retireAlpha;
         const hx = holeX(h), hy = holeY(h);
         /* new arrivals — a soft neutral halo that holds until the
            hole takes its first ball: wordless "this one is new",

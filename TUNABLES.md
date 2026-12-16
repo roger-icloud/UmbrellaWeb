@@ -596,3 +596,17 @@ mid-play) is now unreachable — the code lies dormant behind the
 simplification, not deleted, pending the verdict on whether
 choosing ball order was gameplay or clutter. Dead-zone note for
 snake confirmed same morning: rest is within 4° of TRUE level.
+
+### Tilt ball — hole retirement, the fed-creature rule (2026-12-16)
+
+Roger's design: a hole counts successful deposits; at its appetite it
+is FED and retires in honour — the mouth's final gulp closes and the
+satisfied creature fades gently away. Tunables: HOLE_APPETITE 3
+default, APPETITES per-hole ({2:5} — the 2 is a glutton since
+evenness is no challenge), RETIRE_FADE 1.6s, MIN_NUMBERED_HOLES 2 —
+retirement may never strand the board. "?" never retires. Verified:
+2-hole retired at exactly 5 deposits, count accurate per hole, guard
+holds at the boundary. Guest-return (a retired hole revisiting for a
+limited period) is the deliberate second piece, unbuilt. Roger 2026-
+12-16 same day: idle ball now coasts to a genuine standstill —
+"no hand on the creature, no motion".

@@ -620,3 +620,8 @@ well"); the 6/9 inversion is solved by an underline painted beneath
 any numeral containing either digit, drawn in the print's own frame
 so it rolls with the spot and always marks the true bottom. Same
 line on the flat ?roll=0 face for consistency.
+Refined same day, twice: underline only when the 180°-rotated reading
+is a DIFFERENT valid number — 6,9,16,91,66,99 qualify; 69 and 96
+rotate to themselves so carry no line; 49 is safe because no rotation
+of a 4 reads as a digit. Stroke kept light (Roger: "happy if
+underlining isn't too heavy").

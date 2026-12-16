@@ -597,16 +597,18 @@ simplification, not deleted, pending the verdict on whether
 choosing ball order was gameplay or clutter. Dead-zone note for
 snake confirmed same morning: rest is within 4° of TRUE level.
 
-### Tilt ball — hole retirement, the fed-creature rule (2026-12-16)
+### Tilt ball — hole transformation, the fed-creature rule (2026-12-16)
 
-Roger's design: a hole counts successful deposits; at its appetite it
-is FED and retires in honour — the mouth's final gulp closes and the
-satisfied creature fades gently away. Tunables: HOLE_APPETITE 3
-default, APPETITES per-hole ({2:5} — the 2 is a glutton since
-evenness is no challenge), RETIRE_FADE 1.6s, MIN_NUMBERED_HOLES 2 —
-retirement may never strand the board. "?" never retires. Verified:
-2-hole retired at exactly 5 deposits, count accurate per hole, guard
-holds at the boundary. Guest-return (a retired hole revisiting for a
-limited period) is the deliberate second piece, unbuilt. Roger 2026-
-12-16 same day: idle ball now coasts to a genuine standstill —
-"no hand on the creature, no motion".
+Roger's design, corrected by him same day — "the number is retired,
+the head remains": a hole counts successful deposits; at its appetite
+it is FED, and the gulp swallowing the last deposit IS the change —
+the mouth closes on the meal and reopens wearing a NEW number (the
+first tables-order number not already on the board), the face colour
+crossfading to match. Head count never changes; nothing leaves the
+board. Tunables: HOLE_APPETITE 3 default, APPETITES per-hole
+({2:5} — the 2 is a glutton since evenness is no challenge),
+MORPH_XFADE 0.9s of colour crossfade. "?" never transforms. Hole
+membership became object-based (h.live) so a transformed hole keeps
+its seat whatever it wears. Verified: 2,10,3 → 5,10,3 in test, count
+unchanged, no errors. Roger 2026-12-16 same day: idle ball coasts
+to a genuine standstill — "no hand on the creature, no motion".

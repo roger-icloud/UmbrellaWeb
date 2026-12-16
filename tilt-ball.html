@@ -1082,8 +1082,16 @@
           heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
         }
         const spd = BALL_SPEED * Math.min(1 + stage * SPEED_STAGE, SPEED_CAP) * ballTax;
-        ball.vx = Math.cos(heading) * spd * drive;
-        ball.vy = Math.sin(heading) * spd * drive;
+        if (target === null) {
+          /* no hand on the creature: coast to a standstill (Roger
+             2026-12-16 — a resting ball should settle, not wander) */
+          const damp = Math.exp(-FRICTION * dt);
+          ball.vx *= damp; ball.vy *= damp;
+          if (Math.hypot(ball.vx, ball.vy) < 2) { ball.vx = 0; ball.vy = 0; }
+        } else {
+          ball.vx = Math.cos(heading) * spd * drive;
+          ball.vy = Math.sin(heading) * spd * drive;
+        }
       }
 
       const sp = Math.hypot(ball.vx, ball.vy);

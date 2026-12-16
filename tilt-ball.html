@@ -1461,6 +1461,15 @@
         const t = String(num), w = ctx.measureText(t).width;
         if (w > sr * 1.66) { const f = sr * 1.66 / w; ctx.scale(f, f); }
         ctx.fillText(t, 0, 1);
+        /* Roger 2026-12-16: a 6 rolled upside-down is a 9 — paint a
+           base-line beneath any numeral holding either digit, in the
+           print's own frame so it rolls with the spot and the true
+           bottom is always marked. The rolling stays; the line is
+           the discriminator */
+        if (/[69]/.test(t)) {
+          const lw = Math.min(w, sr * 1.66) * 0.9;
+          ctx.fillRect(-lw / 2, sr * 0.52, lw, sr * 0.12);
+        }
         ctx.restore();
       }
       /* the light stays put while the ball turns under it */
@@ -1487,6 +1496,11 @@
       ctx.fillStyle = '#fff';
       ctx.font = '700 ' + Math.round(r * 0.9) + 'px Andika, -apple-system, system-ui, sans-serif';
       ctx.fillText(String(num), x, y + 1);
+      const tt = String(num);
+      if (/[69]/.test(tt)) {
+        const lw = ctx.measureText(tt).width * 0.9;
+        ctx.fillRect(x - lw / 2, y + r * 0.42, lw, r * 0.09);
+      }
       ctx.globalAlpha = 1;
     }
 

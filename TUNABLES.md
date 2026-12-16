@@ -612,3 +612,11 @@ membership became object-based (h.live) so a transformed hole keeps
 its seat whatever it wears. Verified: 2,10,3 → 5,10,3 in test, count
 unchanged, no errors. Roger 2026-12-16 same day: idle ball coasts
 to a genuine standstill — "no hand on the creature, no motion".
+
+### Tilt ball — 6/9 base-line discriminator (2026-12-16)
+
+Roger: keep the rolling number exactly as is ("the 3D effect works
+well"); the 6/9 inversion is solved by an underline painted beneath
+any numeral containing either digit, drawn in the print's own frame
+so it rolls with the spot and always marks the true bottom. Same
+line on the flat ?roll=0 face for consistency.

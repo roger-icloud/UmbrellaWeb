@@ -45,6 +45,12 @@ const heads = [
     catch: [9, 15, 21] },
   { v: 4, x: 0.48, y: 0.68, hue: (4 * 31 + 200) % 360,
     catch: [8, 16, 20] },
+  /* Roger 2026-12-17: five sets in all — the 8 nests inside 4 inside 2,
+     and the 9's 36 answers to nearly everyone */
+  { v: 8, x: 0.16, y: 0.72, hue: (8 * 31 + 200) % 360,
+    catch: [24, 40] },
+  { v: 9, x: 0.82, y: 0.72, hue: (9 * 31 + 200) % 360,
+    catch: [27, 36] },
 ];
 for (const h of heads) {
   h.x *= W; h.y *= H;

@@ -113,7 +113,8 @@ function frame(now) {
     for (const b of h.balls) {
       let target = null, bestDepth = 0;
       let repel = null, worstDepth = 0;
-      const bx = h.x + b.hx, by = h.y + b.hy;
+      const bx = h.x + b.hx, by = h.y + b.hy;         // home position
+      const ax = bx + b.ox, ay = by + b.oy;           // ACTUAL position
       for (const o of heads) {
         if (o === h) continue;
         const L = lens(h, o);
@@ -122,26 +123,26 @@ function frame(now) {
         if (b.v % o.v === 0) {
           /* membership is arithmetic — the shared ground calls */
           if (depth > bestDepth) { bestDepth = depth; target = L; }
-        } else if (depth > worstDepth) {
+        } else {
           /* Roger 2026-12-17: a ball resting in the overlap without
-             belonging there is FALSE mathematics visually — non-members
-             are eased out of ground they don't share */
-          worstDepth = depth; repel = L;
+             belonging there is FALSE mathematics visually. The test is
+             the ball's HOME, not its wandering position: if home itself
+             lies in the shared ground, the ball is reseated to a stable
+             spot just outside the other circle — a fixed target, so
+             nothing oscillates */
+          const hd = Math.hypot(bx - o.x, by - o.y);
+          if (hd < R + 2 && depth > worstDepth) {
+            worstDepth = depth;
+            const ux = (bx - o.x) / (hd || 1), uy = (by - o.y) / (hd || 1);
+            repel = { x: o.x + ux * (R + 10) - bx, y: o.y + uy * (R + 10) - by };
+          }
         }
       }
       let tx = 0, ty = 0;
       if (target) {
         tx = target.x - bx; ty = target.y - by;
       } else if (repel) {
-        /* away from the lens centroid, far enough to clear the shared
-           ground — scaled by how deep the trespass runs */
-        const dx = bx - repel.x, dy = by - repel.y;
-        const d = Math.hypot(dx, dy) || 1;
-        const push = R * (0.35 + 0.55 * worstDepth);
-        /* only trespassers are pushed — a ball already outside the
-           lens on the far side is left at home */
-        const ballInLens = d < R * 0.9;
-        if (ballInLens) { tx = dx / d * push; ty = dy / d * push; }
+        tx = repel.x; ty = repel.y;
       }
       b.ox += (tx - b.ox) * ease;
       b.oy += (ty - b.oy) * ease;
@@ -162,34 +163,37 @@ function frame(now) {
   ctx.clearRect(0, 0, W, H);
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   for (const h of heads) {
-    /* the shell — translucent so overlap reads as colour mixing */
-    ctx.fillStyle = `hsla(${h.hue},58%,52%,0.13)`;
-    ctx.strokeStyle = `hsla(${h.hue},58%,42%,0.55)`;
-    ctx.lineWidth = 2;
+    /* the shell — strong enough tint that set identity reads at a
+       glance (Roger 2026-12-17), still translucent for overlap mixing */
+    ctx.fillStyle = `hsla(${h.hue},62%,55%,0.24)`;
+    ctx.strokeStyle = `hsla(${h.hue},58%,40%,0.75)`;
+    ctx.lineWidth = 2.4;
     ctx.beginPath(); ctx.arc(h.x, h.y, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    /* the faintest ghost of the face — the x-ray grammar */
-    ctx.fillStyle = 'rgba(20,16,10,0.12)';
-    for (const s of [-1, 1]) {
-      ctx.beginPath();
-      ctx.arc(h.x + s * R * 0.30, h.y - R * 0.35 - R * 0.4 * 0.4, R * 0.11, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.fillStyle = `hsla(${h.hue},58%,32%,0.7)`;
-    ctx.font = '700 30px Andika, -apple-system, sans-serif';
-    ctx.fillText(String(h.v), h.x, h.y - R * 0.62);
-    /* the catch */
+    /* the catch — balls subdued to quiet steel-blue so the SETS speak
+       first and the membership second */
     for (const b of h.balls) {
       const bx = h.x + b.hx + b.ox, by = h.y + b.hy + b.oy;
       const mr = 15;
       const g = ctx.createRadialGradient(bx - 5, by - 5, 3, bx, by, mr);
-      g.addColorStop(0, '#8ec9ff');
-      g.addColorStop(1, '#1660c8');
+      g.addColorStop(0, '#c3d6ea');
+      g.addColorStop(1, '#54779f');
       ctx.fillStyle = g;
       ctx.beginPath(); ctx.arc(bx, by, mr, 0, Math.PI * 2); ctx.fill();
       ctx.fillStyle = '#fff';
       ctx.font = '700 15px Andika, -apple-system, sans-serif';
       ctx.fillText(String(b.v), bx, by + 1);
     }
+  }
+  /* the set labels — drawn LAST, over everything, each on its quiet
+     halo: nothing ever covers the name of a set (Roger 2026-12-17) */
+  for (const h of heads) {
+    ctx.font = '700 30px Andika, -apple-system, sans-serif';
+    const lx = h.x, ly = h.y - R * 0.62;
+    ctx.lineWidth = 6;
+    ctx.strokeStyle = 'rgba(245,245,245,0.85)';
+    ctx.strokeText(String(h.v), lx, ly);
+    ctx.fillStyle = `hsla(${h.hue},64%,32%,0.95)`;
+    ctx.fillText(String(h.v), lx, ly);
   }
   requestAnimationFrame(frame);
 }

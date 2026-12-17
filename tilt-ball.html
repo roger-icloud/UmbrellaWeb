@@ -1182,7 +1182,13 @@
           const fh = sink.hole;
           if (fh.v !== 0) {
             fh.fed = (fh.fed || 0) + 1;
-            if (fh.fed >= (APPETITES[fh.v] || HOLE_APPETITE)) fh.morphPending = true;
+            /* transformation SHELVED (Roger 2026-12-17): a head retains
+               its number and its contents — integrity of the set matters
+               more than the metamorphosis theatre, now that the x-ray
+               makes the head a visible container. The count keeps
+               running (evidence costs nothing); the trigger is disarmed.
+               MORPH SHELVED — the trigger line was:
+               if (fh.fed >= (APPETITES[fh.v] || HOLE_APPETITE)) fh.morphPending = true; */
           }
           if (SINK_GLINT)
             glints.push({ hole: sink.hole, at: now, s: TWINKLE_SECS, kind: 'spark' });

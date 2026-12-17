@@ -668,3 +668,14 @@ vehicle"). This is deliberately the prelude grammar to the
 end-of-round circles idea (balls resting in per-mouth circles,
 overlap holding what shares both factors — the Venn piece, unbuilt).
 Verified: eye-tap opens, display-tap closes, catch renders.
+
+### Tilt ball — transformation SHELVED (2026-12-17)
+
+Roger, seeing the x-ray: "the changing of numbers idea gets shelved —
+a head retains its number and its contents; complexity increases with
+other heads appearing, so integrity is maintained." The appetite
+trigger is disarmed (the fed count keeps running — evidence costs
+nothing); CURRICULUM_ORDER morph machinery remains but inert. The
+orphan re-deal and no-duplicate guards are consequently unreachable
+in play. The x-ray's integrity is now inherent: a head's catch always
+belongs to its number, no filter needed.

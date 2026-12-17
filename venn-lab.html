@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Venn Lab — draggable set-heads prototype</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f5f5f5;
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; }
+  #note { position: fixed; left: 12px; bottom: 10px; color: #98a2ad;
+    font: 13px Andika, -apple-system, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="note">drag the heads together — watch what the shared numbers do</div>
+<script>
+/* venn-lab — a proving ground, not a product (Roger 2026-12-17):
+   the end-of-round intersection idea auditioned alone. Three heads,
+   ten balls already swallowed among them. Heads drag freely; when two
+   circles overlap, balls whose NUMBER belongs to both sets migrate to
+   the overlap — membership is decided by the number, never by which
+   head swallowed the ball. When overlap ends they drift home. The 4's
+   multiples all live inside the 2's — the containment case Roger is
+   excited by, free in the same arithmetic. */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, SCALE = 1;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  SCALE = dpr;
+}
+resize();
+addEventListener('resize', resize);
+
+const R = 86;               // head circle radius
+const heads = [
+  { v: 2, x: 0.30, y: 0.34, hue: (2 * 31 + 200) % 360,
+    catch: [10, 14, 22, 12] },
+  { v: 3, x: 0.68, y: 0.34, hue: (3 * 31 + 200) % 360,
+    catch: [9, 15, 21] },
+  { v: 4, x: 0.48, y: 0.68, hue: (4 * 31 + 200) % 360,
+    catch: [8, 16, 20] },
+];
+for (const h of heads) {
+  h.x *= W; h.y *= H;
+  h.balls = h.catch.map((v, i) => {
+    /* home slots on a ring inside the head */
+    const n = h.catch.length;
+    const ringR = n <= 1 ? 0 : R * 0.52;
+    const ang = -Math.PI / 2 + i * Math.PI * 2 / n;
+    return {
+      v: v, owner: h,
+      hx: Math.cos(ang) * ringR, hy: Math.sin(ang) * ringR,  // home, head-relative
+      ox: 0, oy: 0            // wander offset from home, eased
+    };
+  });
+}
+
+/* circle-circle lens: where two overlapping circles share their
+   ground. Containment answers the inner centre — the subset case. */
+function lens(a, b) {
+  const dx = b.x - a.x, dy = b.y - a.y;
+  const d = Math.hypot(dx, dy) || 0.001;
+  if (d >= R * 2) return null;                       // no overlap
+  if (d < 1) return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+  /* the radical line crossing point along the centre line */
+  const t = d / (2 * R);                             // equal radii
+  const mx = a.x + dx * 0.5, my = a.y + dy * 0.5;
+  return { x: mx, y: my, depth: 1 - t };
+}
+
+/* drag — direct glue, no lift: a head is a big transparent shell,
+   nothing hides under the finger */
+let drag = null;
+function pt(e) {
+  const t = e.touches && e.touches.length ? e.touches[0] : e;
+  return { x: t.clientX, y: t.clientY };
+}
+cv.addEventListener('pointerdown', (e) => {
+  const p = pt(e);
+  for (let i = heads.length - 1; i >= 0; i--) {
+    const h = heads[i];
+    if (Math.hypot(p.x - h.x, p.y - h.y) < R) {
+      drag = { h: h, dx: p.x - h.x, dy: p.y - h.y };
+      heads.splice(i, 1); heads.push(h);   // dragged head draws on top
+      break;
+    }
+  }
+});
+addEventListener('pointermove', (e) => {
+  if (!drag) return;
+  const p = pt(e);
+  drag.h.x = Math.max(R * 0.4, Math.min(W - R * 0.4, p.x - drag.dx));
+  drag.h.y = Math.max(R * 0.4, Math.min(H - R * 0.4, p.y - drag.dy));
+});
+addEventListener('pointerup', () => drag = null);
+addEventListener('pointercancel', () => drag = null);
+
+let lastT = performance.now();
+function frame(now) {
+  const dt = Math.min((now - lastT) / 1000, 0.05);
+  lastT = now;
+  const ease = 1 - Math.exp(-dt * 5.5);
+
+  /* magnetism: for each ball, find the strongest lens calling it —
+     overlap of its owner with another head whose set its number joins */
+  for (const h of heads) {
+    for (const b of h.balls) {
+      let target = null, bestDepth = 0;
+      for (const o of heads) {
+        if (o === h) continue;
+        if (b.v % o.v !== 0) continue;     // membership is arithmetic
+        const L = lens(h, o);
+        if (!L) continue;
+        const depth = L.depth || 0.5;
+        if (depth > bestDepth) { bestDepth = depth; target = L; }
+      }
+      /* the wander offset eases toward the lens (in owner-relative
+         terms) or home when nothing calls */
+      let tx = 0, ty = 0;
+      if (target) {
+        const bx = h.x + b.hx, by = h.y + b.hy;
+        tx = target.x - bx; ty = target.y - by;
+        /* cap the wander so the ball never strays beyond the lens pull */
+      }
+      b.ox += (tx - b.ox) * ease;
+      b.oy += (ty - b.oy) * ease;
+    }
+  }
+
+  /* draw */
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  for (const h of heads) {
+    /* the shell — translucent so overlap reads as colour mixing */
+    ctx.fillStyle = `hsla(${h.hue},58%,52%,0.13)`;
+    ctx.strokeStyle = `hsla(${h.hue},58%,42%,0.55)`;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(h.x, h.y, R, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    /* the faintest ghost of the face — the x-ray grammar */
+    ctx.fillStyle = 'rgba(20,16,10,0.12)';
+    for (const s of [-1, 1]) {
+      ctx.beginPath();
+      ctx.arc(h.x + s * R * 0.30, h.y - R * 0.35 - R * 0.4 * 0.4, R * 0.11, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = `hsla(${h.hue},58%,32%,0.7)`;
+    ctx.font = '700 30px Andika, -apple-system, sans-serif';
+    ctx.fillText(String(h.v), h.x, h.y - R * 0.62);
+    /* the catch */
+    for (const b of h.balls) {
+      const bx = h.x + b.hx + b.ox, by = h.y + b.hy + b.oy;
+      const mr = 15;
+      const g = ctx.createRadialGradient(bx - 5, by - 5, 3, bx, by, mr);
+      g.addColorStop(0, '#8ec9ff');
+      g.addColorStop(1, '#1660c8');
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(bx, by, mr, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 15px Andika, -apple-system, sans-serif';
+      ctx.fillText(String(b.v), bx, by + 1);
+    }
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

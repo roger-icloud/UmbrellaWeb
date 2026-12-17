@@ -654,3 +654,17 @@ re-dealing orphans at the morph moment itself: the appetite-th
 deposit consumes the live ball, so only waiting balls can ever be
 orphaned, and each is swapped for a value the new board serves.
 Verified: 8 morphs in one test session, zero orphans.
+
+### Tilt ball — the eye-tap x-ray (2026-12-17)
+
+Roger's reinforcement design, refined in conversation: tapping a
+creature's eye fades its face to a shell (alpha 0.16) and reveals
+what it has swallowed THIS ROUND inside the encompassing circle of
+its own head — small balls in a ring, each wearing its number. A tap
+on the open display closes it and returns to the game; an empty
+stomach shows the faintest shimmer, "empty is information too". The
+tongue variant is logged and parked ("whimsical but the wrong
+vehicle"). This is deliberately the prelude grammar to the
+end-of-round circles idea (balls resting in per-mouth circles,
+overlap holding what shares both factors — the Venn piece, unbuilt).
+Verified: eye-tap opens, display-tap closes, catch renders.

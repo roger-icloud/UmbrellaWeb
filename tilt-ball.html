@@ -749,7 +749,28 @@
 
     /* a tap (not a drag): rack ball first, then a hole sends the
        live ball, then bare table cancels a send */
+    /* the eye-tap x-ray (Roger 2026-12-17): tapping a creature's eye
+       fades its face to a shell and shows what it has swallowed this
+       round, inside the encompassing circle of its own head — the
+       prelude grammar to the end-of-round circles. A tap on the open
+       display returns to the game. The tongue variant is logged and
+       parked — whimsical but the wrong vehicle. */
     function handleTap(x, y, now) {
+      /* a tap on an open x-ray closes it and goes no further */
+      for (const h of activeHoles()) {
+        if (!h.xray) continue;
+        const hx = holeX(h), hy = holeY(h);
+        if (Math.hypot(x - hx, y - hy) < FACE_R * 1.4) { h.xray = false; return; }
+      }
+      /* a tap near either eye opens the x-ray */
+      for (const h of activeHoles()) {
+        const hx = holeX(h), hy = holeY(h);
+        const fcy = hy - FACE_R * 0.35;
+        for (const s2 of [-1, 1]) {
+          const ex = hx + s2 * FACE_R * 0.30, ey = fcy - FACE_R * 0.4;
+          if (Math.hypot(x - ex, y - ey) < 18) { h.xray = true; return; }
+        }
+      }
       const slots = rackSlots();
       for (let i = 0; i < slots.length; i++) {
         if (Math.hypot(x - slots[i].x, y - slots[i].y) < RACK_R + 10) {
@@ -1222,7 +1243,7 @@
       for (const h of activeHoles()) {
         const appear = h.born === undefined ? 1
           : Math.min((now - h.born) / (HOLE_FADE * 1000), 1);
-        ctx.globalAlpha = appear;
+        ctx.globalAlpha = appear * (h.xray ? 0.16 : 1);
         const hx = holeX(h), hy = holeY(h);
         /* new arrivals — a soft neutral halo that holds until the
            hole takes its first ball: wordless "this one is new",
@@ -1351,6 +1372,45 @@
           ' Andika, -apple-system, system-ui, sans-serif';
         ctx.fillText(h.label || String(h.v), hx, hy);
         ctx.globalAlpha = 1;
+
+        /* the x-ray reveal: the face has faded to a shell; what the
+           creature has swallowed THIS ROUND shows inside the circle of
+           its head — small balls in a ring, each wearing its number */
+        if (h.xray) {
+          const catchBalls = sunk.filter(b => b.hole === h);
+          const n = catchBalls.length;
+          /* the shell outline — the head as container, quiet but present */
+          ctx.strokeStyle = 'rgba(90,110,130,0.55)';
+          ctx.lineWidth = 1.6;
+          const fcy2 = hy - FACE_R * 0.35;   /* the head circle's true centre */
+          ctx.beginPath();
+          ctx.arc(hx, fcy2, FACE_R * 0.98, 0, Math.PI * 2);
+          ctx.stroke();
+          if (n) {
+            const ringR = FACE_R * (n <= 1 ? 0 : 0.52);
+            const mr = Math.min(13, n > 1 ? Math.max(8, ringR * Math.PI / n - 2) : 13);
+            for (let i = 0; i < n; i++) {
+              const ang = -Math.PI / 2 + i * Math.PI * 2 / n;
+              const bx = hx + Math.cos(ang) * ringR;
+              const by = fcy2 + Math.sin(ang) * ringR;
+              const bg = ctx.createRadialGradient(
+                bx - mr * 0.35, by - mr * 0.35, mr * 0.2, bx, by, mr);
+              bg.addColorStop(0, '#8ec9ff');
+              bg.addColorStop(1, '#1660c8');
+              ctx.fillStyle = bg;
+              ctx.beginPath(); ctx.arc(bx, by, mr, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#fff';
+              ctx.font = '700 ' + Math.round(mr * 0.95) +
+                'px Andika, -apple-system, system-ui, sans-serif';
+              ctx.fillText(String(catchBalls[i].v), bx, by + 1);
+            }
+          } else {
+            /* an empty stomach is information too — the faintest shimmer */
+            ctx.fillStyle = 'rgba(120,140,160,0.5)';
+            ctx.font = '600 11px Andika, -apple-system, system-ui, sans-serif';
+            ctx.fillText('· · ·', hx, hy);
+          }
+        }
       }
 
       /* glints — a brief sparkle on a hole, acknowledging a sink

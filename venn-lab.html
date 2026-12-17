@@ -107,10 +107,39 @@ addEventListener('pointermove', (e) => {
 addEventListener('pointerup', () => drag = null);
 addEventListener('pointercancel', () => drag = null);
 
+/* overlap resistance (Roger 2026-12-17 — the coinciding-circles fix):
+   sets overlap freely up to a point, then resist — like magnets
+   repelling. Beyond the limit a non-member ball would have no
+   inside-but-outside crescent to escape to, and the picture would
+   lie; the resistance is what keeps the arithmetic readable. The
+   dragged head wins; the other yields. SETS RESIST BEING CONFLATED —
+   itself a bit of silent mathematics. */
+const MIN_SEP = () => R * 0.85;   /* closest centres may approach —
+   overlap beyond this leaves no honest crescent */
+function resistOverlap() {
+  for (let i = 0; i < heads.length; i++) {
+    for (let j = i + 1; j < heads.length; j++) {
+      const a = heads[i], b = heads[j];
+      const dx = b.x - a.x, dy = b.y - a.y;
+      const d = Math.hypot(dx, dy);
+      const min = MIN_SEP();
+      if (d >= min || d === 0) continue;
+      const ux = dx / d, uy = dy / d;
+      const push = (min - d) * 0.5;      // soft correction, shared
+      const aFixed = drag && drag.h === a;
+      const bFixed = drag && drag.h === b;
+      if (aFixed && !bFixed) { b.x += ux * push * 2; b.y += uy * push * 2; }
+      else if (bFixed && !aFixed) { a.x -= ux * push * 2; a.y -= uy * push * 2; }
+      else { a.x -= ux * push; a.y -= uy * push; b.x += ux * push; b.y += uy * push; }
+    }
+  }
+}
+
 let lastT = performance.now();
 function frame(now) {
   const dt = Math.min((now - lastT) / 1000, 0.05);
   lastT = now;
+  resistOverlap();
   const ease = 1 - Math.exp(-dt * 5.5);
 
   /* magnetism: for each ball, find the strongest lens calling it —

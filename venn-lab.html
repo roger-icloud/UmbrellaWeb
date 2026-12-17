@@ -112,24 +112,48 @@ function frame(now) {
   for (const h of heads) {
     for (const b of h.balls) {
       let target = null, bestDepth = 0;
+      let repel = null, worstDepth = 0;
+      const bx = h.x + b.hx, by = h.y + b.hy;
       for (const o of heads) {
         if (o === h) continue;
-        if (b.v % o.v !== 0) continue;     // membership is arithmetic
         const L = lens(h, o);
         if (!L) continue;
         const depth = L.depth || 0.5;
-        if (depth > bestDepth) { bestDepth = depth; target = L; }
+        if (b.v % o.v === 0) {
+          /* membership is arithmetic — the shared ground calls */
+          if (depth > bestDepth) { bestDepth = depth; target = L; }
+        } else if (depth > worstDepth) {
+          /* Roger 2026-12-17: a ball resting in the overlap without
+             belonging there is FALSE mathematics visually — non-members
+             are eased out of ground they don't share */
+          worstDepth = depth; repel = L;
+        }
       }
-      /* the wander offset eases toward the lens (in owner-relative
-         terms) or home when nothing calls */
       let tx = 0, ty = 0;
       if (target) {
-        const bx = h.x + b.hx, by = h.y + b.hy;
         tx = target.x - bx; ty = target.y - by;
-        /* cap the wander so the ball never strays beyond the lens pull */
+      } else if (repel) {
+        /* away from the lens centroid, far enough to clear the shared
+           ground — scaled by how deep the trespass runs */
+        const dx = bx - repel.x, dy = by - repel.y;
+        const d = Math.hypot(dx, dy) || 1;
+        const push = R * (0.35 + 0.55 * worstDepth);
+        /* only trespassers are pushed — a ball already outside the
+           lens on the far side is left at home */
+        const ballInLens = d < R * 0.9;
+        if (ballInLens) { tx = dx / d * push; ty = dy / d * push; }
       }
       b.ox += (tx - b.ox) * ease;
       b.oy += (ty - b.oy) * ease;
+      /* however hard the push or pull, a ball never leaves its own
+         head's circle — sorted within the set, never flung out of it */
+      const wx = b.hx + b.ox, wy = b.hy + b.oy;
+      const wd = Math.hypot(wx, wy);
+      const wmax = R - 20;
+      if (wd > wmax) {
+        b.ox = wx / wd * wmax - b.hx;
+        b.oy = wy / wd * wmax - b.hy;
+      }
     }
   }
 

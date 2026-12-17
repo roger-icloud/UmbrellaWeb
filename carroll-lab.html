@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Carroll Lab — Dodgson squares for factor sets</title>
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #f5f5f5;
+    touch-action: none; user-select: none; -webkit-user-select: none; }
+  canvas { display: block; }
+  #note { position: fixed; left: 12px; bottom: 10px; color: #98a2ad;
+    font: 13px Andika, -apple-system, sans-serif; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<div id="note">Dodgson's squares — containment on the left, the biliteral grid on the right</div>
+<script>
+/* carroll-lab — the squares audition (Roger 2026-12-17: "is it time to
+   consider the use of squares to represent sets as Lewis Carroll
+   (Dodgson) did?"). Two Dodgson grammars side by side:
+     LEFT — nested squares for the containment chain: inside the 4-square
+       IS being a multiple of 4; the 8-square nests inside it; no overlap
+       mechanics needed because nesting IS the mathematics.
+     RIGHT — the biliteral diagram: two attributes (multiple of 2? of 3?)
+       quarter the universe into its four honest cells — both, each alone,
+       neither.
+   Static first audition: the question is whether the notation READS,
+   before any interaction is invented for it. */
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, SCALE = 1;
+function resize() {
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth; H = window.innerHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  cv.style.width = W + 'px'; cv.style.height = H + 'px';
+  SCALE = dpr;
+}
+resize();
+addEventListener('resize', resize);
+
+const hueOf = v => (v * 31 + 200) % 360;
+
+function ball(x, y, v, subdued) {
+  const mr = 15;
+  const g = ctx.createRadialGradient(x - 5, y - 5, 3, x, y, mr);
+  g.addColorStop(0, '#c3d6ea');
+  g.addColorStop(1, '#54779f');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, mr, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = '700 15px Andika, -apple-system, sans-serif';
+  ctx.fillText(String(v), x, y + 1);
+}
+function setLabel(x, y, v) {
+  ctx.font = '700 26px Andika, -apple-system, sans-serif';
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = 'rgba(245,245,245,0.85)';
+  ctx.strokeText(String(v), x, y);
+  ctx.fillStyle = `hsla(${hueOf(v)},64%,32%,0.95)`;
+  ctx.fillText(String(v), x, y);
+}
+function square(cx, cy, half, v, fillA) {
+  ctx.fillStyle = `hsla(${hueOf(v)},62%,55%,${fillA})`;
+  ctx.strokeStyle = `hsla(${hueOf(v)},58%,40%,0.8)`;
+  ctx.lineWidth = 2.4;
+  ctx.beginPath();
+  ctx.rect(cx - half, cy - half, half * 2, half * 2);
+  ctx.fill(); ctx.stroke();
+}
+
+function frame() {
+  ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+
+  const portrait = H >= W;
+  /* panel centres: side by side on wide screens, stacked on phones */
+  const L = portrait ? { x: W / 2, y: H * 0.27 } : { x: W * 0.27, y: H / 2 };
+  const Rp = portrait ? { x: W / 2, y: H * 0.75 } : { x: W * 0.73, y: H / 2 };
+  const unit = Math.min(portrait ? W * 0.44 : W * 0.2, H * 0.24);
+
+  /* ---- LEFT: the nested containment chain — 8 inside 4 inside 2 ---- */
+  const h1 = unit, h2 = unit * 0.68, h3 = unit * 0.38;
+  square(L.x, L.y, h1, 2, 0.16);
+  square(L.x, L.y, h2, 4, 0.20);
+  square(L.x, L.y, h3, 8, 0.26);
+  /* set labels ride the top edge of their own square */
+  setLabel(L.x, L.y - h1 + 15, 2);
+  setLabel(L.x, L.y - h2 + 15, 4);
+  setLabel(L.x, L.y - h3 + 15, 8);
+  /* innermost — multiples of 8 */
+  ball(L.x - h3 * 0.45, L.y + h3 * 0.30, 8);
+  ball(L.x + h3 * 0.45, L.y + h3 * 0.30, 16);
+  ball(L.x - h3 * 0.45, L.y - h3 * 0.08, 24);
+  ball(L.x + h3 * 0.45, L.y - h3 * 0.08, 40);
+  /* the 4-ring — multiples of 4 not of 8, in the corners of the band
+     where no boundary line is near */
+  const r4 = (h2 + h3) / 2 + 6;
+  ball(L.x - r4, L.y - r4 * 0.42, 12);
+  ball(L.x + r4, L.y - r4 * 0.42, 20);
+  ball(L.x - r4, L.y + r4, 36);
+  ball(L.x + r4, L.y + r4, 28);
+  /* the 2-ring — even numbers no deeper, again at the corners */
+  const r2 = (h1 + h2) / 2 + 4;
+  ball(L.x - r2, L.y - r2 * 0.55, 10);
+  ball(L.x + r2, L.y - r2 * 0.55, 14);
+  ball(L.x - r2, L.y + r2, 22);
+  ball(L.x + r2, L.y + r2, 26);
+  /* the universe's odd strangers live in the biliteral's neither cell —
+     no need to crowd this panel with them */
+
+  /* ---- RIGHT: the biliteral grid — 2 across, 3 down ---- */
+  const g2 = unit * 0.92;        // quadrant half-size
+  /* the four cells, tinted by membership: both = the hues mixed */
+  /* the four quadrants, each tinted by what membership means there */
+  const quads = [
+    { qx: -1, qy: -1, fill: `hsla(${hueOf(2)},62%,55%,0.20)` },   // top-left: 2 not 3
+    { qx: 1, qy: -1, fill: `hsla(${hueOf(3)},62%,55%,0.20)` },    // top-right: 3 not 2
+    { qx: -1, qy: 1, fill: 'hsla(210,20%,72%,0.14)' },            // bottom-left: neither
+    { qx: 1, qy: 1, fill: `hsla(${hueOf(6)},62%,55%,0.30)` },     // bottom-right: both
+  ];
+  for (const q of quads) {
+    ctx.fillStyle = q.fill;
+    ctx.strokeStyle = 'hsla(220,20%,45%,0.5)';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.rect(Rp.x + (q.qx < 0 ? -g2 : 0), Rp.y + (q.qy < 0 ? -g2 : 0), g2, g2);
+    ctx.fill(); ctx.stroke();
+  }
+  /* axis labels: the attributes, Carroll-style, riding the margins */
+  setLabel(Rp.x - g2 / 2, Rp.y - g2 - 16, 2);
+  setLabel(Rp.x - g2 - 16, Rp.y + g2 / 2, 3);
+  /* the balls, each in its one honest cell */
+  ball(Rp.x - g2 / 2 - 16, Rp.y - g2 / 2 - 10, 4);     // 2 not 3
+  ball(Rp.x - g2 / 2 + 16, Rp.y - g2 / 2 + 12, 10);    // 2 not 3
+  ball(Rp.x + g2 / 2 - 14, Rp.y - g2 / 2 - 10, 9);     // 3 not 2
+  ball(Rp.x + g2 / 2 + 14, Rp.y - g2 / 2 + 12, 15);    // 3 not 2
+  ball(Rp.x + g2 / 2 - 14, Rp.y + g2 / 2 - 10, 6);     // both
+  ball(Rp.x + g2 / 2 + 14, Rp.y + g2 / 2 + 12, 12);    // both
+  ball(Rp.x - g2 / 2, Rp.y + g2 / 2, 7);               // neither — alone and honest
+
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

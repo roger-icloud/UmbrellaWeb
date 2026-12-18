@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <title>Snake — Any Number of Times</title>
+    <script src="gate.js?v=3"></script>
+    <script src="progress.js?v=1"></script>
+    <script src="guest.js?v=7"></script>
+    <script src="touchdrag.js?v=1"></script>
+    <style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f5f5;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    overflow: hidden;
+    touch-action: none;
+}
+
+.container {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    max-width: 100%;
+}
+
+h1 {
+    font-size: 22px;
+    font-weight: bold;
+    color: #333;
+}
+
+.table-row {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: center;
+    max-width: 340px;
+}
+
+.table-chip {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    border: 2px solid rgba(128, 128, 128, 0.35);
+    background: #fff;
+    color: #555;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 0;
+}
+
+.table-chip.active {
+    background: rgba(52, 199, 89, 0.85);
+    border-color: rgba(52, 199, 89, 0.6);
+    color: white;
+}
+
+.game-container {
+    background: #e8e8e8;
+    border-radius: 24px;
+    border: 4px solid rgba(52, 199, 89, 0.6);
+    overflow: hidden;
+}
+
+#gameCanvas {
+    touch-action: none;
+    display: block;
+}
+
+
+
+
+
+
+
+body.landscape .container {
+    flex-direction: column;
+}
+/* Roger's landscape arrangement (2026-12-14): the table chips array
+   down the LEFT of the board, the joystick stands on its right, and
+   the reset shrinks to a small control beneath the chips */
+body.landscape .table-row {
+    position: fixed;
+    left: 10px;
+    top: 50%;
+    transform: translateY(-60%);
+    flex-direction: column;
+    gap: 5px;
+}
+body.landscape .table-chip {
+    width: 26px;
+    height: 26px;
+    font-size: 13px;
+}
+body.landscape h1 {
+    position: fixed;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    margin: 0;
+    font-size: 17px;
+}
+body.landscape .reset-button {
+    position: fixed;
+    left: 10px;
+    bottom: 12px;
+    padding: 6px 10px;
+    font-size: 12px;
+}
+body.landscape .completion-message { flex-basis: 100%; margin: 4px 0; }
+
+.completion-message {
+    font-size: 24px;
+    font-weight: 600;
+    color: #34c759;
+    margin: 8px 0;
+}
+
+.version-tag {
+    font-size: 12px;
+    font-weight: 400;
+    color: #999;
+    vertical-align: middle;
+}
+
+
+/* ------- the mode switcher: three small buttons, the input audition ------- */
+
+
+
+body.landscape body.landscape 
+/* ------- joystick (visible in stick mode only) ------- */
+.joystick-container {
+    display: none;
+    justify-content: center;
+    align-items: center;
+}
+body.tilt-absent .joystick-container {
+    display: flex;
+}
+
+.joystick {
+    position: relative;
+    width: 120px;
+    height: 120px;
+}
+
+.joystick-background {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    background: rgba(128, 128, 128, 0.5);
+    border-radius: 50%;
+    border: 2px solid rgba(128, 128, 128, 0.3);
+}
+
+.joystick-knob {
+    position: absolute;
+    width: 50px;
+    height: 50px;
+    background: linear-gradient(to bottom, #ff0000, #808080);
+    border-radius: 50%;
+    border: 2px solid white;
+    left: 50%;
+    top: 50%;
+    transform: translate(-50%, -50%);
+    cursor: grab;
+}
+
+.joystick-knob:active {
+    cursor: grabbing;
+}
+
+body.landscape .joystick-container {
+    position: fixed;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    margin: 0;
+}
+body.landscape 
+
+.rotate-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #101418;
+    color: rgba(255, 255, 255, 0.85);
+    font-size: 22px;
+    font-weight: 600;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.rotate-overlay.show {
+    display: flex;
+}
+
+.hidden {
+    display: none;
+}
+
+.reset-button {
+    padding: 12px 24px;
+    font-size: 16px;
+    font-weight: 600;
+    background: #007aff;
+    color: white;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.reset-button:hover {
+    background: #0056b3;
+}
+
+.reset-button:active {
+    background: #004494;
+}
+
+@media (max-width: 600px) {
+    h1 {
+        font-size: 22px;
+    }
+
+    
+    }
+    
+    #pauseBtn { position: fixed; right: 10px; bottom: 10px; width: 36px; height: 36px;
+      border-radius: 50%; border: 1px solid rgba(128,128,128,.5); background: rgba(128,128,128,.12);
+      color: inherit; font: 14px -apple-system, sans-serif; z-index: 45; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; opacity: .55; }
+    #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
+      align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
+    #pauseVeil.show { display: flex; }
+    #pauseVeil span { font: 600 18px Andika, -apple-system, sans-serif; opacity: .8;
+      background: rgba(20,24,28,.55); color: #fff; padding: 8px 22px; border-radius: 12px; }
+</style>
+</head>
+<body>
+  <button id="pauseBtn" aria-label="pause">❚❚</button>
+  <div id="pauseVeil"><span>paused</span></div>
+    <div class="container">
+        <h1>Snake <span class="version-tag" id="versionTag"></span></h1>
+        <div class="table-row" id="tableRow"></div>
+        <div class="game-container">
+            <canvas id="gameCanvas"></canvas>
+        </div>
+
+        <div class="joystick-container">
+            <div id="joystick" class="joystick">
+                <div class="joystick-background"></div>
+                <div class="joystick-knob"></div>
+            </div>
+        </div>
+        <div class="rotate-overlay" id="rotateOverlay">Turn upright to play</div>
+        <div id="tiltGate" class="tilt-gate hidden">
+            <button class="reset-button" onclick="enableTilt()">Tap to enable tilt</button>
+            <button class="reset-button" onclick="dismissTilt()"
+                style="opacity:.55;font-size:.85em;margin-top:6px">carry on without tilt</button>
+        </div>
+    </div>
+    <script>
+'use strict';
+class GameModel {
+    constructor() {
+        this.snakePosition = { x: 150, y: 150 };
+        this.table = 2;
+        this.balls = [];
+        this.tailSegments = [];
+        this.nextNumber = 1;
+        this.nextActiveAt = performance.now();
+        this.isComplete = false;
+        
+        /* scaling law (Roger 2026-12-12): all sizes are specified at a
+           600px reference board and scale proportionally with the real
+           board, so the game is the same density on phone and desktop —
+           smaller on a phone, never more crowded. Speed scales too:
+           constant in board-widths per second, not pixels.
+           ?size=N (audition knob) multiplies object sizes only. */
+        this.referenceBoard = 600;
+        this.scale = 1;
+        this.sizeKnob = 1;
+        this.snakeRadius = 18;
+        this.ballRadius = 24;
+        this.movementSpeed = 600;
+        this.collisionPadding = 6;
+        this.targetBallCount = 12;
+        
+        this.boardSize = { width: 0, height: 0 };
+        this.headHistory = [];
+        this.segmentSpacing = 50;
+        this.minimumHistoryDistance = 2;
+        /* the hint is earned by waiting, not given (Roger 2026-12-14):
+           the active ball wears no marker at all until HINT_DELAY_MS
+           has passed without collection — then a quiet silver-grey
+           halo, the family's hint register, never the loud orange */
+        this.hintDelayMs = 4000;
+        this.nextActiveAt = 0;
+    }
+    
+    configureBoard(size) {
+        if (size.width <= 0 || size.height <= 0) return;
+        
+        const oldSize = { ...this.boardSize };
+        this.boardSize = { ...size };
+        /* rotation/resizing is safe: everything is proportional to the
+           board, so positions rescale by the same ratio and the world
+           is genuinely unchanged — just bigger or smaller (2026-12-13) */
+        if (oldSize.width > 0 && size.width !== oldSize.width && this.balls.length) {
+            const r = size.width / oldSize.width;
+            const rs = p => ({ x: p.x * r, y: p.y * r });
+            this.snakePosition = rs(this.snakePosition);
+            this.headHistory = this.headHistory.map(rs);
+            this.balls.forEach(b => { b.position = rs(b.position); });
+            this.tailSegments.forEach(t => { t.position = rs(t.position); });
+        }
+        this.scale = size.width / this.referenceBoard;
+        const k = this.scale * this.sizeKnob;
+        this.snakeRadius = 28.8 * k;  /* head matches the balls (Roger 2026-12-14) — one circle size for all of the snake */
+        this.ballRadius = 28.8 * k;  /* +20% diameter (Roger 2026-12-12): legibility on phones; revert to 24 if crowding returns */
+        this.segmentSpacing = 50 * this.scale;
+        this.collisionPadding = 6 * this.scale;
+        this.movementSpeed = 600 * this.scale;
+        
+        if ((oldSize.width === 0 && oldSize.height === 0) || this.balls.length === 0) {
+            this.reset();
+        } else {
+            this.snakePosition = this.clamped(this.snakePosition);
+        }
+    }
+    
+    reset() {
+        if (this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
+        
+        this.snakePosition = {
+            x: this.boardSize.width / 2,
+            y: this.boardSize.height / 2
+        };
+        this.nextNumber = 1;
+        this.nextActiveAt = performance.now();
+        this.isComplete = false;
+        this._recorded = false;
+        this.tailSegments = [];
+        this.headHistory = [{ ...this.snakePosition }];
+        
+        /* tables, not counting — the prototype was always a tables
+           snake in intent (Roger 2026-12-12): the balls are this
+           table's multiples in order, ordinals 1..12 underneath */
+        const generatedBalls = [];
+        for (let ordinal = 1; ordinal <= this.targetBallCount; ordinal++) {
+            const position = this.randomBallPosition(generatedBalls.map(b => b.position));
+            generatedBalls.push({
+                id: `ball-${ordinal}`,
+                ordinal: ordinal,
+                number: ordinal * this.table,
+                position: position,
+                isCollected: false
+            });
+        }
+        this.balls = generatedBalls;
+    }
+    
+    update(movementVector, deltaTime) {
+        if (this.isComplete || this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
+        
+        const dx = movementVector.x * this.movementSpeed * deltaTime;
+        const dy = movementVector.y * this.movementSpeed * deltaTime;
+        const proposed = {
+            x: this.snakePosition.x + dx,
+            y: this.snakePosition.y + dy
+        };
+        this.snakePosition = this.clamped(proposed);
+        this.recordHeadPosition();
+        this.updateTailPositions();
+        this.collectIfNeeded();
+    }
+    
+    collectIfNeeded() {
+        const index = this.balls.findIndex(
+            ball => ball.ordinal === this.nextNumber && !ball.isCollected
+        );
+        
+        if (index === -1) return;
+        
+        const ball = this.balls[index];
+        const distance = Math.hypot(
+            this.snakePosition.x - ball.position.x,
+            this.snakePosition.y - ball.position.y
+        );
+        const collectionDistance = this.snakeRadius + this.ballRadius + this.collisionPadding;
+        
+        if (distance > collectionDistance) return;
+        
+        this.balls[index].isCollected = true;
+        this.tailSegments.push({
+            id: `segment-${ball.ordinal}`,
+            number: ball.number,
+            position: { ...ball.position }
+        });
+        this.nextNumber++;
+        this.nextActiveAt = performance.now();
+        this.isComplete = this.nextNumber > this.targetBallCount;
+        if (this.isComplete && !this._recorded) {
+            this._recorded = true;
+            /* the guest record (Roger 2026-12-18): a completed table is
+               a run. NOTE — the merged snake has no refusal mechanic
+               (wrong balls are inert scenery), so clear is structural
+               here: evidence of attendance, not discrimination.
+               No fluency facts — steering time is driving, not knowing */
+            if (window.UWG) UWG.run(this.table, { clear: true, game: 'snake' });
+            if (window.UW) UW.completed('snake', [this.table]);
+        }
+        this.updateTailPositions();
+    }
+    
+    recordHeadPosition() {
+        if (this.headHistory.length === 0) {
+            this.headHistory.push({ ...this.snakePosition });
+            return;
+        }
+        
+        const lastPosition = this.headHistory[this.headHistory.length - 1];
+        const distance = this.distanceBetween(lastPosition, this.snakePosition);
+        
+        if (distance < this.minimumHistoryDistance) return;
+        
+        this.headHistory.push({ ...this.snakePosition });
+        this.trimHeadHistory();
+    }
+    
+    updateTailPositions() {
+        if (this.headHistory.length === 0) return;
+        
+        for (let index = 0; index < this.tailSegments.length; index++) {
+            const distanceBehindHead = (index + 1) * this.segmentSpacing;
+            const position = this.historicalPosition(distanceBehindHead);
+            if (position) {
+                this.tailSegments[index].position = { ...position };
+            }
+        }
+    }
+    
+    historicalPosition(targetDistance) {
+        if (this.headHistory.length <= 1) return this.headHistory[0];
+        
+        let travelledDistance = 0;
+        
+        for (let index = this.headHistory.length - 1; index >= 1; index--) {
+            const current = this.headHistory[index];
+            const previous = this.headHistory[index - 1];
+            const segmentDistance = this.distanceBetween(current, previous);
+            
+            if (travelledDistance + segmentDistance >= targetDistance) {
+                const remainingDistance = targetDistance - travelledDistance;
+                const ratio = segmentDistance === 0 ? 0 : remainingDistance / segmentDistance;
+                return {
+                    x: current.x + (previous.x - current.x) * ratio,
+                    y: current.y + (previous.y - current.y) * ratio
+                };
+            }
+            
+            travelledDistance += segmentDistance;
+        }
+        
+        return this.headHistory[0];
+    }
+    
+    trimHeadHistory() {
+        const requiredDistance = Math.max(
+            this.tailSegments.length + 2,
+            this.targetBallCount + 2
+        ) * this.segmentSpacing;
+        
+        let travelledDistance = 0;
+        
+        if (this.headHistory.length <= 2) return;
+        
+        for (let index = this.headHistory.length - 1; index >= 1; index--) {
+            travelledDistance += this.distanceBetween(
+                this.headHistory[index],
+                this.headHistory[index - 1]
+            );
+            
+            if (travelledDistance > requiredDistance) {
+                this.headHistory = this.headHistory.slice(index - 1);
+                return;
+            }
+        }
+    }
+    
+    setTable(t) {
+        /* between games only — the family convention: a table is
+           chosen, then the round is played out under it */
+        this.table = Math.max(2, Math.min(12, t | 0));
+        this.reset();
+    }
+
+    clamped(position) {
+        return {
+            x: Math.min(
+                Math.max(position.x, this.snakeRadius),
+                Math.max(this.snakeRadius, this.boardSize.width - this.snakeRadius)
+            ),
+            y: Math.min(
+                Math.max(position.y, this.snakeRadius),
+                Math.max(this.snakeRadius, this.boardSize.height - this.snakeRadius)
+            )
+        };
+    }
+    
+    randomBallPosition(existingPositions) {
+        const margin = this.ballRadius + 16;
+        const minX = margin;
+        const maxX = Math.max(margin, this.boardSize.width - margin);
+        const minY = margin;
+        const maxY = Math.max(margin, this.boardSize.height - margin);
+        
+        for (let i = 0; i < 100; i++) {
+            const candidate = {
+                x: Math.random() * (maxX - minX) + minX,
+                y: Math.random() * (maxY - minY) + minY
+            };
+            
+            const isAwayFromSnake = this.distanceBetween(candidate, this.snakePosition) > this.ballRadius * 3;
+            const isAwayFromBalls = existingPositions.every(
+                pos => this.distanceBetween(candidate, pos) > this.ballRadius * 2.4
+            );
+            
+            if (isAwayFromSnake && isAwayFromBalls) {
+                return candidate;
+            }
+        }
+        
+        return {
+            x: Math.random() * (maxX - minX) + minX,
+            y: Math.random() * (maxY - minY) + minY
+        };
+    }
+    
+    distanceBetween(first, second) {
+        return Math.hypot(first.x - second.x, first.y - second.y);
+    }
+}
+
+
+
+
+class JoystickController {
+    constructor() {
+        this.movementVector = { x: 0, y: 0 };
+        this.isActive = false;
+        this.joystickPosition = { x: 60, y: 60 };
+        
+        /* geometry derives from the element's real size (the CSS shrinks
+           it on narrow screens; a finger does not scale, so the stick has
+           a floor, but the throw must match the visible circle) */
+        this.joystickRadius = 60;
+        this.knobRadius = 25;
+        this.maxDistance = 40;
+        
+        this.element = null;
+        this.knobElement = null;
+    }
+    
+    init(elementId) {
+        this.element = document.getElementById(elementId);
+        this.knobElement = this.element.querySelector('.joystick-knob');
+        
+        if (!this.element || !this.knobElement) {
+            console.error('Joystick elements not found');
+            return;
+        }
+        
+        this.setupTouchEvents();
+        this.setupMouseEvents();
+    }
+    
+    setupTouchEvents() {
+        this.element.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            this.handleTouch(e.touches[0]);
+        });
+        
+        this.element.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            this.handleDrag(e.touches[0]);
+        });
+        
+        this.element.addEventListener('touchend', (e) => {
+            e.preventDefault();
+            this.endTouch();
+        });
+        
+        this.element.addEventListener('touchcancel', (e) => {
+            e.preventDefault();
+            this.endTouch();
+        });
+    }
+    
+    setupMouseEvents() {
+        this.element.addEventListener('mousedown', (e) => {
+            e.preventDefault();
+            this.handleTouch(e);
+        });
+        
+        document.addEventListener('mousemove', (e) => {
+            if (this.isActive) {
+                e.preventDefault();
+                this.handleDrag(e);
+            }
+        });
+        
+        document.addEventListener('mouseup', (e) => {
+            if (this.isActive) {
+                e.preventDefault();
+                this.endTouch();
+            }
+        });
+    }
+    
+    handleTouch(event) {
+        const rect = this.element.getBoundingClientRect();
+        this.joystickRadius = rect.width / 2;
+        this.maxDistance = rect.width / 3;
+        const center = {
+            x: rect.width / 2,
+            y: rect.height / 2
+        };
+        
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        
+        const distance = Math.hypot(x - center.x, y - center.y);
+        
+        if (distance <= this.joystickRadius) {
+            this.isActive = true;
+            this.joystickPosition = { x, y };
+            
+            const deltaX = (x - center.x) / this.maxDistance;
+            const deltaY = (y - center.y) / this.maxDistance;
+            
+            const magnitude = Math.hypot(deltaX, deltaY);
+            const clampedMagnitude = Math.min(magnitude, 1.0);
+            
+            if (magnitude > 0) {
+                this.movementVector = {
+                    x: (deltaX / magnitude) * clampedMagnitude,
+                    y: (deltaY / magnitude) * clampedMagnitude
+                };
+            } else {
+                this.movementVector = { x: 0, y: 0 };
+            }
+            
+            this.updateKnobPosition();
+        }
+    }
+    
+    handleDrag(event) {
+        const rect = this.element.getBoundingClientRect();
+        this.joystickRadius = rect.width / 2;
+        this.maxDistance = rect.width / 3;
+        const center = {
+            x: rect.width / 2,
+            y: rect.height / 2
+        };
+        
+        const x = event.clientX - rect.left;
+        const y = event.clientY - rect.top;
+        
+        const deltaX = x - center.x;
+        const deltaY = y - center.y;
+        const distance = Math.hypot(deltaX, deltaY);
+        
+        this.isActive = true;
+        
+        if (distance <= this.maxDistance) {
+            this.joystickPosition = { x, y };
+        } else {
+            const angle = Math.atan2(deltaY, deltaX);
+            this.joystickPosition = {
+                x: center.x + Math.cos(angle) * this.maxDistance,
+                y: center.y + Math.sin(angle) * this.maxDistance
+            };
+        }
+        
+        const normalizedX = deltaX / this.maxDistance;
+        const normalizedY = deltaY / this.maxDistance;
+        const magnitude = Math.hypot(normalizedX, normalizedY);
+        const clampedMagnitude = Math.min(magnitude, 1.0);
+        
+        const maxSpeed = 0.6;
+        const speedMultiplier = clampedMagnitude * maxSpeed;
+        
+        if (magnitude > 0) {
+            this.movementVector = {
+                x: (normalizedX / magnitude) * speedMultiplier,
+                y: (normalizedY / magnitude) * speedMultiplier
+            };
+        } else {
+            this.movementVector = { x: 0, y: 0 };
+        }
+        
+        this.updateKnobPosition();
+    }
+    
+    endTouch() {
+        this.movementVector = { x: 0, y: 0 };
+        this.isActive = false;
+        const c = this.element ? this.element.getBoundingClientRect().width / 2 : 60;
+        this.joystickPosition = { x: c, y: c };
+        this.updateKnobPosition();
+    }
+    
+    updateKnobPosition() {
+        if (!this.knobElement) return;
+        
+        const c = this.element ? this.element.getBoundingClientRect().width / 2 : 60;
+        const offsetX = this.isActive ? this.joystickPosition.x - c : 0;
+        const offsetY = this.isActive ? this.joystickPosition.y - c : 0;
+        
+        this.knobElement.style.transform = `translate(calc(-50% + ${offsetX}px), calc(-50% + ${offsetY}px))`;
+    }
+}
+
+class KeyboardController {
+    constructor() {
+        this.movementVector = { x: 0, y: 0 };
+        this.isActive = false;
+        this.activeKeys = new Set();
+        
+        this.movementSpeed = 0.6;
+    }
+    
+    init() {
+        document.addEventListener('keydown', (e) => this.handleKeyPress(e));
+        document.addEventListener('keyup', (e) => this.handleKeyRelease(e));
+    }
+    
+    handleKeyPress(event) {
+        const key = this.getKeyString(event);
+        if (key) {
+            this.activeKeys.add(key);
+            this.updateMovementVector();
+        }
+    }
+    
+    handleKeyRelease(event) {
+        const key = this.getKeyString(event);
+        if (key) {
+            this.activeKeys.delete(key);
+            this.updateMovementVector();
+        }
+    }
+    
+    getKeyString(event) {
+        // Arrow keys
+        if (event.key === 'ArrowUp') return '↑';
+        if (event.key === 'ArrowDown') return '↓';
+        if (event.key === 'ArrowLeft') return '←';
+        if (event.key === 'ArrowRight') return '→';
+        
+        // WASD
+        if (event.key === 'w' || event.key === 'W') return '↑';
+        if (event.key === 's' || event.key === 'S') return '↓';
+        if (event.key === 'a' || event.key === 'A') return '←';
+        if (event.key === 'd' || event.key === 'D') return '→';
+        
+        // IJKL
+        if (event.key === 'i' || event.key === 'I') return '↑';
+        if (event.key === 'k' || event.key === 'K') return '↓';
+        if (event.key === 'j' || event.key === 'J') return '←';
+        if (event.key === 'l' || event.key === 'L') return '→';
+        
+        return null;
+    }
+    
+    updateMovementVector() {
+        if (this.activeKeys.size === 0) {
+            this.movementVector = { x: 0, y: 0 };
+            this.isActive = false;
+            return;
+        }
+        
+        this.isActive = true;
+        
+        let x = 0;
+        let y = 0;
+        
+        if (this.activeKeys.has('↑')) y -= 1;
+        if (this.activeKeys.has('↓')) y += 1;
+        if (this.activeKeys.has('←')) x -= 1;
+        if (this.activeKeys.has('→')) x += 1;
+        
+        // Normalize diagonal movement
+        const magnitude = Math.hypot(x, y);
+        if (magnitude > 0) {
+            x = (x / magnitude) * this.movementSpeed;
+            y = (y / magnitude) * this.movementSpeed;
+        }
+        
+        this.movementVector = { x, y };
+    }
+}
+
+
+// Initialize game
+const game = new GameModel();
+const keyboard = new KeyboardController();
+const joystick = new JoystickController();
+
+// Canvas setup
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Game loop
+let lastTime = performance.now();
+const targetFPS = 60;
+const frameInterval = 1000 / targetFPS;
+
+function resizeCanvas() {
+    const container = document.querySelector('.game-container');
+    /* measure the VISUAL viewport where offered — innerWidth/innerHeight
+       lie mid-rotation on iOS (the small-board weed, 2026-12-15) */
+    const vw = window.visualViewport ? window.visualViewport.width : window.innerWidth;
+    const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+    /* dual orientation, Roger's layout (2026-12-14): in landscape the
+       board keeps its PORTRAIT dimensions and proportions — sized by
+       the device's shorter dimension — and the chrome rearranges
+       around it rather than shrinking it */
+    const landscape = vw > vh && 'ontouchstart' in window;
+    const driver = landscape ? vh : vw;
+    const maxWidth = Math.min(driver - 40, 600);
+    /* measure the chrome, never guess it (Roger 2026-12-15 — Safari's
+       demands vary by device, browser mood and scroll, so the board
+       takes what is honestly left: everything above the board's home
+       plus everything below it, measured live) */
+    /* measure everything, guess nothing (Roger 2026-12-15): lay out at
+       the width-driven size, then measure how far the furniture —
+       mode chips, joystick, whatever the mode carries — overflows the
+       viewport bottom, and shrink the board by exactly that. Nothing
+       is ever obscured, on any device, in any browser mood; and where
+       space is spare the board grows back. One pass converges because
+       the overflow is linear in the board size. */
+    let size = Math.min(maxWidth, 600);
+    if (!landscape) {
+        canvas.width = size;
+        canvas.height = size;
+        document.body.classList.remove('landscape');
+        const bottom = document.querySelector('.container').getBoundingClientRect().bottom;
+        /* the joystick, when it stands in for an absent tilt, may poke
+           lower than the container — measure the lowest furniture
+           honestly */
+        const joyBottom = document.querySelector('.joystick-container').getBoundingClientRect().bottom;
+        const lowest = Math.max(bottom, joyBottom);
+        const over = lowest - (vh - 6);
+        size = size - Math.max(0, over);
+    }
+    size = Math.max(200, Math.min(size, 600));
+    
+    canvas.width = size;
+    canvas.height = size;
+    
+    document.body.classList.toggle('landscape', landscape);
+    game.configureBoard({ width: size, height: size });
+}
+
+/* touch steering (the ring experiment, Roger 2026-12-12): direction
+   reads head-to-finger, so the finger works BESIDE the head rather
+   than on it — hands are not transparent. A dead zone around the head
+   keeps the head visible and un-jittered; speed grows with distance
+   beyond it. */
+const VERSION = '2026-12-15.6';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+document.getElementById('versionTag').textContent = VERSION;
+
+/* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
+   the head mirrors the finger 1:1 from the grab point. */
+/* finger smoothing (Roger 2026-12-12): iOS delivers finger positions in
+   discrete samples; the glue is stiff enough to reproduce each sample as
+   a visible step, and the bigger the board the bigger the step. Smoothing
+   the FINGER position — never the snake — bridges the samples. Time constant
+   ~40ms: invisible as lag, visible as calm. */
+const TOUCH_TAU_MS = 40;   /* time constant — frame-rate independent (the 0.4/frame version was not, which mattered exactly where jerkiness lived) */
+const TOUCH_LIFT = 1.0;     /* head-diameters the head rides above the
+   finger while dragged — the puzzle grammar (Roger 2026-12-14): a coin
+   the finger pushes from beneath, never hidden under it */
+const TOUCH_RING = 0.95;    /* the doughnut ring radius, head-diameters —
+   drawn while the finger is down, exactly as the puzzle draws it */
+
+/* the shared family grammar lives in touchdrag.js (Roger 2026-12-16);
+   the snake keeps only its own vector shell here */
+const touch = {
+    active: false,
+    vector: { x: 0, y: 0 }
+};
+
+function boardPoint(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const sx = canvas.width / rect.width;
+    const sy = canvas.height / rect.height;
+    return {
+        x: (evt.clientX - rect.left) * sx,
+        y: (evt.clientY - rect.top) * sy
+    };
+}
+
+const td = TouchDrag.attach(canvas, {
+    lift: TOUCH_LIFT,
+    ring: TOUCH_RING,
+    tauMs: TOUCH_TAU_MS,
+    objectDiameter: () => game.snakeRadius * 2,
+    ringWidth: () => 2.5 * game.scale * game.sizeKnob,
+    getPos: () => game.snakePosition,
+    enabled: () => true,
+    onGrab: () => {},
+    toBoard: (cx, cy) => {
+        const rect = canvas.getBoundingClientRect();
+        return {
+            x: (cx - rect.left) * canvas.width / rect.width,
+            y: (cy - rect.top) * canvas.height / rect.height
+        };
+    }
+});
+/* the module's state mirrors onto the legacy shell — the head's grab
+   bookkeeping now lives entirely inside it */
+Object.defineProperty(touch, 'active', {
+    get: () => td.state.active
+});
+
+function updateTouchVector() {
+    if (!touch.active || game.boardSize.width <= 0) {
+        touch.vector = { x: 0, y: 0 };
+        return;
+    }
+    const want = td.update(performance.now());
+    if (!want) { touch.vector = { x: 0, y: 0 }; return; }
+    /* the vector is whatever carries the head to its mirrored position
+       this frame — the grammar itself now lives in touchdrag.js */
+    const dtSec = Math.max(want.dtMs / 1000, 0.001);
+    touch.vector = {
+        x: (want.x - game.snakePosition.x) / (game.movementSpeed * dtSec),
+        y: (want.y - game.snakePosition.y) / (game.movementSpeed * dtSec)
+    };
+}
+
+
+/* ------- tilt input (the gyro-snake module, verbatim) ------- */
+const TILT_DEAD_DEG = 4;
+const FULL_TILT_DEG = 25;
+const TILT_MAX = 0.9;
+/* momentum (Roger 2026-12-13): a tilted device is a hand OFF the
+   creature — no finger on the brake — so the body honours the input
+   with physical grace: velocity spools toward what the lean asks and
+   coasts down on release. The input is still heard instantly; only
+   the mass answers slowly. Tau is the creature's weight in ms. */
+const MOMENTUM_TAU_MS = 153;   /* 180 less 15% — Roger's wrist asked for nimbler (2026-12-15); the creature's weight in ms, fully tunable */
+
+/* NEUTRAL IS HORIZONTAL (Roger 2026-12-15): zero lean means the device
+   physically level — flat, screen up, the tray-carrier's zero. Not
+   captured, not adapted: the medium does not adjust to the user.
+   Level is a fact about the world; the child who learns it here has
+   learned something true everywhere. */
+const tilt = {
+    permitted: false,
+    available: false,
+    vector: { x: 0, y: 0 },
+    vel: { x: 0, y: 0 },
+    lastT: 0,
+    lastBeta: 0, lastGamma: 0
+};
+
+function handleMotion(evt) {
+    if (!Number.isFinite(evt.beta) || !Number.isFinite(evt.gamma)) return;
+    tilt.available = true;
+    document.body.classList.remove('tilt-absent');
+    tilt.lastBeta = evt.beta;
+    tilt.lastGamma = evt.gamma;
+}
+/* attached unconditionally at load: beta/gamma live on deviceorientation
+   events — devicemotion carries acceleration, not lean angles (the
+   zeros bug, 2026-12-12) */
+window.addEventListener('deviceorientation', handleMotion);
+
+function updateTiltVector() {
+    /* diagnostic window: what the gyroscope is actually saying */
+    const tag = document.getElementById('versionTag');
+    if (tag && tilt.available) tag.textContent = VERSION + ' β' + Math.round(tilt.lastBeta) + ' γ' + Math.round(tilt.lastGamma) +
+        ' v' + Math.hypot(tilt.vector.x, tilt.vector.y).toFixed(2);
+    else if (tag && tilt.permitted && !tag.dataset.warnt) {
+        tag.textContent = VERSION + ' waiting for gyroscope…';
+    }
+    const nowT = performance.now();
+    const dtMs = tilt.lastT ? Math.min(nowT - tilt.lastT, 100) : 16;
+    tilt.lastT = nowT;
+
+    let askX = 0, askY = 0;
+    if (tilt.permitted) {
+        /* lean relative to true horizontal, degrees — in DEVICE
+           axes, which do not rotate with the screen. PARKED (2026-12-13):
+           rotating these into screen axes for landscape play — some
+           iPads report their NATURAL orientation as landscape, so the
+           angle is unreliable even in portrait. Tilt mode is
+           portrait-only until properly documented. */
+        const gx = tilt.lastGamma;
+        const gy = tilt.lastBeta;
+        const mag = Math.hypot(gx, gy);
+        if (mag > TILT_DEAD_DEG) {
+            const frac = Math.min(1, (mag - TILT_DEAD_DEG) / (FULL_TILT_DEG - TILT_DEAD_DEG)) * TILT_MAX;
+            askX = (gx / mag) * frac;
+            askY = (gy / mag) * frac;
+        }
+    }
+    const k = 1 - Math.exp(-dtMs / MOMENTUM_TAU_MS);
+    tilt.vel.x += (askX - tilt.vel.x) * k;
+    tilt.vel.y += (askY - tilt.vel.y) * k;
+    if (Math.hypot(tilt.vel.x, tilt.vel.y) < 0.004 && askX === 0 && askY === 0) {
+        tilt.vel.x = 0; tilt.vel.y = 0;   /* full rest — no endless creep */
+    }
+    tilt.vector = { x: tilt.vel.x, y: tilt.vel.y };
+}
+
+function enableTilt() {
+    const done = () => {
+        tilt.permitted = true;
+        document.getElementById('tiltGate').classList.add('hidden');
+    };
+    setTimeout(() => {
+        if (!tilt.available) {
+            const tag = document.getElementById('versionTag');
+            if (tag) {
+                tag.dataset.warnt = '1';
+                tag.textContent = VERSION + ' NO DATA — permission cached: quit Safari fully, or clear Website Data for this site';
+            }
+        }
+    }, 2500);
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        DeviceOrientationEvent.requestPermission().then(state => {
+            if (state === 'granted') done();
+        }).catch(() => {});
+        setTimeout(() => { if (!tilt.permitted) done(); }, 1200);
+    } else {
+        done();
+    }
+}
+
+/* the input modes are retired (Roger 2026-12-18): tilt and touch
+   coexist by priority, the stick appears only when tilt is absent —
+   nothing to choose, nothing to chip */
+function dismissTilt() {
+    document.getElementById('tiltGate').classList.add('hidden');
+    document.body.classList.add('tilt-absent');
+}
+/* the boot: tilt is simply part of the creature — the gate appears
+   only where iOS requires its tap, and even then as an afterthought
+   alternative. Where no permission gate exists, listening is free */
+(function bootTilt() {
+    const needsTap = typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function';
+    if (needsTap) {
+        document.getElementById('tiltGate').classList.remove('hidden');
+    } else {
+        tilt.permitted = true;
+    }
+    /* data that never arrives means there is nothing to steer with —
+       the stick stands in. Granting permission late removes it again
+       (the motion listener below) */
+    setTimeout(() => {
+        if (!tilt.available) document.body.classList.add('tilt-absent');
+    }, 4000);
+})();
+
+/* the rotate overlay belongs to tilt alone — touch and stick are
+   dual-orientation by nature */
+function orientationPaused() {
+    const handheld = 'ontouchstart' in window;
+    const paused = handheld && window.innerWidth > window.innerHeight;
+    document.getElementById('rotateOverlay').classList.toggle('show', paused);
+    return paused;
+}
+
+function combineMovementVectors() {
+    /* the coexistence priority (Roger 2026-12-18): a finger owns the
+       creature — the stick first, then a free touch; tilt is only
+       ever listening when NO finger is on the glass. They never speak
+       in the same instant, so there is nothing to arbitrate — the
+       modes and their chips are retired. Keyboard still overrides
+       for desktop testing */
+    updateTouchVector();
+    updateTiltVector();
+    const keyboardMagnitude = Math.hypot(
+        keyboard.movementVector.x,
+        keyboard.movementVector.y
+    );
+    let moduleVector;
+    if (joystick.isActive) moduleVector = joystick.movementVector;
+    else if (touch.active) moduleVector = touch.vector;
+    else moduleVector = tilt.vector;
+    const moduleMagnitude = Math.hypot(moduleVector.x, moduleVector.y);
+    return keyboardMagnitude > moduleMagnitude ? keyboard.movementVector : moduleVector;
+}
+
+
+function drawBall(ball) {
+    const isActive = ball.ordinal === game.nextNumber;
+    const hintDue = isActive && performance.now() - game.nextActiveAt > game.hintDelayMs;
+    
+    /* the hint halo — silver-grey, the family's quiet register — only
+       after the wait, never before */
+    if (hintDue) {
+        ctx.beginPath();
+        ctx.arc(ball.position.x, ball.position.y, game.ballRadius + 5 * game.scale, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(150, 155, 160, 0.85)';
+        ctx.lineWidth = 4 * game.scale;
+        ctx.stroke();
+    }
+    
+    // Ball circle
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(0, 122, 255, 0.45)';
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    
+    // Number
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold ' + Math.round(20 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(ball.number, ball.position.x, ball.position.y);
+}
+
+function drawTailSegment(segment) {
+    // Segment circle
+    ctx.beginPath();
+    ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(52, 199, 89, 0.72)';
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    
+    // Number
+    ctx.fillStyle = 'white';
+    ctx.font = 'bold ' + Math.round(18 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(segment.number, segment.position.x, segment.position.y);
+}
+
+function drawSnake() {
+    // Snake circle with gradient
+    const gradient = ctx.createRadialGradient(
+        game.snakePosition.x - game.snakeRadius,
+        game.snakePosition.y - game.snakeRadius,
+        4,
+        game.snakePosition.x,
+        game.snakePosition.y,
+        game.snakeRadius * 2
+    );
+    gradient.addColorStop(0, '#34c759');
+    gradient.addColorStop(1, '#30d158');
+    
+    ctx.beginPath();
+    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
+    ctx.fillStyle = gradient;
+    ctx.fill();
+    
+    // White border
+    ctx.beginPath();
+    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = 'white';
+    ctx.lineWidth = 3;
+    ctx.stroke();
+}
+
+function drawTouchDoughnut() {
+    if (game.boardSize.width <= 0) return;
+    td.draw(ctx);
+}
+
+function render() {
+    // Clear canvas
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    
+    // Draw tail segments
+    game.tailSegments.forEach(drawTailSegment);
+    
+    // Draw balls
+    game.balls.forEach(ball => {
+        if (!ball.isCollected) {
+            drawBall(ball);
+        }
+    });
+    
+    // Draw snake
+    drawSnake();
+    drawTouchDoughnut();
+}
+
+
+    /* the cheap pause (Roger 2026-12-18): a quiet button, a still table,
+       and control handed back to the interrupted */
+    let manualPause = false;
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseVeil = document.getElementById('pauseVeil');
+    function setPause(v) {
+      manualPause = v;
+      pauseVeil.classList.toggle('show', v);
+      pauseBtn.textContent = v ? '▶' : '❚❚';
+    }
+    pauseBtn.addEventListener('click', () => setPause(!manualPause));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
+    });
+
+function gameLoop(currentTime) {
+    const deltaTime = (currentTime - lastTime) / 1000;
+    lastTime = currentTime;
+    
+    if (!orientationPaused() && !manualPause) {
+        const movementVector = combineMovementVectors();
+        game.update(movementVector, deltaTime);
+    }
+    
+    render();
+    
+    requestAnimationFrame(gameLoop);
+}
+
+// the table chips: choose between rounds — once a ball is collected
+// the round belongs to its table (the family convention), and the
+// choice reopens at completion or reset
+const tableRow = document.getElementById('tableRow');
+function refreshChips() {
+    buildChips();
+    const locked = game.nextNumber > 1 && !game.isComplete;
+    const made = window.UW ? new Set(UW.done('snake')) : new Set();
+    tableRow.querySelectorAll('button').forEach(b => {
+        b.classList.toggle('active', +b.dataset.t === game.table);
+        b.classList.toggle('uw-made', made.has(+b.dataset.t));
+        b.style.opacity = locked && +b.dataset.t !== game.table ? '0.35' : '1';
+    });
+}
+/* the rail is the guest record's offer (Roger 2026-12-18): the active
+   three plus any topped table, unlocking never blocks; unearned tables
+   are simply absent — never padlocked, never grey (the puzzle's rule).
+   guest.js missing → fail closed to the school opening, never the
+   whole rail */
+function offeredTables() {
+    if (window.UWG) {
+        const av = UWG.avail();
+        return [...av.active, ...av.topped];
+    }
+    return [2, 5, 10];
+}
+let chipOffer = [];
+function buildChips() {
+    const offer = offeredTables();
+    if (offer.join(',') === chipOffer.join(',')) return;
+    chipOffer = offer;
+    tableRow.innerHTML = '';
+    for (const t of offer) {
+        const b = document.createElement('button');
+        b.className = 'table-chip';
+        b.textContent = t;
+        b.dataset.t = t;
+        b.addEventListener('click', () => {
+            if (+b.dataset.t === game.table) {
+                /* re-tapping the active table restarts its round — the
+                   reset button retired into this (Roger 2026-12-15) */
+                game.reset();
+                refreshChips();
+                return;
+            }
+            if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
+            game.setTable(t);
+            refreshChips();
+        });
+        tableRow.appendChild(b);
+    }
+    refreshChips();
+}
+buildChips();
+const sizeParam = +new URLSearchParams(location.search).get('size');
+if (sizeParam >= 0.5 && sizeParam <= 1.6) {
+    game.sizeKnob = sizeParam;
+    game.configureBoard(game.boardSize);
+    game.reset();
+}
+if (window.UW) UW.boot('snake');
+const startT = +new URLSearchParams(location.search).get('t');
+if (startT >= 2 && startT <= 12) game.table = startT;
+
+// keep the chips honest as the round progresses
+const origUpdate = game.update.bind(game);
+game.update = (v, dt) => { origUpdate(v, dt); refreshChips(); };
+
+// Initialize
+/* rotation on iOS reports transitional dimensions at the instant of
+   the event — the resize that matters is the one AFTER the flip has
+   settled. Re-measure on a short ladder: immediate, then twice more
+   as the viewport finishes turning (2026-12-15 — Roger's small-board
+   weed: rotate to landscape in tilt, read the message, rotate back,
+   and the board kept the mid-flip size) */
+let resizeTimerA = 0, resizeTimerB = 0;
+function scheduleResize() {
+    resizeCanvas();
+    clearTimeout(resizeTimerA);
+    clearTimeout(resizeTimerB);
+    resizeTimerA = setTimeout(resizeCanvas, 150);
+    resizeTimerB = setTimeout(resizeCanvas, 450);
+}
+window.addEventListener('resize', scheduleResize);
+window.addEventListener('orientationchange', scheduleResize);
+if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
+refreshChips();
+
+// Start
+resizeCanvas();
+keyboard.init();
+joystick.init('joystick');
+requestAnimationFrame(gameLoop);
+
+    </script>
+    <script src="nav.js?v=39"></script>
+</body>
+</html>

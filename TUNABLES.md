@@ -758,3 +758,12 @@ on the glass. Tilt gate at boot only where iOS requires the tap, with
 "carry on without tilt" the afterthought; the joystick appears only
 when tilt data never arrives. modeRow removed; resizeCanvas no longer
 measures it. Verified: no errors, drag moves head, chips absent.
+
+## 2026-12-18 — snake display tidy; stick on request; museum copy
+The h1 title retired (family screens carry no headings); gyro
+diagnostics now a small fixed corner tag. The joystick is
+request-ONLY: hidden always, toggled from the pause veil — touch and
+tilt coexisting need no visible stick. CSS repaired after dead-rule
+cleanup fused two selectors (joystick visible in portrait, rotate
+overlay mis-scoped). Museum: snake-coexistence-2026-12-18.html
+shelved with inventory entry — "very good indeed" preserved.

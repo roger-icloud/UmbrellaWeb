@@ -43,3 +43,4 @@ Each entry notes what it was and why it rests, where known.
 - `recital.html`, `recital2.html` — recital experiments.
 - `sorter.html` — sorting experiment.
 - `square.html` — hundred-square precursor (lives on as patterns.html).
+- snake-coexistence-2026-12-18.html — the merged snake at its best: touch/tilt coexisting by finger priority, predictive lead, pause, availability-bound rail. Shelved the day the display was tidied (Roger: "very good indeed").

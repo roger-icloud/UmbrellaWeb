@@ -111,21 +111,26 @@
   /* available tables: at most THREE_ACTIVE in school order; a table
      leaves the active set when its flag tops out, freeing its place
      for the next in school order (Roger 2026-12-08) */
+  const REACH_STEPS = 3;    /* the protected reach (Roger 2026-12-18):
+      multi-table games may offer this many tables beyond the active
+      window — visible and selectable, but marked ahead-of-you */
   function avail() {
     const d = load();
     const active = [];
+    const reach = [];
     for (const t of SCHOOL) {
       const r = d.tables[t];
       const topped = r && (r.clear || 0) >= CLEARS_FOR_TOP;
       if (topped) continue;
       if (active.length < THREE_ACTIVE) active.push(t);
+      else if (reach.length < REACH_STEPS) reach.push(t);
     }
     /* topped tables stay visible/playable — unlocking never blocks */
     const topped = SCHOOL.filter(t => {
       const r = d.tables[t];
       return r && (r.clear || 0) >= CLEARS_FOR_TOP;
     });
-    return { active, topped };
+    return { active, topped, reach };
   }
 
   /* ---- the interpretation layer (invisible first pass, 2026-12-08) ----

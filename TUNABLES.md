@@ -719,3 +719,14 @@ NOT written: time-to-sink is steering noise, not fluency — the shared
 medians stay clean for the games that measure answering. Holes only
 ever refused (never fed) record nothing. Verified: ×2 clear+by.ball,
 ×3 run no clear, ×10 absent.
+
+## 2026-12-18 — table availability binds, first screens
+The guest record's offer rule now binds the merged snake: chips are
+the active three in school order plus any topped table; unearned
+tables simply absent (the puzzle's rule — never padlocked, never
+grey). Snake writes runs tagged 'snake'; NOTE its clear is structural
+(no refusal mechanic exists) — attendance evidence, not
+discrimination. guest.js avail() gains `reach`: the next 3 school
+tables beyond the active window, for the multi-table games' protected
+reach (Roger: twist/honeycomb). Verified: fresh rail [2,5,10]; ×2
+topped → rail [5,10,3,2], reach [4,6,8].

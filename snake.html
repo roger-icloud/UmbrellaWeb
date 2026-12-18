@@ -8,6 +8,8 @@
 
     <title>Snake — Any Number of Times</title>
     <script src="gate.js?v=3"></script>
+    <script src="progress.js?v=1"></script>
+    <script src="guest.js?v=7"></script>
     <script src="touchdrag.js?v=1"></script>
     <style>
 * {
@@ -411,6 +413,7 @@ class GameModel {
         this.nextNumber = 1;
         this.nextActiveAt = performance.now();
         this.isComplete = false;
+        this._recorded = false;
         this.tailSegments = [];
         this.headHistory = [{ ...this.snakePosition }];
         
@@ -471,6 +474,16 @@ class GameModel {
         this.nextNumber++;
         this.nextActiveAt = performance.now();
         this.isComplete = this.nextNumber > this.targetBallCount;
+        if (this.isComplete && !this._recorded) {
+            this._recorded = true;
+            /* the guest record (Roger 2026-12-18): a completed table is
+               a run. NOTE — the merged snake has no refusal mechanic
+               (wrong balls are inert scenery), so clear is structural
+               here: evidence of attendance, not discrimination.
+               No fluency facts — steering time is driving, not knowing */
+            if (window.UWG) UWG.run(this.table, { clear: true, game: 'snake' });
+            if (window.UW) UW.completed('snake', [this.table]);
+        }
         this.updateTailPositions();
     }
     
@@ -1292,37 +1305,62 @@ function gameLoop(currentTime) {
 // choice reopens at completion or reset
 const tableRow = document.getElementById('tableRow');
 function refreshChips() {
+    buildChips();
     const locked = game.nextNumber > 1 && !game.isComplete;
+    const made = window.UW ? new Set(UW.done('snake')) : new Set();
     tableRow.querySelectorAll('button').forEach(b => {
         b.classList.toggle('active', +b.dataset.t === game.table);
+        b.classList.toggle('uw-made', made.has(+b.dataset.t));
         b.style.opacity = locked && +b.dataset.t !== game.table ? '0.35' : '1';
     });
 }
-for (let t = 2; t <= 12; t++) {
-    const b = document.createElement('button');
-    b.className = 'table-chip';
-    b.textContent = t;
-    b.dataset.t = t;
-    b.addEventListener('click', () => {
-        if (+b.dataset.t === game.table) {
-            /* re-tapping the active table restarts its round — the
-               reset button retired into this (Roger 2026-12-15) */
-            game.reset();
-            refreshChips();
-            return;
-        }
-        if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
-        game.setTable(t);
-        refreshChips();
-    });
-    tableRow.appendChild(b);
+/* the rail is the guest record's offer (Roger 2026-12-18): the active
+   three plus any topped table, unlocking never blocks; unearned tables
+   are simply absent — never padlocked, never grey (the puzzle's rule).
+   guest.js missing → fail closed to the school opening, never the
+   whole rail */
+function offeredTables() {
+    if (window.UWG) {
+        const av = UWG.avail();
+        return [...av.active, ...av.topped];
+    }
+    return [2, 5, 10];
 }
+let chipOffer = [];
+function buildChips() {
+    const offer = offeredTables();
+    if (offer.join(',') === chipOffer.join(',')) return;
+    chipOffer = offer;
+    tableRow.innerHTML = '';
+    for (const t of offer) {
+        const b = document.createElement('button');
+        b.className = 'table-chip';
+        b.textContent = t;
+        b.dataset.t = t;
+        b.addEventListener('click', () => {
+            if (+b.dataset.t === game.table) {
+                /* re-tapping the active table restarts its round — the
+                   reset button retired into this (Roger 2026-12-15) */
+                game.reset();
+                refreshChips();
+                return;
+            }
+            if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
+            game.setTable(t);
+            refreshChips();
+        });
+        tableRow.appendChild(b);
+    }
+    refreshChips();
+}
+buildChips();
 const sizeParam = +new URLSearchParams(location.search).get('size');
 if (sizeParam >= 0.5 && sizeParam <= 1.6) {
     game.sizeKnob = sizeParam;
     game.configureBoard(game.boardSize);
     game.reset();
 }
+if (window.UW) UW.boot('snake');
 const startT = +new URLSearchParams(location.search).get('t');
 if (startT >= 2 && startT <= 12) game.table = startT;
 

@@ -679,3 +679,17 @@ nothing); CURRICULUM_ORDER morph machinery remains but inert. The
 orphan re-deal and no-duplicate guards are consequently unreachable
 in play. The x-ray's integrity is now inherent: a head's catch always
 belongs to its number, no filter needed.
+
+### Tilt ball — grammar simplification (2026-12-18)
+
+Roger's unified-gesture pass, three pieces in one commit. ONE: the
+presenting rest — a ball left truly alone for 600ms gently settles a
+number round to face the viewer (eased at 0.045/frame — "a settle,
+never a snap"), chosen over shadow-numeral and extra print: "cleaner,
+fewer extra numerals". Kindly theatre, honestly documented in code:
+real balls don't self-orient but ours is a creature. TWO: the eye-tap
+x-ray REMOVED — "clever but quirky... a gesture towards set theory",
+which now lives in the labs. THREE: tap-steering REMOVED — tilt or
+stick moves the ball, touch carries it, nothing else; tap-to-send
+parked as a future accessibility possibility. Part of the wider
+one-mode-at-a-time unification across screens.

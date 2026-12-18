@@ -749,28 +749,7 @@
 
     /* a tap (not a drag): rack ball first, then a hole sends the
        live ball, then bare table cancels a send */
-    /* the eye-tap x-ray (Roger 2026-12-17): tapping a creature's eye
-       fades its face to a shell and shows what it has swallowed this
-       round, inside the encompassing circle of its own head — the
-       prelude grammar to the end-of-round circles. A tap on the open
-       display returns to the game. The tongue variant is logged and
-       parked — whimsical but the wrong vehicle. */
     function handleTap(x, y, now) {
-      /* a tap on an open x-ray closes it and goes no further */
-      for (const h of activeHoles()) {
-        if (!h.xray) continue;
-        const hx = holeX(h), hy = holeY(h);
-        if (Math.hypot(x - hx, y - hy) < FACE_R * 1.4) { h.xray = false; return; }
-      }
-      /* a tap near either eye opens the x-ray */
-      for (const h of activeHoles()) {
-        const hx = holeX(h), hy = holeY(h);
-        const fcy = hy - FACE_R * 0.35;
-        for (const s2 of [-1, 1]) {
-          const ex = hx + s2 * FACE_R * 0.30, ey = fcy - FACE_R * 0.4;
-          if (Math.hypot(x - ex, y - ey) < 18) { h.xray = true; return; }
-        }
-      }
       const slots = rackSlots();
       for (let i = 0; i < slots.length; i++) {
         if (Math.hypot(x - slots[i].x, y - slots[i].y) < RACK_R + 10) {
@@ -780,20 +759,8 @@
           return;
         }
       }
-      if (!ballNum && !flight) return;
-      if (sink) return;
-      let best = null, bd = 1e9;
-      for (const h of activeHoles()) {
-        const d = Math.hypot(x - holeX(h), y - holeY(h));
-        if (d < bd) { bd = d; best = h; }
-      }
-      if (best && bd < HOLE_R * TAP_SNAP) {
-        /* a tap mid-flight queues onto the incoming ball — no dead
-           time waiting for the launch to land before commanding it */
-        const t = { x: holeX(best), y: holeY(best), hole: best };
-        if (flight) queuedAuto = t;
-        else { auto = t; tiltBase = { x: smX, y: smY }; }
-      } else { auto = null; queuedAuto = null; }
+      /* steering taps are retired (Roger 2026-12-18): nothing else a
+         tap might mean — a tap is now only ever the carry or nothing */
     }
 
     /* the shared round-complete register: the holes glint in
@@ -1144,6 +1111,10 @@
           ball.vx = Math.cos(heading) * spd * drive;
           ball.vy = Math.sin(heading) * spd * drive;
         }
+        /* the presenting rest (Roger 2026-12-18): track a genuine
+           standstill — nothing asked, nothing moving */
+        if (ball.vx === 0 && ball.vy === 0) { if (!restT) restT = now; }
+        else restT = 0;
       }
 
       if (!carrying) {
@@ -1249,7 +1220,7 @@
       for (const h of activeHoles()) {
         const appear = h.born === undefined ? 1
           : Math.min((now - h.born) / (HOLE_FADE * 1000), 1);
-        ctx.globalAlpha = appear * (h.xray ? 0.16 : 1);
+        ctx.globalAlpha = appear;
         const hx = holeX(h), hy = holeY(h);
         /* new arrivals — a soft neutral halo that holds until the
            hole takes its first ball: wordless "this one is new",
@@ -1379,44 +1350,7 @@
         ctx.fillText(h.label || String(h.v), hx, hy);
         ctx.globalAlpha = 1;
 
-        /* the x-ray reveal: the face has faded to a shell; what the
-           creature has swallowed THIS ROUND shows inside the circle of
-           its head — small balls in a ring, each wearing its number */
-        if (h.xray) {
-          const catchBalls = sunk.filter(b => b.hole === h);
-          const n = catchBalls.length;
-          /* the shell outline — the head as container, quiet but present */
-          ctx.strokeStyle = 'rgba(90,110,130,0.55)';
-          ctx.lineWidth = 1.6;
-          const fcy2 = hy - FACE_R * 0.35;   /* the head circle's true centre */
-          ctx.beginPath();
-          ctx.arc(hx, fcy2, FACE_R * 0.98, 0, Math.PI * 2);
-          ctx.stroke();
-          if (n) {
-            const ringR = FACE_R * (n <= 1 ? 0 : 0.52);
-            const mr = Math.min(13, n > 1 ? Math.max(8, ringR * Math.PI / n - 2) : 13);
-            for (let i = 0; i < n; i++) {
-              const ang = -Math.PI / 2 + i * Math.PI * 2 / n;
-              const bx = hx + Math.cos(ang) * ringR;
-              const by = fcy2 + Math.sin(ang) * ringR;
-              const bg = ctx.createRadialGradient(
-                bx - mr * 0.35, by - mr * 0.35, mr * 0.2, bx, by, mr);
-              bg.addColorStop(0, '#8ec9ff');
-              bg.addColorStop(1, '#1660c8');
-              ctx.fillStyle = bg;
-              ctx.beginPath(); ctx.arc(bx, by, mr, 0, Math.PI * 2); ctx.fill();
-              ctx.fillStyle = '#fff';
-              ctx.font = '700 ' + Math.round(mr * 0.95) +
-                'px Andika, -apple-system, system-ui, sans-serif';
-              ctx.fillText(String(catchBalls[i].v), bx, by + 1);
-            }
-          } else {
-            /* an empty stomach is information too — the faintest shimmer */
-            ctx.fillStyle = 'rgba(120,140,160,0.5)';
-            ctx.font = '600 11px Andika, -apple-system, system-ui, sans-serif';
-            ctx.fillText('· · ·', hx, hy);
-          }
-        }
+
       }
 
       /* glints — a brief sparkle on a hole, acknowledging a sink
@@ -1493,6 +1427,7 @@
     /* the rolling ball's orientation: two unit vectors on the sphere
        — spot = where the number is printed, up = the number's top.
        z points at the viewer; a fresh ball shows its number upright */
+    let restT = 0;   // when the current standstill began (0 = moving)
     const roll = { born: -1, x: 0, y: 0,
       spot: [0, 0, 1], up: [0, -1, 0] };
     function turn(v, k, c, sn) {          // Rodrigues: v about unit k
@@ -1511,7 +1446,36 @@
       }
       const dx = x - roll.x, dy = y - roll.y, d = Math.hypot(dx, dy);
       roll.x = x; roll.y = y;
-      if (d < 1e-3 || d > BALL_R * 3) return;   // still, or a jump
+      if (d < 1e-3) {
+        /* the presenting rest (Roger 2026-12-18, chosen over shadow
+           and extra print): a ball left truly alone for a moment
+           quietly settles a number round to face the viewer — no
+           extra numerals anywhere, the paint just comes home. Not
+           honest physics, kindly theatre: real balls don't self-orient,
+           but ours is a creature and creatures present themselves. */
+        if (restT && performance.now() - restT > 600) {
+          const e = 0.045;   // gentle — a settle, never a snap
+          roll.spot = [
+            roll.spot[0] + (0 - roll.spot[0]) * e,
+            roll.spot[1] + (0 - roll.spot[1]) * e,
+            roll.spot[2] + (1 - roll.spot[2]) * e
+          ];
+          const ls2 = Math.hypot(...roll.spot) || 1;
+          roll.spot = roll.spot.map(q => q / ls2);
+          roll.up = [
+            roll.up[0] + (0 - roll.up[0]) * e,
+            roll.up[1] + (-1 - roll.up[1]) * e,
+            roll.up[2] + (0 - roll.up[2]) * e
+          ];
+          /* keep up square to spot */
+          const dt2 = roll.up[0] * roll.spot[0] + roll.up[1] * roll.spot[1] + roll.up[2] * roll.spot[2];
+          const uu = roll.up.map((q, i) => q - dt2 * roll.spot[i]);
+          const lu2 = Math.hypot(...uu) || 1;
+          roll.up = uu.map(q => q / lu2);
+        }
+        return;
+      }
+      if (d > BALL_R * 3) return;   // a jump, not a roll
       /* rolling distance d turns the ball d/r about the axis lying
          flat and square to the travel — the top runs forward */
       const k = [-dy / d, dx / d, 0], th = d / BALL_R;

@@ -110,6 +110,7 @@
 
   <script src="anim.js?v=37"></script>
   <script src="progress.js"></script>
+  <script src="guest.js?v=7"></script>
   <script>
     'use strict';
 
@@ -153,16 +154,23 @@
        that promise"): the same Anim.stationHead the snake games use.
        The head you wake is the table you play — promise kept. */
     let headSt = [], chosenT = 0;
+    /* single-table game: the rail is the record's offer only
+       (Roger 2026-12-18) — the active three plus any topped table,
+       no reach; unearned tables simply absent. guest.js missing →
+       the school opening, never the whole rail */
     function layoutHeadSt() {
-      const n = 11, edge = 8;
+      const av = window.UWG ? UWG.avail() : { active: [2, 5, 10], reach: [], topped: [] };
+      const list = [...av.active, ...av.topped];
+      const n = list.length, edge = 8;
       const spacing = (W - edge * 2) / n;
       const r = Math.min(22, spacing / 2 - 1.5, BOT_RESERVE / 2 - 10);
       const y = H - BOT_RESERVE / 2;
       const prev = headSt;
       headSt = [];
       for (let i = 0; i < n; i++) {
-        const h = { t: i + 2, x: edge + spacing * (i + 0.5), y, r };
-        if (prev[i]) { h.b0 = prev[i].b0; h.bA = prev[i].bA; }
+        const h = { t: list[i], x: edge + spacing * (i + 0.5), y, r };
+        const pv = prev.find(p => p.t === h.t);
+        if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
         headSt.push(h);
       }
     }
@@ -181,7 +189,7 @@
       return 1 - Math.sin(k * Math.PI) * 0.88;
     }
     function pickHead(t) {
-      const wh = headSt[t - 2];
+      const wh = headSt.find(h => h.t === t);
       if (wh) wh.b0 = performance.now();
       chosenT = t;
       reset(t);
@@ -196,6 +204,7 @@
     let found = new Set();       // values found so far
     const NUM_WORDS = ['eight', 'nine', 'ten', 'eleven', 'twelve'];
     let flashCell = -1, flashUntil = 0;
+    let roundRefusals = 0;         // the record's evidence — clear means never refused
     let state = 'idle';          // idle | play | done
     let startT = 0, doneMs = 0;
 
@@ -208,6 +217,7 @@
     function tableColour(t) { return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)'; }
 
     function reset(t) {
+      roundRefusals = 0;
       table = t;
       // first-twelve membership (t…12t) but only what the square holds —
       // ×9 offers eleven, ×12 only eight; the target must match or the
@@ -275,6 +285,10 @@
           doneMs = performance.now() - startT;
           state = 'done';
           logEvent('complete', { table, ms: Math.round(doneMs) });
+          /* the guest record (Roger 2026-12-18): clear means no cell
+             ever flashed a refusal this round */
+          if (window.UWG) UWG.run(table, { clear: roundRefusals === 0, game: 'patterns' });
+          if (window.UW) UW.completed('patterns', [table]);
           document.getElementById('doneTitle').textContent = '×' + table + ' found!';
           document.getElementById('doneStats').textContent =
             'All ' + NUM_WORDS[target - 8] + ' multiples in ' + (doneMs / 1000).toFixed(0) + 's';
@@ -283,6 +297,7 @@
       } else if (!member) {
         flashCell = v;
         flashUntil = performance.now() + FLASH_SECS * 1000;
+        roundRefusals++;
         logEvent('refuse', { v, table });
       }
     });

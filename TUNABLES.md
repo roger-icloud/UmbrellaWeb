@@ -730,3 +730,17 @@ discrimination. guest.js avail() gains `reach`: the next 3 school
 tables beyond the active window, for the multi-table games' protected
 reach (Roger: twist/honeycomb). Verified: fresh rail [2,5,10]; ×2
 topped → rail [5,10,3,2], reach [4,6,8].
+
+## 2026-12-18 — availability binds everywhere (step 2)
+Single-table games (snake, puzzle — already — and now patterns) offer
+only the record's active three plus topped graduates; unearned tables
+absent. Multi-table games (honeycomb, tables-twist) offer the active
+three PLUS the protected reach — the next three school tables up the
+ladder, dimmed to 0.55 alpha and never pulsing their invitation riff:
+selectable, but visibly ahead-of-you. Reach slides up as flags top
+out. Patterns now writes runs too (clear = no refusal flash this
+round). Verified fresh-visit rails: snake/patterns [2,5,10];
+honeycomb/twist [2,5,10 + 3,4,6 reach]; after topping 2/5/10 the
+comb offers 3,4,6 active + 8,9,7 reach + graduates. Skier exempt: it
+has no picker (table arrives by ?t= audition param) — binding lands
+when it graduates into the family.

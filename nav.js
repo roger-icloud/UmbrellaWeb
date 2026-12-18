@@ -377,7 +377,7 @@
      version; invisible unless looked for */
   const stamp = document.createElement('div');
   stamp.textContent = '2026-12-18';
-  stamp.style.cssText = 'position:fixed;left:6px;bottom:4px;font:10px ' +
+  stamp.style.cssText = 'position:fixed;left:6px;top:4px;font:10px ' +
     '-apple-system,sans-serif;opacity:.28;z-index:40;pointer-events:none;' +
     'color:inherit';
   document.body.appendChild(stamp);

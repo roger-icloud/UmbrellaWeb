@@ -1673,14 +1673,14 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=39"></script>
+  <script src="nav.js?v=40"></script>
     <div id="mstat"></div>
     <script>
       /* motion diagnostic — one line, bottom-left, so a home-screen
          webapp can say which gate it's hitting (Roger, Nov 2026) */
       (function () {
         const el = document.getElementById('mstat');
-        el.style.cssText = 'position:fixed;left:6px;bottom:3px;' +
+        el.style.cssText = 'position:fixed;left:6px;top:15px;' +
           'font:10px/1.2 system-ui;color:#888;z-index:99;pointer-events:none';
         let n = 0, grant = '-';
         function show() {

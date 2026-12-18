@@ -693,3 +693,10 @@ which now lives in the labs. THREE: tap-steering REMOVED — tilt or
 stick moves the ball, touch carries it, nothing else; tap-to-send
 parked as a future accessibility possibility. Part of the wider
 one-mode-at-a-time unification across screens.
+
+## 2026-12-18 — the lift is earned by movement
+A mere tap no longer hops the object: in touchdrag.js the rise above
+the finger fades in over the first tapMove px of travel. Verified:
+still finger 0.0 offset, 60px drag mirrors fully with lift. One file,
+both games. Roger's release-only judgement grammar stands: nothing is
+captured or refused while held.

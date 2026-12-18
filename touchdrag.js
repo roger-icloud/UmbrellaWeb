@@ -74,7 +74,12 @@ window.TouchDrag = (function () {
       const lerp = 1 - Math.exp(-dtMs / tauMs);
       st.sx += (st.x - st.sx) * lerp;
       st.sy += (st.y - st.sy) * lerp;
-      const lift = opts.objectDiameter() * liftShare;
+      /* the lift engages only as the finger TRAVELS (Roger 2026-12-18):
+         a mere tap must not hop the object — the rise is earned by
+         movement, fading in over the first tapMove of travel */
+      const dist = Math.hypot(st.sx - st.grabX, st.sy - st.grabY);
+      const liftFrac = Math.max(0, Math.min(1, (dist - tapMove) / tapMove));
+      const lift = opts.objectDiameter() * liftShare * liftFrac;
       st.want = {
         x: st.objX + (st.sx - st.grabX),
         y: st.objY + (st.sy - st.grabY) - lift

@@ -711,3 +711,11 @@ child who made 2/10/3 on the snake opens tilt ball at the stage where
 when tilt ball isn't the visit's first stop. progress.js gains
 UW.doneAcross(except). Verified: cross-page record correct, skip
 logic 0/1/3/8 for none/2-10-3/+4-5/all.
+
+## 2026-12-18 — tilt ball writes the guest record
+One run per table actually FED in a round, clear iff that hole never
+refused an offer; game tag 'ball' (breadth counts). Facts deliberately
+NOT written: time-to-sink is steering noise, not fluency — the shared
+medians stay clean for the games that measure answering. Holes only
+ever refused (never fed) record nothing. Verified: ×2 clear+by.ball,
+×3 run no clear, ×10 absent.

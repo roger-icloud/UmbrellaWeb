@@ -957,7 +957,7 @@
         ctx.save();
         /* the reach wears its dimness — selectable but visibly
            ahead-of-you (Roger 2026-12-18) */
-        ctx.globalAlpha = Math.max(rowLocked ? 0.45 : cap ? 0.42 : h.reach ? 0.55 : 1, rk);
+        ctx.globalAlpha = on ? 1 : Math.max(rowLocked ? 0.45 : cap ? 0.42 : h.reach ? 0.55 : 1, rk);
         /* the riff: while the board insists on three, unchosen heads
            pulse slightly bigger and brighter to say "pick me"
            (Roger, 2026-11-24) */

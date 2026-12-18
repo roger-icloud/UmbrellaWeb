@@ -125,6 +125,16 @@
     .hidden {
       display: none !important;
     }
+
+    #pauseBtn { position: fixed; right: 10px; bottom: 10px; width: 36px; height: 36px;
+      border-radius: 50%; border: 1px solid rgba(128,128,128,.5); background: rgba(128,128,128,.12);
+      color: inherit; font: 14px -apple-system, sans-serif; z-index: 45; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; opacity: .55; }
+    #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
+      align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
+    #pauseVeil.show { display: flex; }
+    #pauseVeil span { font: 600 18px Andika, -apple-system, sans-serif; opacity: .8;
+      background: rgba(20,24,28,.55); color: #fff; padding: 8px 22px; border-radius: 12px; }
   </style>
   <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -155,6 +165,8 @@
     <button class="quiet" id="againNo">No</button>
   </div>
 
+  <button id="pauseBtn" aria-label="pause">❚❚</button>
+  <div id="pauseVeil"><span>paused</span></div>
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
   <script src="snake.js?v=2"></script>
@@ -892,6 +904,22 @@
     let ejectUntil = 0;              // timestamp: refusal coast ends
     let paused = false;              // true while rotated out of portrait
 
+    /* the cheap pause (Roger 2026-12-18): a quiet button, a still table,
+       and control handed back to the interrupted */
+    let manualPause = false;
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseVeil = document.getElementById('pauseVeil');
+    function setPause(v) {
+      manualPause = v;
+      pauseVeil.classList.toggle('show', v);
+      pauseBtn.textContent = v ? '▶' : '❚❚';
+    }
+    pauseBtn.addEventListener('click', () => setPause(!manualPause));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
+    });
+
+
     /* ---------- motion permission (iOS 13+) ---------- */
     const overlay = document.getElementById('overlay');
     const whyEl = document.getElementById('why');
@@ -1022,7 +1050,7 @@
     }
 
     function step(dt) {
-      if (paused) return;
+      if (paused || manualPause) return;
       const now = performance.now();
 
       if (encore) { stepEncore(dt, now); return; }
@@ -1645,7 +1673,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=38"></script>
+  <script src="nav.js?v=39"></script>
     <div id="mstat"></div>
     <script>
       /* motion diagnostic — one line, bottom-left, so a home-screen

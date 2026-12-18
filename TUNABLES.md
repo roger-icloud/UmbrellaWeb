@@ -744,3 +744,17 @@ honeycomb/twist [2,5,10 + 3,4,6 reach]; after topping 2/5/10 the
 comb offers 3,4,6 active + 8,9,7 reach + graduates. Skier exempt: it
 has no picker (table arrives by ?t= audition param) — binding lands
 when it graduates into the family.
+
+## 2026-12-18 — predictive lead, pause, version stamp, coexistence
+Four approved pieces. LEAD: touchdrag.js aims one tau ahead of the
+smoothed finger using smoothed velocity — trailing cancelled at speed,
+dead at rest. Verified: sweep trailing ~8px → ±3px. PAUSE: quiet
+button bottom-right (or 'p' key) on snake and tilt ball — the table
+stills, veil says paused. VERSION: small date stamp bottom-left of
+every screen via nav.js — updated by hand at publish. COEXISTENCE
+(smart snake): modes and chips retired — a finger owns the creature
+(stick first, then free touch), tilt listens only when no finger is
+on the glass. Tilt gate at boot only where iOS requires the tap, with
+"carry on without tilt" the afterthought; the joystick appears only
+when tilt data never arrives. modeRow removed; resizeCanvas no longer
+measures it. Verified: no errors, drag moves head, chips absent.

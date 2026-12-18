@@ -141,48 +141,17 @@ body.landscape .completion-message { flex-basis: 100%; margin: 4px 0; }
 
 
 /* ------- the mode switcher: three small buttons, the input audition ------- */
-.mode-row {
-    display: flex;
-    gap: 8px;
-    justify-content: center;
-}
 
-.mode-chip {
-    padding: 5px 14px;
-    border-radius: 14px;
-    border: 2px solid rgba(128, 128, 128, 0.35);
-    background: #fff;
-    color: #555;
-    font-size: 13px;
-    font-weight: 600;
-    cursor: pointer;
-}
 
-.mode-chip.active {
-    background: rgba(52, 199, 89, 0.85);
-    border-color: rgba(52, 199, 89, 0.6);
-    color: white;
-}
 
-body.landscape .mode-row {
-    position: fixed;
-    right: 14px;
-    bottom: 12px;
-    flex-direction: column;
-    gap: 5px;
-}
-body.landscape .mode-chip {
-    padding: 4px 8px;
-    font-size: 11px;
-}
-
+body.landscape body.landscape 
 /* ------- joystick (visible in stick mode only) ------- */
 .joystick-container {
     display: none;
     justify-content: center;
     align-items: center;
 }
-body.mode-stick .joystick-container {
+body.tilt-absent .joystick-container {
     display: flex;
 }
 
@@ -225,39 +194,7 @@ body.landscape .joystick-container {
     transform: translateY(-50%);
     margin: 0;
 }
-body.landscape .mode-row {
-    right: 14px;
-    bottom: 12px;
-    top: auto;
-    transform: none;
-}
-
-/* stick mode portrait (Roger 2026-12-15): the mode chips stack
-   vertically beside the joystick rather than costing a row of their
-   own — the joystick is the tall furniture, the chips ride free */
-body.mode-stick .mode-row {
-    position: fixed;
-    right: 10px;
-    bottom: 10px;
-    flex-direction: column;
-    gap: 5px;
-    z-index: 5;
-}
-body.mode-stick .mode-chip {
-    padding: 4px 8px;
-    font-size: 11px;
-}
-
-/* ------- the tilt gate and the rotate overlay (tilt mode only) ------- */
-.tilt-gate {
-    position: fixed;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    background: rgba(250, 250, 250, 0.92);
-    z-index: 10;
-}
+body.landscape 
 
 .rotate-overlay {
     display: none;
@@ -307,9 +244,21 @@ body.mode-stick .mode-chip {
 
     
     }
-    </style>
+    
+    #pauseBtn { position: fixed; right: 10px; bottom: 10px; width: 36px; height: 36px;
+      border-radius: 50%; border: 1px solid rgba(128,128,128,.5); background: rgba(128,128,128,.12);
+      color: inherit; font: 14px -apple-system, sans-serif; z-index: 45; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; opacity: .55; }
+    #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
+      align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
+    #pauseVeil.show { display: flex; }
+    #pauseVeil span { font: 600 18px Andika, -apple-system, sans-serif; opacity: .8;
+      background: rgba(20,24,28,.55); color: #fff; padding: 8px 22px; border-radius: 12px; }
+</style>
 </head>
 <body>
+  <button id="pauseBtn" aria-label="pause">❚❚</button>
+  <div id="pauseVeil"><span>paused</span></div>
     <div class="container">
         <h1>Snake <span class="version-tag" id="versionTag"></span></h1>
         <div class="table-row" id="tableRow"></div>
@@ -317,11 +266,6 @@ body.mode-stick .mode-chip {
             <canvas id="gameCanvas"></canvas>
         </div>
 
-        <div class="mode-row" id="modeRow">
-            <button class="mode-chip" data-mode="touch">Touch</button>
-            <button class="mode-chip" data-mode="tilt">Tilt</button>
-            <button class="mode-chip" data-mode="stick">Stick</button>
-        </div>
         <div class="joystick-container">
             <div id="joystick" class="joystick">
                 <div class="joystick-background"></div>
@@ -330,7 +274,9 @@ body.mode-stick .mode-chip {
         </div>
         <div class="rotate-overlay" id="rotateOverlay">Turn upright to play</div>
         <div id="tiltGate" class="tilt-gate hidden">
-            <button class="reset-button" onclick="enableTilt()">Enable tilt steering</button>
+            <button class="reset-button" onclick="enableTilt()">Tap to enable tilt</button>
+            <button class="reset-button" onclick="dismissTilt()"
+                style="opacity:.55;font-size:.85em;margin-top:6px">carry on without tilt</button>
         </div>
     </div>
     <script>
@@ -920,13 +866,12 @@ function resizeCanvas() {
         canvas.width = size;
         canvas.height = size;
         document.body.classList.remove('landscape');
-        const bottom = document.querySelector('.container').getBoundingClientRect().bottom
-            || document.getElementById('modeRow').getBoundingClientRect().bottom;
-        /* the joystick in stick mode may poke lower than the container —
-           measure the lowest furniture honestly */
+        const bottom = document.querySelector('.container').getBoundingClientRect().bottom;
+        /* the joystick, when it stands in for an absent tilt, may poke
+           lower than the container — measure the lowest furniture
+           honestly */
         const joyBottom = document.querySelector('.joystick-container').getBoundingClientRect().bottom;
-        const modeBottom = document.getElementById('modeRow').getBoundingClientRect().bottom;
-        const lowest = Math.max(bottom, joyBottom, modeBottom);
+        const lowest = Math.max(bottom, joyBottom);
         const over = lowest - (vh - 6);
         size = size - Math.max(0, over);
     }
@@ -985,7 +930,7 @@ const td = TouchDrag.attach(canvas, {
     objectDiameter: () => game.snakeRadius * 2,
     ringWidth: () => 2.5 * game.scale * game.sizeKnob,
     getPos: () => game.snakePosition,
-    enabled: () => inputMode === 'touch',
+    enabled: () => true,
     onGrab: () => {},
     toBoard: (cx, cy) => {
         const rect = canvas.getBoundingClientRect();
@@ -1046,6 +991,7 @@ const tilt = {
 function handleMotion(evt) {
     if (!Number.isFinite(evt.beta) || !Number.isFinite(evt.gamma)) return;
     tilt.available = true;
+    document.body.classList.remove('tilt-absent');
     tilt.lastBeta = evt.beta;
     tilt.lastGamma = evt.gamma;
 }
@@ -1055,14 +1001,12 @@ function handleMotion(evt) {
 window.addEventListener('deviceorientation', handleMotion);
 
 function updateTiltVector() {
-    if (inputMode === 'tilt') {
-        /* diagnostic window: what the gyroscope is actually saying */
-        const tag = document.getElementById('versionTag');
-        if (tag && tilt.available) tag.textContent = VERSION + ' β' + Math.round(tilt.lastBeta) + ' γ' + Math.round(tilt.lastGamma) +
-            ' v' + Math.hypot(tilt.vector.x, tilt.vector.y).toFixed(2);
-        else if (tag && tilt.permitted && !tag.dataset.warnt) {
-            tag.textContent = VERSION + ' waiting for gyroscope…';
-        }
+    /* diagnostic window: what the gyroscope is actually saying */
+    const tag = document.getElementById('versionTag');
+    if (tag && tilt.available) tag.textContent = VERSION + ' β' + Math.round(tilt.lastBeta) + ' γ' + Math.round(tilt.lastGamma) +
+        ' v' + Math.hypot(tilt.vector.x, tilt.vector.y).toFixed(2);
+    else if (tag && tilt.permitted && !tag.dataset.warnt) {
+        tag.textContent = VERSION + ' waiting for gyroscope…';
     }
     const nowT = performance.now();
     const dtMs = tilt.lastT ? Math.min(nowT - tilt.lastT, 100) : 16;
@@ -1118,62 +1062,58 @@ function enableTilt() {
     }
 }
 
-/* ------- the input modes: one shared game, three small input modules ------- */
-let inputMode = 'touch';
-function setMode(mode) {
-    inputMode = mode;
-    try { localStorage.setItem('snake-mode', mode); } catch (e) {}
-    document.body.classList.toggle('mode-stick', mode === 'stick');
-    document.querySelectorAll('.mode-chip').forEach(b => {
-        b.classList.toggle('active', b.dataset.mode === mode);
-    });
-    /* the tilt gate appears when tilt is chosen and permission is not
-       yet in hand; touch and stick need nothing */
-    const gate = document.getElementById('tiltGate');
-    if (mode === 'tilt' && !tilt.permitted) gate.classList.remove('hidden');
-    else gate.classList.add('hidden');
-    if (mode !== 'tilt') {
-        /* a resting snake shouldn't coast on stale tilt velocity */
-        tilt.vel = { x: 0, y: 0 };
-        tilt.vector = { x: 0, y: 0 };
-    }
-    const tag = document.getElementById('versionTag');
-    if (mode !== 'tilt' && !tag.dataset.warnt) tag.textContent = VERSION;
-    /* the furniture changed — the fit must be re-measured */
-    if (typeof scheduleResize === 'function') scheduleResize();
-    else resizeCanvas();
+/* the input modes are retired (Roger 2026-12-18): tilt and touch
+   coexist by priority, the stick appears only when tilt is absent —
+   nothing to choose, nothing to chip */
+function dismissTilt() {
+    document.getElementById('tiltGate').classList.add('hidden');
+    document.body.classList.add('tilt-absent');
 }
-document.querySelectorAll('.mode-chip').forEach(b => {
-    b.addEventListener('click', () => setMode(b.dataset.mode));
-});
-try {
-    const saved = localStorage.getItem('snake-mode');
-    if (saved === 'touch' || saved === 'tilt' || saved === 'stick') inputMode = saved;
-} catch (e) {}
+/* the boot: tilt is simply part of the creature — the gate appears
+   only where iOS requires its tap, and even then as an afterthought
+   alternative. Where no permission gate exists, listening is free */
+(function bootTilt() {
+    const needsTap = typeof DeviceOrientationEvent !== 'undefined' &&
+        typeof DeviceOrientationEvent.requestPermission === 'function';
+    if (needsTap) {
+        document.getElementById('tiltGate').classList.remove('hidden');
+    } else {
+        tilt.permitted = true;
+    }
+    /* data that never arrives means there is nothing to steer with —
+       the stick stands in. Granting permission late removes it again
+       (the motion listener below) */
+    setTimeout(() => {
+        if (!tilt.available) document.body.classList.add('tilt-absent');
+    }, 4000);
+})();
 
 /* the rotate overlay belongs to tilt alone — touch and stick are
    dual-orientation by nature */
 function orientationPaused() {
     const handheld = 'ontouchstart' in window;
-    const paused = inputMode === 'tilt' && handheld && window.innerWidth > window.innerHeight;
+    const paused = handheld && window.innerWidth > window.innerHeight;
     document.getElementById('rotateOverlay').classList.toggle('show', paused);
     return paused;
 }
 
 function combineMovementVectors() {
-    /* keyboard is always welcome (desktop testing); the mode's own
-       module supplies the rest — one input scheme at a time, the
-       lesson of the old tilt snake */
-    if (inputMode === 'touch') updateTouchVector();
-    if (inputMode === 'tilt') updateTiltVector();
+    /* the coexistence priority (Roger 2026-12-18): a finger owns the
+       creature — the stick first, then a free touch; tilt is only
+       ever listening when NO finger is on the glass. They never speak
+       in the same instant, so there is nothing to arbitrate — the
+       modes and their chips are retired. Keyboard still overrides
+       for desktop testing */
+    updateTouchVector();
+    updateTiltVector();
     const keyboardMagnitude = Math.hypot(
         keyboard.movementVector.x,
         keyboard.movementVector.y
     );
-    let moduleVector = { x: 0, y: 0 };
-    if (inputMode === 'touch') moduleVector = touch.vector;
-    else if (inputMode === 'tilt') moduleVector = tilt.vector;
-    else if (inputMode === 'stick') moduleVector = joystick.movementVector;
+    let moduleVector;
+    if (joystick.isActive) moduleVector = joystick.movementVector;
+    else if (touch.active) moduleVector = touch.vector;
+    else moduleVector = tilt.vector;
     const moduleMagnitude = Math.hypot(moduleVector.x, moduleVector.y);
     return keyboardMagnitude > moduleMagnitude ? keyboard.movementVector : moduleVector;
 }
@@ -1263,7 +1203,7 @@ function drawSnake() {
 }
 
 function drawTouchDoughnut() {
-    if (inputMode !== 'touch' || game.boardSize.width <= 0) return;
+    if (game.boardSize.width <= 0) return;
     td.draw(ctx);
 }
 
@@ -1286,11 +1226,27 @@ function render() {
     drawTouchDoughnut();
 }
 
+
+    /* the cheap pause (Roger 2026-12-18): a quiet button, a still table,
+       and control handed back to the interrupted */
+    let manualPause = false;
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseVeil = document.getElementById('pauseVeil');
+    function setPause(v) {
+      manualPause = v;
+      pauseVeil.classList.toggle('show', v);
+      pauseBtn.textContent = v ? '▶' : '❚❚';
+    }
+    pauseBtn.addEventListener('click', () => setPause(!manualPause));
+    document.addEventListener('keydown', e => {
+      if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
+    });
+
 function gameLoop(currentTime) {
     const deltaTime = (currentTime - lastTime) / 1000;
     lastTime = currentTime;
     
-    if (!orientationPaused()) {
+    if (!orientationPaused() && !manualPause) {
         const movementVector = combineMovementVectors();
         game.update(movementVector, deltaTime);
     }
@@ -1392,10 +1348,9 @@ refreshChips();
 resizeCanvas();
 keyboard.init();
 joystick.init('joystick');
-setMode(inputMode);
 requestAnimationFrame(gameLoop);
 
     </script>
-    <script src="nav.js?v=38"></script>
+    <script src="nav.js?v=39"></script>
 </body>
 </html>

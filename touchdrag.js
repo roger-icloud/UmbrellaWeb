@@ -41,6 +41,7 @@ window.TouchDrag = (function () {
       st.objX = o.x; st.objY = o.y;
       st.downT = performance.now();
       st.lastT = 0;
+      st.vx = st.vy = 0;   /* the lead starts life empty-handed */
       if (opts.onGrab) opts.onGrab(p.x, p.y);
     }
     function move(evt) {
@@ -72,17 +73,32 @@ window.TouchDrag = (function () {
       const dtMs = st.lastT ? Math.min(now - st.lastT, 100) : 16;
       st.lastT = now;
       const lerp = 1 - Math.exp(-dtMs / tauMs);
+      const psx = st.sx, psy = st.sy;
       st.sx += (st.x - st.sx) * lerp;
       st.sy += (st.y - st.sy) * lerp;
+      /* predictive lead (Roger 2026-12-18): smoothing costs a constant
+         few pixels of trailing at speed — but the finger's velocity is
+         knowable, so aim one tau AHEAD of the smoothed position. The
+         lead cancels the trailing exactly at steady motion and dies
+         away at rest, where jitter would live. Velocity itself is
+         smoothed so a single wild sample can't throw the aim */
+      const dtSec = Math.max(dtMs / 1000, 0.001);
+      const nvx = (st.sx - psx) / dtSec, nvy = (st.sy - psy) / dtSec;
+      st.vx = (st.vx || 0) + (nvx - (st.vx || 0)) * lerp;
+      st.vy = (st.vy || 0) + (nvy - (st.vy || 0)) * lerp;
+      const leadS = tauMs / 1000;
+      const lx = st.sx + st.vx * leadS, ly = st.sy + st.vy * leadS;
       /* the lift engages only as the finger TRAVELS (Roger 2026-12-18):
          a mere tap must not hop the object — the rise is earned by
          movement, fading in over the first tapMove of travel */
       const dist = Math.hypot(st.sx - st.grabX, st.sy - st.grabY);
       const liftFrac = Math.max(0, Math.min(1, (dist - tapMove) / tapMove));
       const lift = opts.objectDiameter() * liftShare * liftFrac;
+      /* the lift and the mirror measure from the smoothed finger as
+         before; only the aim is led */
       st.want = {
-        x: st.objX + (st.sx - st.grabX),
-        y: st.objY + (st.sy - st.grabY) - lift
+        x: st.objX + (lx - st.grabX),
+        y: st.objY + (ly - st.grabY) - lift
       };
       return { x: st.want.x, y: st.want.y, dtMs: dtMs };
     }

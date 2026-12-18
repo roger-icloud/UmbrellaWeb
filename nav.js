@@ -370,4 +370,15 @@
     document.body.appendChild(pennantBtn);
   document.body.appendChild(panel);
   document.body.appendChild(win);
+
+  /* the quiet version stamp (Roger 2026-12-18): one small date in the
+     corner of every screen, so a report of "what am I looking at" is
+     never guesswork. Updated by hand at publish — the date IS the
+     version; invisible unless looked for */
+  const stamp = document.createElement('div');
+  stamp.textContent = '2026-12-18';
+  stamp.style.cssText = 'position:fixed;left:6px;bottom:4px;font:10px ' +
+    '-apple-system,sans-serif;opacity:.28;z-index:40;pointer-events:none;' +
+    'color:inherit';
+  document.body.appendChild(stamp);
 })();

@@ -48,6 +48,17 @@
       const done = new Set(UW.done(page));
       return SCHOOL.find(t => t <= maxT && !done.has(t)) || 0;
     },
+    /* every table this visit has completed ANYWHERE (optionally
+       excluding one page) — tilt ball's ladder reads this so a child
+       doesn't re-prove what another screen already saw (2026-12-18) */
+    doneAcross(except) {
+      const out = new Set();
+      for (const page of Object.keys(memory.pages)) {
+        if (page === except) continue;
+        for (const t of Object.keys(memory.pages[page])) out.add(Number(t));
+      }
+      return [...out];
+    },
     paint(row, page) {
       const btns = [...row.children];
       const done = new Set(UW.done(page));

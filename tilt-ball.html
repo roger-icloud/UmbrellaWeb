@@ -155,6 +155,7 @@
     <button class="quiet" id="againNo">No</button>
   </div>
 
+  <script src="progress.js?v=1"></script>
   <script src="snake.js?v=2"></script>
   <script src="touchdrag.js?v=1"></script>
 
@@ -460,6 +461,7 @@
     let cleanSinks = 0;        // balls homed first-try this round
     let dealtCount = 0;        // rack size this round
     let roundInterlude = null; // {t0, secs, adv} during the table-rest
+    const roundFed = new Set();     // hole values fed this round — the record's evidence
     let glints = [];           // {hole, at, s, kind:'spark'|'glow'}
     let newHoleVs = STAGES[0].holes.slice(); /* values that arrived
         this stage — drawn with a soft halo until their first ball
@@ -767,6 +769,10 @@
        sequence and a warm glow swells and fades over the table —
        where strings-of-collected-numbers can later emerge */
     function endRound(now) {
+      /* first wire of the shared record (Roger 2026-12-18): a round's
+         evidence is which tables were actually FED — sunk in a numbered
+         hole — not which holes merely stood open */
+      if (window.UW && roundFed.size) UW.completed('tilt-ball', [...roundFed]);
       const clean = cleanSinks >= Math.ceil(CLEAN_FRAC * dealtCount);
       const adv = clean && stage < STAGES.length - 1;
       if (clean && ++cleanRacks >= GAME_RACKS) {
@@ -857,6 +863,7 @@
       }
       layOut(now);
       hasTaken.clear();
+      roundFed.clear();
       for (const h of activeHoles())
         if (h.born === undefined) h.born = now;
       buildRack(now);
@@ -1146,6 +1153,7 @@
           if (!refused) cleanSinks++;
           slop = 0;
           sunk.push({ v: ballNum, hole: sink.hole });
+          if (sink.hole.v) roundFed.add(sink.hole.v);
           hasTaken.add(sink.hole);
           /* the fed count — a numbered hole that reaches its appetite
              is sated: this very gulp becomes the transformation, the
@@ -1585,6 +1593,16 @@
       requestAnimationFrame(frame);
     }
     layOut();
+    /* the record's first read (Roger 2026-12-18): if this visit has
+       already made tables on OTHER screens, the ladder opens where
+       that evidence runs out — a child doesn't re-prove what the
+       snake or the puzzle already saw them do. Session-only evidence,
+       so this fires only when tilt ball isn't the visit's first stop */
+    if (window.UW && UW.doneAcross) {
+      const made = new Set(UW.doneAcross('tilt-ball'));
+      while (stage < STAGES.length - 1 &&
+             STAGES[stage].holes.filter(v => v !== 0).every(v => made.has(v))) stage++;
+    }
     startRound(performance.now());
     // ?demo=1 — menu-card attract loop: the game plays itself, tapping
     // a fitting hole for each ball via the ordinary tap path

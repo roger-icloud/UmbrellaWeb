@@ -700,3 +700,14 @@ the finger fades in over the first tapMove px of travel. Verified:
 still finger 0.0 offset, 60px drag mirrors fully with lift. One file,
 both games. Roger's release-only judgement grammar stands: nothing is
 captured or refused while held.
+
+## 2026-12-18 — tilt ball joins the shared record
+First wire of unification. WRITE: at each round's end, the tables
+actually FED (sunk in a numbered hole, not merely stood open) are
+recorded via UW.completed('tilt-ball', …). READ: at game start the
+ladder opens where the visit's other-screen evidence runs out — a
+child who made 2/10/3 on the snake opens tilt ball at the stage where
+5s join, not back at the beginning. Session-only evidence: fires only
+when tilt ball isn't the visit's first stop. progress.js gains
+UW.doneAcross(except). Verified: cross-page record correct, skip
+logic 0/1/3/8 for none/2-10-3/+4-5/all.

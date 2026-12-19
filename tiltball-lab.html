@@ -369,19 +369,32 @@
         label: 'last digit', holes: [2, 10, 5],
         blurb: 'endings do all the work — nothing here needs the facts'
       },
-      trappair: {
-        label: 'trap pair', holes: [2, 4, 3],
-        blurb: '2 and 4 out together — every 4-fit also fits the 2'
+      sparse: {
+        label: 'three holes', holes: [2, 5, 3],
+        rails: { 2: 'mid', 5: 'near', 3: 'near' },
+        blurb: 'the sparse table — few mouths, few doubts'
+      },
+      crowded: {
+        label: 'nine holes', holes: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+        rails: { 10: 'near', 5: 'near', 2: 'mid', 3: 'mid', 4: 'mid', 6: 'mid', 7: 'far', 8: 'far', 9: 'far' },
+        blurb: 'the full table — several right answers compete for every ball'
       },
       deepfit: {
-        label: 'deep fit', holes: [2, 4, 8, 3],
-        rails: { 2: 'far', 4: 'far', 8: 'mid', 3: 'near' },
-        blurb: 'the easy answers wait at the back — the costly ones come forward'
+        label: 'deep fit', holes: [2, 3, 4, 5, 6, 8, 9, 10],
+        rails: { 2: 'far', 4: 'far', 10: 'far', 5: 'mid', 8: 'mid', 3: 'near', 6: 'near', 9: 'near' },
+        blurb: 'the easy answers wait at the back — the costly holes come forward'
       },
-      fleeting: {
-        label: 'fleeting', holes: [2, 5, 7],
-        fleeting: { 7: { open: 7, closed: 9 } },
-        blurb: 'the 7 opens in windows — take it now, wait, or let it pass'
+      bonus: {
+        label: 'the offering', holes: [2, 3, 4, 5, 6],
+        rails: { 2: 'mid', 3: 'near', 4: 'mid', 5: 'near', 6: 'near' },
+        bonusHole: 7,
+        blurb: 'when a served ball fits the 7, a seventh mouth opens — take it or leave it'
+      },
+      question: {
+        label: 'the question mark', holes: [2, 3, 4, 5, 6, 0],
+        rails: { 2: 'mid', 3: 'near', 4: 'mid', 5: 'near', 6: 'near' },
+        strays: true,
+        blurb: 'some balls fit nothing — the ? stands alone at the centre, not a bin but a place'
       },
     };
     const arrName = new URLSearchParams(location.search).get('arr');
@@ -407,6 +420,16 @@
       STAGES.push({ holes: arr.holes.slice() });
       const rr = arr.rails || {};
       for (const h of HOLES) if (rr[h.v]) h.rail = rr[h.v];
+      /* the question mark stands alone (Roger 2026-12-19): not a bin at
+         the rail's end but a place of its own, centre-table, away from
+         the crowd — somewhere a ball is deliberately CARRIED to */
+      if (arr.strays) {
+        RAIL.solo = { y: 0.52, xs: [[], [0.5]] };
+        HOLES.find(h => h.v === 0).rail = 'solo';
+      }
+      /* the offering: the bonus mouth is not part of the standing set —
+         it opens only when a served ball fits it */
+      if (arr.bonusHole) HOLES.find(h => h.v === arr.bonusHole).rail = 'ctr';
     }
     const TWINKLE_SECS = 0.7;    // glint on a correct-home sink
 
@@ -550,7 +573,7 @@
     function layOut(now) {
       const hs = activeHoles();
       let rowOf = h => h.rail;
-      if (LAYOUT !== 'classic') {
+      if (LAYOUT !== 'classic' && !LAB.arr) {
         /* newest first: fill the front row, then the middle, then
            the back; "?" keeps its centre rail */
         const order = STAGES[STAGES.length - 1].holes;
@@ -763,6 +786,21 @@
         const t = rack[i]; rack[i] = rack[j]; rack[j] = t;
       }
       rack = rack.slice(0, RACK_SIZE);
+      /* strays (the question arrangement): some balls fit nothing —
+         their only honest home is the ?. The gross-error evidence is
+         the point: does the child KNOW nothing wants them */
+      if (LAB.arr && ARRANGEMENTS[LAB.arr].strays) {
+        const qHome = HOLES.find(h => h.v === 0);
+        const pool = [];
+        for (let n = 7; n <= 144; n++)
+          if (!activeHoles().some(h => h.v !== 0 && n % h.v === 0)) pool.push(n);
+        let planted = 0;
+        for (let i = 1; i < rack.length && planted < 3 && pool.length; i += 3) {
+          const k = (Math.random() * pool.length) | 0;
+          rack[i] = { v: pool.splice(k, 1)[0], home: qHome };
+          planted++;
+        }
+      }
       rackBorn = now;
       dealtCount = rack.length;
       cleanSinks = 0;
@@ -793,6 +831,18 @@
       const it = rack.splice(idx, 1)[0];
       ballNum = it.v; ballHome = it.home;
       liveSince = now;
+      /* the offering (Roger 2026-12-19): no timer, no pressure — when a
+         served ball fits the bonus mouth, it simply OPENS, an additional
+         choice for as long as this ball lives. For the able a deeper
+         home; for others a mouth to steer past — both readings evidence */
+      if (LAB.arr && ARRANGEMENTS[LAB.arr].bonusHole) {
+        const bh = HOLES.find(h => h.v === ARRANGEMENTS[LAB.arr].bonusHole);
+        if (ballNum % bh.v === 0 && !bh.live) {
+          bh.live = true; bh.born = now;
+          layOut(now);
+          logEvt({ type: 'bonus-open', n: ballNum, hole: bh.v });
+        }
+      }
       logEvt({ type: 'feed', n: ballNum, open: activeHoles().map(h => h.v) });
       const p = spawnPoint();
       ball.x = p.x; ball.y = p.y; ball.vx = ball.vy = 0;
@@ -1311,6 +1361,10 @@
           if (fs.length > 1 &&
               sink.hole.depth === Math.max(...fs.map(h => h.depth))) chime();
           ballNum = 0; ballHome = null; sink = null; auto = null;
+          if (LAB.arr && ARRANGEMENTS[LAB.arr].bonusHole) {
+            const bh = HOLES.find(h => h.v === ARRANGEMENTS[LAB.arr].bonusHole);
+            if (bh.live) { bh.live = false; layOut(now); }
+          }
           if (rack.length) launchAt = now + LAUNCH_GAP;
           else endRound(now);
         }

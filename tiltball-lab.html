@@ -376,7 +376,7 @@
       },
       crowded: {
         label: 'nine holes', holes: [2, 3, 4, 5, 6, 7, 8, 9, 10],
-        rails: { 10: 'near', 5: 'near', 2: 'mid', 3: 'mid', 4: 'mid', 6: 'mid', 7: 'far', 8: 'far', 9: 'far' },
+        rails: { 10: 'near', 5: 'near', 2: 'mid', 4: 'mid', 6: 'mid', 9: 'mid', 3: 'far', 7: 'far', 8: 'far' },
         blurb: 'the full table — several right answers compete for every ball'
       },
       deepfit: {
@@ -391,10 +391,10 @@
         blurb: 'when a served ball fits the 7, a seventh mouth opens — take it or leave it'
       },
       question: {
-        label: 'the question mark', holes: [2, 3, 4, 5, 6, 0],
-        rails: { 2: 'mid', 3: 'near', 4: 'mid', 5: 'near', 6: 'near' },
+        label: 'the question mark', holes: [3, 4, 6, 7, 8, 9, 0],
+        rails: { 7: 'far', 8: 'far', 9: 'far', 3: 'near', 4: 'near', 6: 'near' },
         strays: true,
-        blurb: 'some balls fit nothing — the ? stands alone at the centre, not a bin but a place'
+        blurb: 'some balls fit nothing — the ? stands alone in the middle row, not a bin but a place'
       },
     };
     const arrName = new URLSearchParams(location.search).get('arr');
@@ -424,12 +424,9 @@
          the rail's end but a place of its own, centre-table, away from
          the crowd — somewhere a ball is deliberately CARRIED to */
       if (arr.strays) {
-        RAIL.solo = { y: 0.52, xs: [[], [0.5]] };
+        RAIL.solo = { y: 0.38, xs: [[], [0.5]] };
         HOLES.find(h => h.v === 0).rail = 'solo';
       }
-      /* the offering: the bonus mouth is not part of the standing set —
-         it opens only when a served ball fits it */
-      if (arr.bonusHole) HOLES.find(h => h.v === arr.bonusHole).rail = 'ctr';
     }
     const TWINKLE_SECS = 0.7;    // glint on a correct-home sink
 
@@ -836,11 +833,16 @@
          choice for as long as this ball lives. For the able a deeper
          home; for others a mouth to steer past — both readings evidence */
       if (LAB.arr && ARRANGEMENTS[LAB.arr].bonusHole) {
-        const bh = HOLES.find(h => h.v === ARRANGEMENTS[LAB.arr].bonusHole);
-        if (ballNum % bh.v === 0 && !bh.live) {
-          bh.live = true; bh.born = now;
-          layOut(now);
-          logEvt({ type: 'bonus-open', n: ballNum, hole: bh.v });
+        const bv = ARRANGEMENTS[LAB.arr].bonusHole;
+        if (ballNum % bv === 0) {
+          /* never morph a mouth the live ball itself may need —
+             a ball whose only home just changed number is orphaned */
+          const host = HOLES.find(h => h.live && (h.v === 2 || h.v === 5) && ballNum % h.v !== 0);
+          if (host && !host.morphed) {
+            host.morphed = host.v;
+            host.v = bv;
+            logEvt({ type: 'bonus-open', n: ballNum, hole: bv, host: host.morphed });
+          }
         }
       }
       logEvt({ type: 'feed', n: ballNum, open: activeHoles().map(h => h.v) });
@@ -1362,8 +1364,8 @@
               sink.hole.depth === Math.max(...fs.map(h => h.depth))) chime();
           ballNum = 0; ballHome = null; sink = null; auto = null;
           if (LAB.arr && ARRANGEMENTS[LAB.arr].bonusHole) {
-            const bh = HOLES.find(h => h.v === ARRANGEMENTS[LAB.arr].bonusHole);
-            if (bh.live) { bh.live = false; layOut(now); }
+            const host = HOLES.find(h => h.morphed);
+            if (host) { host.v = host.morphed; host.morphed = 0; }
           }
           if (rack.length) launchAt = now + LAUNCH_GAP;
           else endRound(now);

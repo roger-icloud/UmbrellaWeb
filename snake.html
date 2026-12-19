@@ -1067,9 +1067,16 @@ if (uwSettings.joystick) {
     const needsTap = typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function';
     if (needsTap && tiltEnabled) {
+        /* retry on every touch until the permission resolves — the ask
+           must ride inside a gesture, and not every touch qualifies
+           (home-screen web apps are fussier than Safari). A single-shot
+           listener left tilt permanently dead when its one try didn't */
         const ask = () => {
-            window.removeEventListener('touchstart', ask);
-            window.removeEventListener('mousedown', ask);
+            if (tilt.permitted) {
+                window.removeEventListener('touchstart', ask);
+                window.removeEventListener('mousedown', ask);
+                return;
+            }
             enableTilt();
         };
         window.addEventListener('touchstart', ask, { passive: true });

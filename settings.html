@@ -195,9 +195,22 @@
       };
       tog.addEventListener('click', () => {
         const s = get();
-        Object.assign(s, write[key](!read[key](s)));
+        const nowOn = !read[key](s);
+        Object.assign(s, write[key](nowOn));
         put(s);
         paint();
+        /* tilt switched on: this click IS a user gesture, so a device
+           that gates its motion data can be asked right here — the
+           reliable home for the system dialog (Roger 2026-12-19) */
+        if (key === 'tilt' && nowOn
+          && typeof DeviceOrientationEvent !== 'undefined'
+          && typeof DeviceOrientationEvent.requestPermission === 'function') {
+          DeviceOrientationEvent.requestPermission().catch(() => {});
+          if (typeof DeviceMotionEvent !== 'undefined'
+            && typeof DeviceMotionEvent.requestPermission === 'function') {
+            DeviceMotionEvent.requestPermission().catch(() => {});
+          }
+        }
       });
       paint();
     });

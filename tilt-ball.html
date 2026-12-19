@@ -1021,7 +1021,9 @@
       // fires the events while matchMedia/orientation still report the
       // OLD facing — dims tell the truth at call time (tilt-snake rule)
       const portrait = H >= W;
-      paused = handheld && !portrait;
+      /* the restraint exists for the gyroscope's sake alone (Roger
+         2026-12-19): touch-only players are orientation-free */
+      paused = handheld && tiltOn && !portrait;
       rotOverlay.classList.toggle('hidden', !paused);
     }
     function scheduleOrientationCheck() {
@@ -1676,7 +1678,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=44"></script>
+  <script src="nav.js?v=45"></script>
     <div id="mstat"></div>
     <script>
       /* motion diagnostic — one line, bottom-left, so a home-screen

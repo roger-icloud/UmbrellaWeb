@@ -31,7 +31,6 @@
     /* the workbench piece (Roger 2026-12-12): the innocent ancestor,
        on the snake menu only — not advertised on the index tiles
        while the rebuild grows out of it */
-    { label: 'Snake', href: 'snake.html' },  /* the merged snake (2026-12-14): one core, three input modes — touch, tilt, stick — switched on the page; the three sibling files remain as uncontaminated references */
     { type: 'sep' },
     ...(standalone || !fsCapable ? [] : [{ label: 'Fullscreen', action: 'fullscreen' }]),
     { label: 'Feedback', href: 'feedback.html' },
@@ -44,7 +43,7 @@
   /* palette-aware chrome (2026-12-05): pages that include palette.js
      get light chips on the daylight scheme; unmigrated pages keep the
      dark set — one nav, two coats, same rule as the scenes */
-  const lite = !!(window.PAL && PAL.mode === 'light');
+  const lite = true;   /* the light coat always (Roger 2026-12-19) */
   const chip = lite ? 'rgba(255,255,255,.72)' : 'rgba(20, 28, 36, .65)';
   const chipEdge = lite ? '#8a97a1' : '#3a4a58';
   const panelBg = lite ? 'rgba(252,250,246,.97)' : 'rgba(14, 20, 26, .96)';
@@ -376,7 +375,7 @@
      never guesswork. Updated by hand at publish — the date IS the
      version; invisible unless looked for */
   const stamp = document.createElement('div');
-  stamp.textContent = '2026-12-19d';
+  stamp.textContent = '2026-12-19e';
   stamp.style.cssText = 'position:fixed;left:6px;top:4px;font:10px ' +
     '-apple-system,sans-serif;opacity:.28;z-index:40;pointer-events:none;' +
     'color:inherit';

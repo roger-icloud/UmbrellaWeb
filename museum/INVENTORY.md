@@ -44,3 +44,5 @@ Each entry notes what it was and why it rests, where known.
 - `sorter.html` — sorting experiment.
 - `square.html` — hundred-square precursor (lives on as patterns.html).
 - snake-coexistence-2026-12-18.html — the merged snake at its best: touch/tilt coexisting by finger priority, predictive lead, pause, availability-bound rail. Shelved the day the display was tidied (Roger: "very good indeed").
+
+- tilt-snake-original-2026-12-19.html — the pre-unification tilt snake, shelved the day the merged snake took its name (2026-12-19). Reference only; its steering predates the shared touch grammar.

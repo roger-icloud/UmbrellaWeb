@@ -777,3 +777,8 @@ shelved with inventory entry — "very good indeed" preserved.
 - Tilt and Joystick are now rows in settings (uw-settings, per device). Tilt defaults ON (a capability, declined as a preference); Joystick defaults OFF (request-only). The tilt row carries the tilting-car icon.
 - Roger's two checks at boot: a tilt-capable device AND tilt wanted — only then is anyone troubled by the permission ask. Decline tilt in settings and the dialog never happens.
 - The pause veil is radically simplified: a transparent button, the familiar triangle beside the word Play, nothing else. The "paused" word and the grey pill are gone; no steering options trouble the interruption.
+
+## 2026-12-19e — the merged snake takes the tilt-snake name; orientation freed for touch-only players
+- snake.html IS tilt-snake.html now: the merged snake (touch+tilt coexistence, shared grammar) moved onto the old file's name; the pre-unification original is shelved in museum/tilt-snake-original-2026-12-19.html. snake.html is a redirect stub. The Snake entry is gone from the snake menu — the tile on the home page is the door.
+- The snake menu wears the light coat always.
+- The rotate-to-portrait restraint exists for the gyroscope's sake alone: it now applies only when tilt is genuinely in play (tilt enabled AND permission resolved). Touch-only players are orientation-free in both tilt snake and tilt ball.

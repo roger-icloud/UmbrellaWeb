@@ -1,0 +1,1333 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="gate.js?v=3"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#101418">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Tilt Snake — Any Number of Times</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: var(--pal-page);
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: var(--pal-veil);
+      color: var(--pal-ink);
+      z-index: 10;
+      text-align: center;
+      padding: 24px;
+    }
+
+    .overlay .title {
+      font-size: 22px;
+    }
+
+    .overlay .sub {
+      font-size: 13px;
+      color: var(--pal-inkSoft);
+      margin-top: 14px;
+      max-width: 340px;
+    }
+
+    .overlay button.go {
+      font-size: 20px;
+      padding: 16px 32px;
+      border-radius: 14px;
+      border: none;
+      background: #4da3ff;
+      color: #fff;
+      margin-top: 16px;
+    }
+
+    .overlay .btnrow {
+      display: flex;
+      gap: 14px;
+    }
+
+    .overlay button.quiet {
+      background: var(--pal-quietBtn);
+      color: var(--pal-ink);
+      border: 1px solid var(--pal-tipEdge);
+    }
+
+    /* the end-bar fades up in the bottom strip while the coiled snake
+       and its numeral stay on screen above it */
+    #doneBar {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      padding: 10px 18px;
+      z-index: 12;
+      color: var(--pal-ink);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.6s ease;
+    }
+
+    #doneBar.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #doneBar .prompt {
+      font-size: 18px;
+      font-weight: 600;
+    }
+
+    #doneBar button {
+      font-size: 17px;
+      font-family: inherit;
+      padding: 10px 24px;
+      border-radius: 12px;
+      border: none;
+      background: #4da3ff;
+      color: #fff;
+    }
+
+    #doneBar button.quiet {
+      background: var(--pal-quietBtn);
+      color: var(--pal-ink);
+      border: 1px solid var(--pal-tipEdge);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+  <meta name="description" content="Steer a snake by tilting the screen and catch the multiples of your times table in order.">
+</head>
+
+<body>
+
+  <canvas id="c"></canvas>
+
+  <div id="rotOverlay" class="overlay hidden">
+    <div class="title">Rotate back</div>
+    <div class="sub">The game waits for you.</div>
+  </div>
+
+  <div id="tableOverlay" class="overlay hidden">
+    <div class="title">Tilt Snake</div>
+    <div class="sub">Pick a table, then collect <b>in order</b>.</div>
+  </div>
+
+  <div id="overlay" class="overlay hidden">
+    <div class="title" id="tableLabel"></div>
+    <div class="sub">Tilt, or drag a finger, to steer.</div>
+    <button class="go" id="go">Tap to enable tilt</button>
+    <div class="sub" id="why"></div>
+  </div>
+
+  <div id="doneBar">
+    <span class="prompt">Another snake?</span>
+    <button id="againYes">Yes</button>
+    <button class="quiet" id="againNo">No</button>
+  </div>
+
+  <script src="palette.js?v=7"></script>
+  <script src="anim.js?v=36"></script>
+  <script src="hint.js"></script>
+  <script src="progress.js"></script>
+  <script src="guest.js?v=6"></script>
+
+  <script>
+    'use strict';
+
+    /* ---------- tunables ---------- */
+    const SNAKE_SPEED = 150;   // design-px/s at full tilt / full drive
+    const TURN_RATE = 5.0;    // rad/s hard cap on heading change
+    const TURN_RESPOND = 6;   // /s proportional approach to target heading
+    const TILT_DEAD = 0.4;    // gravity magnitude below which heading holds
+    const FULL_TILT = 3.5;    // gravity magnitude giving full speed
+    const IDLE_DRIVE = 0.15;  // fraction of speed while level / holding
+    const TOUCH_FULL = 120;   // drag distance (design-px) giving full speed
+    const AUTO_FULL = 90;    // tap-target approach distance for full speed
+    const SMOOTHING = 0.18;   // low-pass on gravity input
+    const HEAD_R = 18;
+    const SEG_R = 15;
+    const SEG_GAP = 30;       // centre spacing between tail segments
+    const NUM_R = 20;         // radius of scattered numeral circles
+    const NUM_MARGIN = 56;    // keep numerals this far from screen edge
+    const NUM_SEP = NUM_R * 2 + 34;  // min separation between numerals
+    const FLASH_SECS = 0.6;   // refusal ring duration
+    const EAT_DIST = HEAD_R + NUM_R - 4;
+    const TARGET_GLOW = true; // soft halo on the next numeral to collect
+    const HINT_MARK = 0.05;   // hint strength where the target is outlined
+    const HINT_HALO = 0.3;    // strength where the halo starts breathing
+    const TAP_PAD = 10;     // extra tap tolerance around numerals, px
+    const MANUAL_TILT = 1.5;    // tilt magnitude that cancels tap-autopilot
+    // after a tapped catch the snake dithers — heads for one number, changes
+    // its mind for another, then gives way slowly to the slope — which
+    // leaves time for the next tap to land
+    const FEINT_DIST = 35;      // design-px travelled toward each feint number (about a segment)
+    const FEINT_MAX = 1.2;      // s cap on each feint, in case a wall stops it
+    const FEINT_DRIVE = 0.35;   // fraction of speed while dithering
+    const SETTLE_TURN = 1.4;    // rad/s — the slow turn downhill
+    const SETTLE_MAX = 2.5;     // s cap on that turn
+    const BUMP_SECS = 1.1;      // s of puzzled wobble after the head meets a wall
+    const BUMP_DRIVE = 0.3;     // fraction of speed during it
+    const BUMP_WOBBLE = 0.4;    // rad of the head-shake
+    const BUMP_INWARD = 0.35;   // rad the path along a wall leans away from it
+    const BUMP_LOOP = 0.6;      // rad past straight-out when looping out of a corner
+    const BUMP_CORNER = 60;     // design-px from a wall's end that counts as a corner
+    const MISS_STALL = 1.4;     // s of dazed stall after a wrong catch —
+                                // carelessness costs a moment, not spectacle
+    const MISS_DRIVE = 0;       // a stall is a true stop — the paused snake
+                                // cannot travel over a wrong number
+    // propped and left alone, the snake sleepwalks a slow figure of eight
+    // along the downhill wall instead of pressing into it
+    const SLEEP_DRIVE = 0.3;    // fraction of speed while sleepwalking
+    const SLEEP_LOOP = 45;      // design-px each loop of the eight reaches off the wall
+    const SLEEP_END = 20;       // design-px kept clear of the wall's ends
+    const SLEEP_BAND = 60;      // how near the wall it must slide before it starts
+    const SLEEP_LEAD = 40;      // design-px ahead on the path it steers for
+    const SLEEP_EYES = 0.5;     // drowsy eyelids, as a share of open
+    /* sleepwalking retired from live play (Roger 2026-12-10): near the
+       downhill wall the snake took the steering and wandered its
+       figure-of-eight — charming as character, but it read as the head
+       EVADING targets, making a perfect score difficult for the wrong
+       reasons. The steering belongs to the player whenever they are
+       driving. Kept behind the switch for the standalone/joystick
+       conversation, where idle character may matter again */
+    const SLEEP_ON = false;
+    const BLINK_MIN = 2.4, BLINK_MAX = 6;  // s between blinks
+    const BLINK_SECS = 0.28;               // lid dip duration
+
+    // Many Android devices report the motion axes with the opposite sign
+    // convention to iOS — tilt arrives inverted. Auto-flip on Android;
+    // append ?tilt=normal or ?tilt=invert to the URL to force either way.
+    const qs = new URLSearchParams(location.search);
+    const AXIS_FLIP = qs.get('tilt') === 'invert' ? true
+      : qs.get('tilt') === 'normal' ? false
+        : /android/i.test(navigator.userAgent);
+
+    /* ---------- game state ---------- */
+    let table = 7;
+    let state = 'menu';          // menu | ready | play | celebrate | done
+    let head = { x: 0, y: 0 };   // positioned by reset() before play
+    let heading = -Math.PI / 2;
+    let segs = [];               // collected tail segments, index 0 = nearest head (×1..×12)
+    let trail = [];              // the head's recent path, newest first; the tail follows it
+    let nums = [];               // {v, x, y, flashUntil}
+    let nextIdx = 0;             // next multiple ordinal to collect
+    let startT = 0, doneMs = 0, misses = 0, roundMs = [];
+    let autoTarget = null;       // numeral the snake is being steered to by tap
+    let tiltBase = null;         // lean held when the tap landed — a deliberate
+    //   re-tilt cancels the autopilot; the resting angle must not
+    let lastCollectT = 0;        // performance.now() of last collection / start
+    const gamesDone = {};        // games finished per table this visit —
+                                 //   a new table rows the help back, like a
+                                 //   teacher meeting a new topic
+    let holdPhase = 0;           // dither after a tapped catch: 0 off, 1-2 feints, 3 turning downhill
+    let holdT0 = 0;              // when the current phase began
+    let feintFrom = null;        // where the current feint began
+    let feintTo = null;          // the numeral the snake is pretending to head for
+    let bumpUntil = 0, bumpT0 = 0, bumpTarget = 0;  // puzzled spell after meeting a wall
+    let dazeUntil = 0, dazeT0 = 0, dazeHeading = 0; // stall after a wrong catch
+    let sleepy = false, sleepWall = null, sleepT = 0;  // sleepwalk state; sleepT runs along the eight
+    let lastDrive = 0;           // last frame's drive, so sleepwalking slows in gently
+    let nextBlinkAt = 0, blinkT0 = -1;
+
+    /* ---------- canvas: virtual resolution ----------
+       The whole game is laid out in "design px" — a board DESIGN_W wide,
+       matching the iPhone-8 space the tunables were chosen in. One scale
+       K (screen width / design width) maps design→real px at render time,
+       so positions, radii and speed all scale together: SNAKE_SPEED is a
+       constant fraction of screen per second on any device. Height is
+       left to breathe — taller screens simply get more logical room. */
+    const DESIGN_W = 375;
+    /* On screens far wider than the design px, scaling objects by K makes
+       a bus-sized snake and starves the logical height. Cap K and let the
+       logical world widen instead: iPhone-8 behaviour is untouched
+       (K = 1), a 1440px desktop gets ~1.8× objects in a bigger field. */
+    const K_MAX = 1.8;        // largest object scale we allow
+    const MIN_DESIGN_H = 480; // logical board never shorter than this
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, Wd = 0, Hd = 0, DPR = 1, K = 1;
+    function resize() {
+      // visualViewport, not innerHeight: iOS reports layout space that
+      // includes area under the browser toolbar — vv is what is actually
+      // visible, so dealt numerals can't land under the chrome
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
+      // transient degenerate sizes during fullscreen transitions would
+      // collapse the scale transform and blank the canvas — ignore them
+      if (w < 50 || h < 50) return;
+      DPR = Math.min(window.devicePixelRatio || 1, 3);
+      W = w; H = h;
+      K = Math.min(W / DESIGN_W, H / MIN_DESIGN_H, K_MAX);
+      Wd = W / K; Hd = H / K;
+      cv.width = W * DPR; cv.height = H * DPR;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+      // a mid-game resize can shrink the logical board — clamp things in
+      nums.forEach(n => {
+        n.x = Math.min(Math.max(n.x, NUM_MARGIN), Wd - NUM_MARGIN);
+        n.y = Math.min(Math.max(n.y, NUM_MARGIN), Hd - NUM_MARGIN);
+      });
+      head.x = Math.min(Math.max(head.x, HEAD_R), Wd - HEAD_R);
+      head.y = Math.min(Math.max(head.y, HEAD_R), Hd - HEAD_R);
+      layoutHeadSt();
+    }
+
+    /* the picker is canvas station heads (Roger 2026-11-22 —
+       "subsumed"): the same Anim.stationHead the puzzle's rail uses,
+       sized on the segD yardstick so picker and creature share one
+       head. The DOM chipRow is retired. */
+    let headSt = [], rowLocked = false, rowAlpha = 1, chosenT = 0;
+    /* the receiving head swells to meet the returning snake and then
+       settles back to rail size (Roger 2026-11-23) */
+    let recvK = 0;
+    function layoutHeadSt() {
+      /* the rail offers only the tables in play: the active three
+         plus any graduated table — unlocking never blocks
+         (Roger 2026-12-08) */
+      const av = window.UWG ? UWG.avail() : null;
+      const offer = av ? [...av.active, ...av.topped]
+        : [2, 5, 10];   /* fail closed — a missing record module must
+                           never open the whole school (Roger saw a full
+                           rail when guest.js failed to load, 2026-12-08) */
+      const n = offer.length, edge = 6;
+      const spacing = (Wd - edge * 2) / n;
+      const r = Math.min(HEAD_R, spacing / 2 - 1.5);
+      const y = Hd - r - 5;
+      const prev = headSt;
+      headSt = [];
+      for (let i = 0; i < n; i++) {
+        const h = { t: offer[i], x: edge + spacing * (i + 0.5), y, r };
+        const pv = prev.find(p => p.t === h.t);
+        if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
+        headSt.push(h);
+      }
+    }
+    /* each head keeps its own blink clock — sharing the game's clock
+       blinked the whole rail in unison, which reads as a row of
+       buttons pulsing, not creatures dozing (Roger 2026-11-22) */
+    function headBlinkSq(h, now) {
+      if (h.bA === undefined) h.bA = now + Math.random() * 5000;
+      if (h.b0 === undefined || h.b0 < 0) {
+        if (now < h.bA) return 1;
+        h.b0 = now;
+      }
+      const k = (now - h.b0) / 280;
+      if (k >= 1) {
+        h.b0 = -1;
+        h.bA = now + 2400 + Math.random() * 3600;
+        return 1;
+      }
+      return 1 - Math.sin(k * Math.PI) * 0.88;
+    }
+    function pickHead(t) {
+      /* a tap wakes it: blink first, then the table is dealt — same
+         move the DOM headchip made */
+      blinkT0 = performance.now();
+      const wh = headSt.find(h => h.t === t);
+      if (wh) wh.b0 = performance.now();   // the tapped head blinks awake
+      chosenT = t;
+      reset(t);
+      document.getElementById('tableLabel').textContent = '×' + t + ' table';
+      tableOverlay.classList.add('hidden');
+      rowLocked = true;
+      window._dbgLock = 'lock@' + Math.round(performance.now() / 1000) + 's';
+      state = 'ready';
+      /* the tilt-enable dance happens once per session — later picks
+         go straight to play (Roger, 2026-11-24) */
+      if (tiltEnabled) startPlay();
+      else overlay.classList.remove('hidden');
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+    // fullscreen transitions settle to new dims after the event —
+    // measure again once they've landed
+    document.addEventListener('fullscreenchange', () => {
+      resize();
+      setTimeout(resize, 400);
+    });
+    resize();
+
+    // telemetry stub — event list kept in memory; a fetch() POST to a
+    // serverless endpoint can be wired in here later (anon session id only)
+    const events = [];
+    const sid = Math.random().toString(36).slice(2, 10);
+    function logEvent(type, data) {
+      events.push({ t: Math.round(performance.now()), sid, type, ...data });
+    }
+
+    /* ---------- layout ---------- */
+    function dealNumerals() {
+      nums = [];
+      let guard = 0;
+      while (nums.length < 12 && guard++ < 4000) {
+        const x = NUM_MARGIN + Math.random() * (Wd - 2 * NUM_MARGIN);
+        const y = NUM_MARGIN + Math.random() * (Hd - 2 * NUM_MARGIN);
+        if (Math.hypot(x - head.x, y - head.y) < 140) continue;
+        if (nums.every(n => Math.hypot(n.x - x, n.y - y) >= NUM_SEP))
+          nums.push({ v: table * (nums.length + 1), x, y, flashUntil: 0 });
+      }
+      // small boards can exhaust the scatter before all twelve land —
+      // a missing numeral means an unreachable target (observed: the 12th
+      // never dealt, hint arrow then dereferenced it and the loop died).
+      // Fall back to jittered grid slots so all twelve always exist.
+      if (nums.length < 12) {
+        const cols = Math.max(2, Math.floor((Wd - 2 * NUM_MARGIN) / NUM_SEP));
+        const rows = Math.ceil(12 / cols);
+        const cw = (Wd - 2 * NUM_MARGIN) / cols;
+        const ch = (Hd - 2 * NUM_MARGIN) / rows;
+        const spots = [];
+        for (let r = 0; r < rows; r++)
+          for (let c = 0; c < cols; c++)
+            spots.push({
+              x: NUM_MARGIN + cw * (c + 0.5) + (Math.random() - 0.5) * cw * 0.4,
+              y: NUM_MARGIN + ch * (r + 0.5) + (Math.random() - 0.5) * ch * 0.4
+            });
+        for (let i = spots.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [spots[i], spots[j]] = [spots[j], spots[i]];
+        }
+        // pass 1: near-normal separation; pass 2: merely non-overlapping
+        for (const sep of [NUM_SEP * 0.8, NUM_R * 2 + 6])
+          for (const s of spots) {
+            if (nums.length >= 12) break;
+            if (Math.hypot(s.x - head.x, s.y - head.y) < 100) continue;
+            if (nums.every(n => Math.hypot(n.x - s.x, n.y - s.y) >= sep))
+              nums.push({ v: table * (nums.length + 1), x: s.x, y: s.y, flashUntil: 0 });
+          }
+        // pass 3 (airtight): head spawns centre-board and can exclude the
+        // exact slots needed — sweep a coarse lattice for anything that
+        // fits at all, requiring only non-overlap and non-instant-eat
+        for (let y = NUM_MARGIN + NUM_R; y <= Hd - NUM_MARGIN - NUM_R && nums.length < 12; y += 44)
+          for (let x = NUM_MARGIN + NUM_R; x <= Wd - NUM_MARGIN - NUM_R && nums.length < 12; x += 44)
+            if (Math.hypot(x - head.x, y - head.y) > EAT_DIST + NUM_R + 10
+              && nums.every(n => Math.hypot(n.x - x, n.y - y) >= NUM_R * 2 + 2))
+              nums.push({ v: table * (nums.length + 1), x, y, flashUntil: 0 });
+      }
+      // scatter order is already random positions; values are assigned
+      // 1..12 so 'in order' means hunting the next value, not the nearest
+    }
+
+    function reset(tbl) {
+      table = tbl;
+      head = { x: Wd / 2, y: Hd * 0.62 };
+      heading = -Math.PI / 2;
+      segs = []; trail = [];
+      nextIdx = 0;
+      misses = 0;
+      roundMs = [];
+      layoutHeadSt();   // the avail set may have shifted since last round
+      dealNumerals();
+      nextBlinkAt = performance.now() + 2000 + Math.random() * 2000;
+      blinkT0 = -1;
+      doneBar.classList.remove('show');
+      /* a dealt round means the heads aren't required — every route in
+         (tap, ?t, ?done, demo) fades the row */
+      rowLocked = true; window._dbgLock = 'lock@' + Math.round(performance.now()/1000) + 's';
+      logEvent('deal', { table, count: nums.length });
+    }
+
+    /* ---------- table picker + permission overlay ---------- */
+    const tableOverlay = document.getElementById('tableOverlay');
+    const overlay = document.getElementById('overlay');
+    const doneBar = document.getElementById('doneBar');
+    const whyEl = document.getElementById('why');
+
+    function motionNeedsPermission() {
+      return typeof DeviceMotionEvent !== 'undefined'
+        && typeof DeviceMotionEvent.requestPermission === 'function';
+    }
+    let tiltEnabled = false;   // set once the enable flow has run
+
+    document.getElementById('go').addEventListener('click', async () => {
+      try {
+        if (motionNeedsPermission()) {
+          const res = await DeviceMotionEvent.requestPermission();
+          if (window._motionGrant) _motionGrant(res);
+          if (res !== 'granted') {
+            whyEl.textContent = 'Permission "' + res +
+              '" — tilt unavailable, but touch-drag still works.';
+            document.getElementById('go').textContent = 'Play with touch';
+            document.getElementById('go').onclick = () => { overlay.classList.add('hidden'); tiltEnabled = true; startPlay(); };
+            return;
+          }
+        }
+        overlay.classList.add('hidden');
+        tiltEnabled = true;
+        if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => { });
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        Promise.resolve(req ? req.call(el) : null)
+          .catch(() => { })
+          .then(() => {
+            if (screen.orientation && screen.orientation.lock)
+              screen.orientation.lock('portrait').catch(() => { });
+          });
+        startPlay();
+      } catch (e) {
+        whyEl.textContent = 'Motion request failed: ' + e.message;
+      }
+    });
+    if (!motionNeedsPermission()) {
+      document.getElementById('go').textContent = 'Play';
+      whyEl.textContent = 'No tap needed here.';
+    }
+
+    function startPlay() {
+      state = 'play';
+      holdPhase = 0;
+      bumpUntil = 0;
+      startT = performance.now();
+      lastCollectT = performance.now();
+      logEvent('start', { table });
+    }
+
+    function finish() {
+      try {
+      state = 'celebrate';
+      doneMs = Math.round(performance.now() - startT);
+      touch = null;
+      autoTarget = null;
+      logEvent('complete', { table, ms: doneMs, misses });
+      gamesDone[table] = (gamesDone[table] || 0) + 1;
+      if (window.UWG) UWG.run(table, { clear: misses === 0, game: 'tilt',
+        verdict: UWG.verdict(table, roundMs, misses, false) });
+      UW.completed('tilt', [table]);
+      /* the celebration's last act is a homecoming: the snake slinks
+         to its own button on the head row on its own swim drive and
+         the body feeds into the head. When the head stands alone the
+         row fades back up and the DOM head under it takes over */
+      /* the landing station is the head's own rail spot */
+      const st = headSt.find(h => h.t === table);
+      const tx = st ? st.x : Wd / 2;
+      const ty = st ? st.y : Hd - 30;
+      /* the run home IS the free swim (Roger 2026-11-24): handing the
+         celebration to the script engine swapped stroke, tempo and
+         renderer in one frame — a seam no smoothing could hide. The
+         rail head becomes a goal the play drive swims to; the tail
+         then feeds into the swollen station head, front first */
+      homeRun = {
+        tx: Math.min(Math.max(isFinite(tx) ? tx : Wd / 2, 12), Wd - 12),
+        ty: Math.min(Math.max(isFinite(ty) ? ty : Hd - 30, 56), Hd - 8),
+        phase: 'swim', drainT: 0
+      };
+      } catch (e) {
+        /* a throw here leaves a stale 'gone' in the engine, which the
+           draw check then misreads as "finished" — confess it */
+        window._dbgErr = 'fin:' + (e && e.message || e) +
+          '@' + ((e && e.stack || '').split('\n')[1] || '');
+        rowLocked = false;
+        state = 'menu';
+      }
+    }
+
+    function showDone() {
+      state = 'done';
+      doneBar.classList.add('show');
+    }
+
+    document.getElementById('againYes').addEventListener('click', () => {
+      doneBar.classList.remove('show');
+      segs = []; nums = []; trail = [];
+      rowLocked = false;
+      state = 'menu';
+    });
+    document.getElementById('againNo').addEventListener('click', () => {
+      location.href = 'index.html';
+    });
+
+    /* ---------- input ---------- */
+    let smX = 0, smY = 0, tiltOn = false;
+    window.addEventListener('devicemotion', (e) => {
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x === null) return;
+      const gx = AXIS_FLIP ? -g.x : g.x;
+      const gy = AXIS_FLIP ? -g.y : g.y;
+      smX += (gx - smX) * SMOOTHING;
+      smY += (gy - smY) * SMOOTHING;
+      tiltOn = true;
+    });
+
+    let touch = null;
+    cv.addEventListener('pointerdown', (t) => {
+      /* the head rail is live whenever unlocked — a tap picks the
+         table, so it must not fall through to steering */
+      if (!rowLocked && rowAlpha > 0.5) {
+        const px = t.clientX / K, py = t.clientY / K;
+        const h = headSt.find(h => Math.hypot(px - h.x, py - h.y) <= h.r * 1.5);
+        if (h) { pickHead(h.t); return; }
+      }
+      if (state !== 'play') return;
+      // a tap on the next numeral sends the snake straight to it;
+      // a tap on any other numeral is a refusal, not a steer
+      const i = nums.findIndex(n => !n.collected &&
+        Math.hypot(n.x - t.clientX / K, n.y - t.clientY / K) < NUM_R + TAP_PAD);
+      if (i >= 0) {
+        if (i === nextIdx) {
+          autoTarget = nums[i];
+          // the autopilot yields only to a *change* of lean — resting
+          // tilt (any held angle) must not cancel it
+          tiltBase = { x: smX, y: smY };
+        }
+        else if (performance.now() > nums[i].flashUntil) {
+          nums[i].flashUntil = performance.now() + FLASH_SECS * 1000;
+          misses++;
+        }
+        return;
+      }
+      touch = { x: t.clientX / K, y: t.clientY / K };
+    });
+    cv.addEventListener('pointermove', (t) => { if (t.buttons) touch = { x: t.clientX / K, y: t.clientY / K }; });
+    window.addEventListener('pointerup', () => touch = null);
+    window.addEventListener('pointercancel', () => touch = null);
+    cv.addEventListener('touchmove', (t) => t.preventDefault(), { passive: false });
+
+    /* ---------- orientation guard ---------- */
+    const rotOverlay = document.getElementById('rotOverlay');
+    let paused = false;
+    // desktops exempt — a wide window is legitimate there
+    const handheld = matchMedia('(pointer: coarse)').matches;
+    function checkOrientation() {
+      // live dims, not the resize-cached ones: a reload or a browser
+      // that drops orientation events (Roger's iPad, DuckDuckGo,
+      // 2026-12-08 — the overlay stuck) must self-heal. during a
+      // rotation iOS reports the OLD facing on the label — dims tell
+      // the truth at call time
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
+      paused = handheld && h < w;
+      rotOverlay.classList.toggle('hidden', !paused);
+    }
+    function scheduleOrientationCheck() {
+      checkOrientation();
+      setTimeout(checkOrientation, 350);   // re-read once the turn settles
+    }
+    setInterval(checkOrientation, 1200);   // events are not always delivered
+    window.addEventListener('orientationchange', scheduleOrientationCheck);
+    window.addEventListener('resize', scheduleOrientationCheck);
+    checkOrientation();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { smX = smY = 0; lastT = performance.now(); }
+    });
+
+    /* ---------- step ---------- */
+    let lastT = performance.now();
+
+    function wrapAngle(d) {
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      return d;
+    }
+
+    // a random uncollected numeral other than the one wanted next (and other
+    // than the last feint), preferring ones roughly ahead so the snake
+    // doesn't fold back over its own body — null when none is left
+    function pickFeint(not) {
+      const pool = nums.filter((n, i) => !n.collected && i !== nextIdx && n !== not);
+      const ahead = pool.filter(n =>
+        Math.abs(wrapAngle(Math.atan2(n.y - head.y, n.x - head.x) - heading)) < 1.6);
+      const from = ahead.length ? ahead : pool;
+      return from.length ? from[Math.floor(Math.random() * from.length)] : null;
+    }
+
+    // the head meets a wall (hx/hy: inward direction of the wall touched):
+    // blink, and plan a puzzled wobble that carries on along the wall, or
+    // loops out near a corner, instead of a bounce
+    function bump(hx, hy, now) {
+      if (blinkT0 < 0) blinkT0 = now;
+      const ex = Math.cos(heading), ey = Math.sin(heading);
+      // in a corner, deal with the wall the head is driving into hardest
+      let nx = hx, ny = hy;
+      if (nx && ny) { if (-ex * nx > -ey * ny) ny = 0; else nx = 0; }
+      // the way along the wall closest to the current heading
+      let tx = -ny, ty = nx;
+      if (tx * ex + ty * ey < 0) { tx = -tx; ty = -ty; }
+      const along = Math.atan2(ty, tx), inward = Math.atan2(ny, nx);
+      const side = Math.sign(wrapAngle(along - inward)) || 1;
+      const room = (tx > 0 ? Wd - head.x : tx < 0 ? head.x : ty > 0 ? Hd - head.y : head.y) - HEAD_R;
+      bumpTarget = room < BUMP_CORNER
+        ? inward - side * BUMP_LOOP      // loop out and back the other way
+        : along - side * BUMP_INWARD;    // carry on, leaning off the wall
+      bumpT0 = now;
+      bumpUntil = now + BUMP_SECS * 1000;
+    }
+
+    // steering for the sleepwalk, or null when the snake isn't down at the
+    // downhill wall (fresh: it wasn't sleepwalking last frame)
+    function sleepwalk(fresh) {
+      const mag = Math.hypot(smX, smY);
+      if (mag <= TILT_DEAD) return null;
+      const gx = smX / mag, gy = -smY / mag;   // downhill, as tilt steering reads it
+      const m = HEAD_R + 12, B = SLEEP_LOOP;
+      let wall, ux, uy, nx, ny, cx, cy, A;
+      if (Math.abs(gx) > Math.abs(gy)) {
+        wall = gx > 0 ? 'R' : 'L'; ux = 0; uy = 1; nx = gx > 0 ? -1 : 1; ny = 0;
+        cx = gx > 0 ? Wd - m - B : m + B; cy = Hd / 2; A = Hd / 2 - m - SLEEP_END;
+      } else {
+        wall = gy > 0 ? 'B' : 'T'; ux = 1; uy = 0; nx = 0; ny = gy > 0 ? -1 : 1;
+        cx = Wd / 2; cy = gy > 0 ? Hd - m - B : m + B; A = Wd / 2 - m - SLEEP_END;
+      }
+      const depth = (head.x - cx) * nx + (head.y - cy) * ny;   // distance up from the eight's middle
+      if (fresh || wall !== sleepWall) {
+        if (depth > B + SLEEP_BAND) return null;
+        sleepWall = wall;
+        // join the eight at the point level with the head, going the way it faces
+        const s = Math.max(-1, Math.min(1, ((head.x - cx) * ux + (head.y - cy) * uy) / A));
+        sleepT = Math.asin(s);
+        if (Math.cos(heading) * ux + Math.sin(heading) * uy < 0) sleepT = Math.PI - sleepT;
+      } else if (depth > B + SLEEP_BAND * 2) { sleepWall = null; return null; }
+      const pt = t => [cx + ux * A * Math.sin(t) + nx * B * Math.sin(2 * t),
+        cy + uy * A * Math.sin(t) + ny * B * Math.sin(2 * t)];
+      let p = pt(sleepT);
+      for (let i = 0; i < 80 && Math.hypot(p[0] - head.x, p[1] - head.y) < SLEEP_LEAD; i++)
+        p = pt(sleepT += 0.02);
+      return Math.atan2(p[1] - head.y, p[0] - head.x);
+    }
+
+    let homeRun = null;
+    function step(dt, now) {
+      /* 'celebrate' keeps this same drive alive while homeRun steers
+         it — one motion law end to end, no engine swap at the seam */
+      if ((state !== 'play' && !(state === 'celebrate' && homeRun)) || paused) return;
+      const fresh = !sleepy;
+      sleepy = false;
+
+      let target = null;
+      /* no input, no motion (Roger 2026-12-11) — the ONE keeper of
+         the steering day: the idle creep was what carried the snake
+         to the bottom wall and set it wandering there, amusing but
+         unnecessary. The snake waits for the player. IDLE_DRIVE
+         survives only as minimum creep WHILE an input steers */
+      let drive = 0;
+      if (homeRun) {
+        const dx = homeRun.tx - head.x, dy = homeRun.ty - head.y;
+        const dist = Math.hypot(dx, dy);
+        if (homeRun.phase === 'swim') {
+          target = Math.atan2(dy, dx);
+          drive = Math.max(IDLE_DRIVE, Math.min(dist / AUTO_FULL, 1));
+        } else drive = 0;
+      } else if (now < dazeUntil) {
+        // wrong catch: steering is withheld for a beat — a quiet penalty
+        // that makes slapdash cost time (flat, per the Cargo lesson)
+        const k = (now - dazeT0) / (MISS_STALL * 1000);
+        target = dazeHeading + BUMP_WOBBLE * Math.sin(4 * Math.PI * k) * (1 - k);
+        drive = MISS_DRIVE;
+      } else if (touch) {
+        autoTarget = null;
+        const dx = touch.x - head.x, dy = touch.y - head.y;
+        target = Math.atan2(dy, dx);
+        drive = Math.max(IDLE_DRIVE, Math.min(Math.hypot(dx, dy) / TOUCH_FULL, 1));
+      } else if (autoTarget) {
+        // firm manual tilt overrides the tap-autopilot — measured as a
+        // change from the lean held at tap time, since gravity's x/y
+        // components are large at ANY held angle
+        if (tiltOn && tiltBase &&
+          Math.hypot(smX - tiltBase.x, smY - tiltBase.y) > MANUAL_TILT)
+          autoTarget = null;
+        else {
+          const dx = autoTarget.x - head.x, dy = autoTarget.y - head.y;
+          target = Math.atan2(dy, dx);
+          drive = Math.max(IDLE_DRIVE, Math.min(Math.hypot(dx, dy) / AUTO_FULL, 1));
+        }
+      } else if (holdPhase) {
+        // dithering after a tapped catch; a deliberate re-tilt ends it
+        if (tiltOn && tiltBase &&
+          Math.hypot(smX - tiltBase.x, smY - tiltBase.y) > MANUAL_TILT)
+          holdPhase = 0;
+        if (holdPhase === 1 || holdPhase === 2) {
+          if (!feintTo) feintTo = pickFeint(null);
+          if (feintTo && (now - holdT0 > FEINT_MAX * 1000 ||
+            Math.hypot(head.x - feintFrom.x, head.y - feintFrom.y) > FEINT_DIST)) {
+            holdPhase++;
+            holdT0 = now;
+            feintFrom = { x: head.x, y: head.y };
+            feintTo = holdPhase === 2 ? pickFeint(feintTo) : null;
+          }
+          if (holdPhase < 3 && feintTo) {
+            target = Math.atan2(feintTo.y - head.y, feintTo.x - head.x);
+            drive = FEINT_DRIVE;
+          } else holdPhase = 3;
+        }
+        if (holdPhase === 3) {
+          // give way to the slope with a slow turn; on the level there is
+          // nothing to give way to, so ordinary play resumes
+          const mag = tiltOn ? Math.hypot(smX, smY) : 0;
+          if (mag <= TILT_DEAD) holdPhase = 0;
+          else {
+            const d = wrapAngle(Math.atan2(-smY, smX) - heading);
+            heading += Math.max(-SETTLE_TURN * dt, Math.min(SETTLE_TURN * dt, d));
+            drive = FEINT_DRIVE;
+            if (Math.abs(d) < 0.15 || now - holdT0 > SETTLE_MAX * 1000) holdPhase = 0;
+          }
+        }
+      } else if (now < bumpUntil) {
+        // puzzled after meeting a wall: a head-shake on the way along it
+        const k = (now - bumpT0) / (BUMP_SECS * 1000);
+        target = bumpTarget + BUMP_WOBBLE * Math.sin(4 * Math.PI * k) * (1 - k);
+        drive = BUMP_DRIVE;
+      } else if (tiltOn) {
+        const st = SLEEP_ON ? sleepwalk(fresh) : null;
+        if (st !== null) {
+          sleepy = true;
+          target = st;
+          drive = lastDrive + (SLEEP_DRIVE - lastDrive) * Math.min(1, 2 * dt);
+        } else {
+          const mag = Math.hypot(smX, smY);
+          if (mag > TILT_DEAD) {
+            target = Math.atan2(-smY, smX);
+            drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
+          }
+        }
+      }
+      if (target !== null) {
+        const d = wrapAngle(target - heading);
+        // proportional approach (smooth arrival, no overshoot) capped
+        // by TURN_RATE for large swings
+        const amt = d * Math.min(1, TURN_RESPOND * dt);
+        heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
+      }
+
+      lastDrive = drive;
+      head.x += Math.cos(heading) * SNAKE_SPEED * drive * dt;
+      head.y += Math.sin(heading) * SNAKE_SPEED * drive * dt;
+
+      // walls: no bounce — a blink and a puzzled turn along the wall keep
+      // the body flowing instead of folding back on itself
+      const hx = head.x < HEAD_R ? 1 : head.x > Wd - HEAD_R ? -1 : 0;
+      const hy = head.y < HEAD_R ? 1 : head.y > Hd - HEAD_R ? -1 : 0;
+      head.x = Math.max(HEAD_R, Math.min(Wd - HEAD_R, head.x));
+      head.y = Math.max(HEAD_R, Math.min(Hd - HEAD_R, head.y));
+      if ((hx || hy) && now > bumpUntil) bump(hx, hy, now);
+
+      if (homeRun) {
+        if (homeRun.phase === 'swim' &&
+            Math.hypot(homeRun.tx - head.x, homeRun.ty - head.y) < HEAD_R * 1.15) {
+          homeRun.phase = 'drain';
+          homeRun.drainT = now;
+        }
+        if (homeRun.phase === 'drain') {
+          head.x = homeRun.tx; head.y = homeRun.ty;
+          if (now - homeRun.drainT > 45 && segs.length) {
+            segs.shift();          // the front of the body feeds in first
+            homeRun.drainT = now;
+          }
+          if (!segs.length) {
+            homeRun = null;
+            window._dbgUnlock = 'unlock@' + Math.round(now / 1000) + 's';
+            rowLocked = false;
+            state = 'menu';
+          }
+        }
+      }
+
+      // tail follows the head's own path, as a real snake's body does: each
+      // segment sits a further SEG_GAP back along the trail the head drew.
+      // Where the trail is too short yet, it is pulled behind the one ahead.
+      const t0 = trail[0];
+      if (!t0 || Math.hypot(head.x - t0.x, head.y - t0.y) > 1) trail.unshift({ x: head.x, y: head.y });
+      let lead = head, ti = 0, back = 0, a = head;
+      segs.forEach((sg, k) => {
+        const want = (k + 1) * SEG_GAP;
+        let onTrail = false;
+        while (ti < trail.length) {
+          const b = trail[ti];
+          const d = Math.hypot(b.x - a.x, b.y - a.y);
+          if (back + d >= want) {
+            const f = (want - back) / (d || 1);
+            sg.x = a.x + (b.x - a.x) * f;
+            sg.y = a.y + (b.y - a.y) * f;
+            onTrail = true;
+            break;
+          }
+          back += d; a = b; ti++;
+        }
+        if (!onTrail) {
+          const dx = lead.x - sg.x, dy = lead.y - sg.y;
+          const d = Math.hypot(dx, dy) || 1;
+          sg.x = lead.x - dx / d * SEG_GAP;
+          sg.y = lead.y - dy / d * SEG_GAP;
+        }
+        lead = sg;
+      });
+      if (trail.length > ti + 40) trail.length = ti + 40;
+
+      // numeral contact
+      nums.forEach((n, i) => {
+        if (n.collected) return;
+        if (Math.hypot(n.x - head.x, n.y - head.y) < EAT_DIST) {
+          if (i === nextIdx) {
+            n.collected = true;
+            if (autoTarget === n) {
+              holdPhase = 1;
+              holdT0 = now;
+              feintFrom = { x: head.x, y: head.y };
+              feintTo = null;
+              tiltBase = { x: smX, y: smY };
+            }
+            autoTarget = null;
+            const colMs = now - lastCollectT;
+            lastCollectT = now;
+            // lowest multiple stays behind the head (index 0); newest capture
+            // joins the tail end, stepped one SEG_GAP behind the current tip
+            const prev = segs.length >= 2 ? segs[segs.length - 2] : head;
+            let tx = lead.x - prev.x, ty = lead.y - prev.y;
+            const td = Math.hypot(tx, ty);
+            if (td > 1e-3) { tx /= td; ty /= td; }
+            else { tx = -Math.cos(heading); ty = -Math.sin(heading); }
+            segs.push({ x: lead.x + tx * SEG_GAP, y: lead.y + ty * SEG_GAP, v: n.v });
+            nextIdx++;
+            /* ×1 is never evidence (Roger 2026-12-11): trivially known,
+               so a reading tells us nothing — and here it is also
+               structurally corrupted, timed from round start through
+               snake-wake-up and player orientation, producing phantom
+               slowness. Excluded by design; do not re-add without
+               solving the round-start clock. roundMs keeps it — the
+               verdict wants the round's real shape */
+            if (window.UWG && nextIdx > 1) UWG.fact(table, nextIdx, colMs, 0);
+            roundMs.push(colMs);
+            logEvent('collect', { v: n.v, ord: nextIdx });
+            if (nextIdx === 12) finish();
+          } else if (!holdPhase && !sleepy && now > dazeUntil
+            && now > n.flashUntil && now > (n.forgiveUntil || 0)) {   // dithering, sleepwalking and stalling are not the child's
+            n.flashUntil = now + FLASH_SECS * 1000;
+            n.forgiveUntil = now + (MISS_STALL + 1.5) * 1000;   // can't re-offend while the snake sits on it
+            misses++;
+            if (!autoTarget) {   // a numeral the autopilot merely crossed isn't the child's either
+              /* a firm rebuff: the head recoils off the numeral's rim and
+                 points away, with a veer so it doesn't turn straight back
+                 (Roger's instinct, 2026-11-16) — then the stall applies */
+              const nx = head.x - n.x, ny = head.y - n.y;
+              const nd = Math.hypot(nx, ny) || 1;
+              head.x = Math.max(HEAD_R, Math.min(Wd - HEAD_R, n.x + nx / nd * (EAT_DIST + 2)));
+              head.y = Math.max(HEAD_R, Math.min(Hd - HEAD_R, n.y + ny / nd * (EAT_DIST + 2)));
+              const ux = nx / nd, uy = ny / nd;
+              const hx2 = Math.cos(heading), hy2 = Math.sin(heading);
+              const dot = hx2 * ux + hy2 * uy;
+              heading = Math.atan2(hy2 - 2 * dot * uy, hx2 - 2 * dot * ux)
+                + (Math.random() - 0.5) * 0.9;
+              dazeT0 = now;
+              dazeUntil = now + MISS_STALL * 1000;
+              dazeHeading = heading;
+            }
+            logEvent('refuse', { v: n.v, want: table * (nextIdx + 1) });
+          }
+        }
+      });
+    }
+
+    /* ---------- draw ---------- */
+
+    /* 1 = eyes open, dipping briefly toward shut and back — one smooth
+       sinusoid so there are no blink states to manage */
+    function blinkScale(now) {
+      if (blinkT0 < 0) {
+        if (now < nextBlinkAt) return 1;
+        blinkT0 = now;
+      }
+      const k = (now - blinkT0) / 1000 / BLINK_SECS;
+      if (k >= 1) {
+        blinkT0 = -1;
+        nextBlinkAt = now + (BLINK_MIN + Math.random() * (BLINK_MAX - BLINK_MIN)) * 1000;
+        return 1;
+      }
+      return 1 - Math.sin(k * Math.PI) * 0.88;
+    }
+
+    function drawNum(n, isTarget, strength) {
+      const flash = n.flashUntil > performance.now();
+      ctx.beginPath();
+      ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
+      ctx.fillStyle = flash ? '#5a4a28' : PAL.surf;
+      ctx.fill();
+      ctx.strokeStyle = flash ? '#e0a53a' : PAL.surfEdge;
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      if (isTarget && TARGET_GLOW && strength > HINT_HALO) {
+        /* the hint IS the refusal's sibling (Roger 2026-12-09): same
+           form — a filled circle's background gently changing — but a
+           quiet silver-grey wash fading up where the refusal is amber.
+           No ring, no halo: the circle itself speaks, softly */
+        const a = (Math.sin((performance.now() % 4800) / 4800 * Math.PI * 2
+          - Math.PI / 2) * 0.5 + 0.5) * strength;   // breath × help owed
+        if (a > 0.02) {
+          ctx.beginPath();
+          ctx.arc(n.x, n.y, NUM_R, 0, Math.PI * 2);
+          ctx.fillStyle = 'hsla(210,8%,62%,' + (0.10 + 0.22 * a) + ')';
+          ctx.fill();
+        }
+      }
+      ctx.fillStyle = flash ? '#e0a53a' : PAL.ink;
+      ctx.font = 'bold ' + (NUM_R - 2) + 'px Andika, -apple-system, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(n.v, n.x, n.y + 1);
+    }
+
+    function draw(now) {
+      if ((state === 'celebrate' || state === 'done') && !homeRun) {
+        /* a throw inside the engine leaves the canvas cleared and the
+           DOM alive — an unexplained blank. Paint the error instead of
+           dying silently (Roger reads the mstat line; Nov 2026) */
+        try { Anim.frame(now); }
+        catch (e) {
+          ctx.font = '12px system-ui'; ctx.fillStyle = '#e0a53a';
+          ctx.textAlign = 'left';
+          ctx.fillText('anim: ' + (e && e.message || e), 12, 40);
+        }
+        /* 'home' ends 'gone' when the glance finishes — the row's DOM
+           head underneath is already in place; the menu is live again.
+           The spent deal (loose numerals, the old body) is cleared —
+           the returned snake lives on the row now */
+        /* the receiver: the standing head swells to the arriving
+           head's size while the snake comes home, drawn opaque over
+           it so there is only ever one set of eyes (Roger 2026-11-23) */
+        {
+          const st = headSt.find(h => h.t === table);
+          if (st) {
+            recvK += (1 - recvK) * 0.05;
+            const sd = st.r * 2 *
+              (1 + (HEAD_R * 2 / (st.r * 2) - 1) * recvK);
+            const dp = Anim.dockPos ? Anim.dockPos() : null;
+            ctx.globalAlpha = Math.min(1, recvK * 1.5);
+            Anim.stationHead(ctx, sd, dp || { x: st.x, y: st.y }, null,
+              table, now, 0, undefined, -Math.PI / 2,
+              headBlinkSq(st, now));
+            ctx.globalAlpha = 1;
+          }
+        }
+        if (state === 'celebrate' && Anim.state === 'gone') {
+          segs = []; nums = [];
+          state = 'menu';
+        }
+        return;
+      }
+      /* the receiver: the standing head swells to the arriving
+         head's size while the snake comes home (Roger 2026-11-23) —
+         grows during homeRun, settles back once landed */
+      if (homeRun) recvK += (1 - recvK) * 0.05; else recvK *= 0.9;
+      ctx.clearRect(0, 0, Wd, Hd);
+
+      const idle = (state === 'play' && lastCollectT)
+        ? (performance.now() - lastCollectT) / 1000 : 0;
+      const strength = Hint.strength(idle, gamesDone[table] || 0);
+      nums.forEach((n, i) => {
+        const t = i === nextIdx && strength > HINT_MARK;
+        if (!n.collected) drawNum(n, t, t ? strength : 0);
+      });
+
+      /* the doughnut, borrowed from the puzzle (Roger 2026-12-09):
+         while a finger steers, a wide ring at the touch point reads
+         as the coin the finger pushes — the same touch/drag
+         vocabulary everywhere */
+      if (touch && state === 'play') {
+        ctx.beginPath();
+        ctx.arc(touch.x, touch.y, NUM_R * 1.9, 0, 7);
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = PAL.mode === 'light'
+          ? 'rgba(70,85,100,.5)' : 'rgba(255,255,255,.55)';
+        ctx.stroke();
+      }
+
+      // the snake takes its table's colour — same table-coding as the
+      // rest of the family (head gradient and body both derive from it)
+      const hue = (table * 31 + 200) % 360;
+      /* daylight coathooks — dark keeps every legacy literal exact;
+         light reads the rod cloth from palette.js (Roger 2026-12-07) */
+      const L = PAL.mode === 'light';
+      /* one specification, both coats — palette.js owns dark too
+         (Roger's joinery, 2026-12-11) */
+      const segFill = PAL.tableColour(table).a;
+      const segEdge = PAL.tableColour(table).edge;
+      const segNum = PAL.tableColour(table).ink;
+      const headHi = PAL.tableColour(table).a;
+      const headLo = PAL.tableColour(table).b;
+      const headEdge = PAL.tableColour(table).edge;
+
+      // tail, drawn back-to-front
+      for (let i = segs.length - 1; i >= 0; i--) {
+        const sg = segs[i];
+        ctx.beginPath();
+        ctx.arc(sg.x, sg.y, SEG_R, 0, Math.PI * 2);
+        ctx.fillStyle = segFill;
+        ctx.fill();
+        ctx.strokeStyle = segEdge;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        ctx.fillStyle = segNum;
+        ctx.font = 'bold 15px Andika, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(sg.v, sg.x, sg.y + 1);
+      }
+
+      if (state === 'play' || state === 'done' || state === 'ready' ||
+          (homeRun && homeRun.phase !== 'drain')) {
+        // head — same construction as Snake Puzzle: radial-shaded ball,
+        // rim stroke, pupil pair forward and across. Here the eyes stay
+        // on the heading — where they point is steering information —
+        // and blink the same way.
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, HEAD_R, 0, Math.PI * 2);
+        const grd = ctx.createRadialGradient(
+          head.x - HEAD_R * 0.33, head.y - HEAD_R * 0.33, HEAD_R * 0.2,
+          head.x, head.y, HEAD_R);
+        grd.addColorStop(0, headHi);
+        grd.addColorStop(1, headLo);
+        ctx.fillStyle = grd;
+        ctx.fill();
+        ctx.strokeStyle = headEdge;
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        const ex = Math.cos(heading), ey = Math.sin(heading);
+        const px = -ey, py = ex;
+        const sq = blinkScale(performance.now()) * (sleepy ? SLEEP_EYES : 1);
+        [[1, 0], [-1, 0]].forEach(([sgn]) => {
+          ctx.beginPath();
+          ctx.ellipse(head.x + ex * HEAD_R * 0.38 + px * sgn * HEAD_R * 0.36,
+            head.y + ey * HEAD_R * 0.38 + py * sgn * HEAD_R * 0.36,
+            HEAD_R * 0.16, Math.max(HEAD_R * 0.16 * sq, HEAD_R * 0.03),
+            heading, 0, Math.PI * 2);
+          ctx.fillStyle = '#101418';
+          ctx.fill();
+        });
+      }
+
+      /* the head rail — the picker, canvas-drawn on the segD yardstick;
+         fades when not required (Roger's row-fade, now in-world) */
+      /* slow fade — the rail returns gently around the landed head
+         (Roger 2026-11-22); the arrived head itself stands at full
+         strength from the moment it's home */
+      rowAlpha += ((rowLocked ? 0 : 1) - rowAlpha) * 0.035;
+      if (rowAlpha > 0.01) {
+        const marks = UW.marks ? UW.marks('tilt', 13) : {};
+        for (const h of headSt) {
+          const mk = marks[h.t];
+          const hue = (h.t * 31 + 200) % 360;
+          const rl = PAL.mode === 'light' ? PAL.tableColour(h.t) : null;
+          /* the landed snake's head IS this station's head — it stands
+             at full alpha once it's home; the others fade up to join
+             it */
+          const arrived = (Anim.state === 'gone' || state === 'menu') &&
+            h.t === table ? 1 : 0;
+          ctx.save();
+          ctx.globalAlpha = Math.max(rowAlpha, arrived) *
+            (mk === 'far' ? 0.42 : 1);
+          const sd = h.t === table && recvK > 0.01
+            ? h.r * 2 * (1 + (HEAD_R * 2 / (h.r * 2) - 1) * recvK)
+            : h.r * 2;
+          Anim.stationHead(ctx, sd, { x: h.x, y: h.y }, null, h.t,
+            now, 0, undefined, -Math.PI / 2, headBlinkSq(h, now));
+          ctx.font = '700 ' + Math.round(h.r * 0.55) +
+            'px Andika, -apple-system, sans-serif';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillStyle = rl ? rl.ink : 'rgba(235,242,248,.9)';
+          ctx.fillText(h.t, h.x, h.y + h.r * 0.42);
+          if (mk === 'made') {
+            ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
+            ctx.strokeStyle = rl ? rl.a : 'hsla(' + hue + ',60%,55%,.55)';
+            ctx.lineWidth = 2; ctx.stroke();
+          } else if (mk === 'suggest') {
+            ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
+            ctx.strokeStyle = 'rgba(255,196,96,.75)';
+            ctx.lineWidth = 2; ctx.stroke();
+          }
+          if (h.t === chosenT) {
+            ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 4, 0, 7);
+            ctx.strokeStyle = rl ? rl.edge : 'hsla(' + hue + ',65%,60%,.7)';
+            ctx.lineWidth = 2; ctx.stroke();
+          }
+          ctx.restore();
+        }
+      }
+
+      /* the receiver swell, painted over the arriving head so there is
+         only ever one set of eyes: tracks the head while it swims,
+         pins to the station once the tail starts feeding in */
+      if (homeRun) {
+        const st = headSt.find(h => h.t === table);
+        if (st) {
+          const sd = st.r * 2 *
+            (1 + (HEAD_R * 2 / (st.r * 2) - 1) * recvK);
+          const dp = homeRun.phase === 'drain'
+            ? { x: st.x, y: st.y } : { x: head.x, y: head.y };
+          ctx.globalAlpha = Math.min(1, recvK * 1.5);
+          Anim.stationHead(ctx, sd, dp, null,
+            table, now, 0, undefined, -Math.PI / 2,
+            headBlinkSq(st, now));
+          ctx.globalAlpha = 1;
+        }
+      }
+
+    }
+
+    /* live state line for the blank-screen hunt — read by the mstat
+       poller so a black canvas still says where the page+engine sit */
+    window._dbg = () =>
+      'pg:' + state + ' an:' + Anim.state +
+      ' row:' + (rowLocked ? 'locked' : 'open') +
+      ' sg:' + segs.length + ' ' + Anim._dbg +
+      (window._dbgUnlock ? ' ' + window._dbgUnlock : '') +
+      (window._dbgLock ? ' ' + window._dbgLock : '');
+
+    function frame(now) {
+      const dt = Math.min((now - lastT) / 1000, 0.05);
+      lastT = now;
+      step(dt, now);
+      try { draw(now); if (window.Anim && Anim.mclock) Anim.mclock(ctx); }
+      catch (e) {
+        /* a bad frame must never kill the loop — but it must confess
+           (the canvas itself may not composite on iOS, so the message
+           goes to the DOM line, not the canvas) */
+        window._dbgErr = 'draw:' + (e && e.message || e);
+      }
+      requestAnimationFrame(frame);
+    }
+    // lab aids: ?t=N jumps straight into table N; ?done auditions the
+    // completion from a sample 12-segment trail
+    if (qs.has('t')) {
+      reset(Math.min(12, Math.max(2, +qs.get('t') || table)));
+      tableOverlay.classList.add('hidden');
+      startPlay();
+    }
+    if (qs.has('done')) {
+      reset(Math.min(12, Math.max(2, +qs.get('t') || table)));
+      tableOverlay.classList.add('hidden');
+      overlay.classList.add('hidden');
+      segs = [];
+      for (let i = 0; i < 12; i++) {
+        segs.push({
+          x: head.x - Math.sin(i * 0.35) * 18,
+          y: head.y + (i + 1) * SEG_GAP * 0.85,
+          v: table * (i + 1)
+        });
+      }
+      startT = performance.now() - 18000;
+      finish();
+    }
+    // ?demo=1 — the menu-card attract loop: the snake plays itself by
+    // "tapping" the next numeral through the autopilot, game after game
+    if (qs.get('demo') === '1') {
+      const demoStart = () => {
+        reset(2 + Math.floor(Math.random() * 11));
+        tableOverlay.classList.add('hidden');
+        overlay.classList.add('hidden');
+        doneBar.classList.remove('show');
+        /* menu-card demo shows the END of a game, not the hunt — start
+           with most multiples already in the tail so the autopilot
+           collects the last few then runs the victory wriggle home
+           (Roger, 2026-11-24) */
+        const PRE_COLLECTED = 8;
+        for (let i = 0; i < PRE_COLLECTED; i++) {
+          nums[i].collected = true;
+          segs.push({
+            x: head.x - Math.sin(i * 0.35) * 18,
+            y: head.y + (i + 1) * SEG_GAP * 0.85,
+            v: table * (i + 1)
+          });
+        }
+        nextIdx = PRE_COLLECTED;
+        startPlay();
+      };
+      demoStart();
+      let doneAt = 0;
+      setInterval(() => {
+        if (state === 'play' && !autoTarget && nextIdx < nums.length) {
+          autoTarget = nums[nextIdx];
+          doneAt = 0;
+        } else if (state === 'done' || state === 'menu') {
+          /* a beat on the empty board before the next pass, so the
+             loop has a breath in it */
+          if (!doneAt) doneAt = performance.now();
+          else if (performance.now() - doneAt > 2500) demoStart();
+        } else doneAt = 0;
+      }, 700);
+    }
+    requestAnimationFrame(frame);
+  </script>
+
+  <script src="nav.js?v=44"></script>
+    <div id="mstat"></div>
+    <script>
+      /* motion diagnostic — one line, bottom-left, so a home-screen
+         webapp can say which gate it's hitting (Roger, Nov 2026) */
+      (function () {
+        const el = document.getElementById('mstat');
+        el.style.cssText = 'position:fixed;left:6px;bottom:3px;' +
+          'font:10px/1.2 system-ui;color:#888;z-index:99;pointer-events:none';
+        /* hidden by default — the trap stays armed for later hunts;
+           ?mstat=1 brings the line back (Roger, 2026-11-22) */
+        if (!new URLSearchParams(location.search).has('mstat'))
+          el.style.display = 'none';
+        let n = 0, grant = '-', lastErr = '', dbg = '';
+        /* game/anim state + swallowed draw errors — polled so the line
+           always shows where the page thinks it is. ERR text is
+           sticky — kept beside the live state, never overwritten. */
+        setInterval(() => {
+          if (window._dbgErr) { lastErr = ' ' + window._dbgErr; window._dbgErr = null; }
+          if (window._dbg) dbg = ' ' + window._dbg();
+          show();
+        }, 500);
+        /* the real crash confesses here — catches anything the frame
+           loop's own try/catch doesn't, with file+line (Nov 2026) */
+        window.addEventListener('error', e => {
+          lastErr = ' ERR:' + (e.message || '?') +
+            '@' + (e.filename || '').split('/').pop() + ':' + e.lineno;
+          show();
+        });
+        window.addEventListener('unhandledrejection', e => {
+          lastErr = ' REJ:' + (e.reason && e.reason.message || e.reason);
+          show();
+        });
+        function show() {
+          const d = typeof DeviceMotionEvent !== 'undefined';
+          const p = d && typeof DeviceMotionEvent.requestPermission === 'function';
+          el.textContent = 'v20 motion:' + (d ? 'y' : 'n') + ' ask:' +
+            (p ? 'y' : 'n') + ' grant:' + grant + ' events:' + n + lastErr + dbg;
+        }
+        window._motionGrant = r => { grant = r; show(); };
+        window.addEventListener('devicemotion',
+          () => { n++; if (n < 8 || !(n % 60)) show(); });
+        show();
+      })();
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <script src="gate.js?v=3"></script>
+  <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <meta charset="utf-8">
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#f5f5f5">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <title>Tilt Ball Lab — Any Number of Times</title>
+  <style>
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      overflow: hidden;
+      background: #f5f5f5;
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+      font-family: Andika, -apple-system, ui-monospace, Menlo, monospace;
+    }
+
+    canvas {
+      display: block;
+      position: fixed;
+      inset: 0;
+    }
+
+    #overlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: rgba(245, 245, 245, .93);
+      color: #333;
+      z-index: 10;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #overlay button {
+      font-size: 20px;
+      padding: 16px 32px;
+      border-radius: 14px;
+      border: none;
+      background: #4da3ff;
+      color: #fff;
+      margin-top: 16px;
+    }
+
+    #overlay .sub {
+      font-size: 13px;
+      color: #778;
+      margin-top: 14px;
+      max-width: 340px;
+    }
+
+    #rotOverlay {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      background: rgba(245, 245, 245, .93);
+      color: #333;
+      z-index: 9;
+      text-align: center;
+      padding: 24px;
+    }
+
+    #rotOverlay .sub {
+      font-size: 13px;
+      color: #778;
+      margin-top: 14px;
+      max-width: 340px;
+    }
+
+    #doneBar {
+      position: fixed;
+      left: 0; right: 0;
+      bottom: calc(env(safe-area-inset-bottom, 0px) + 10px);
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      color: #333;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity .45s;
+      z-index: 8;
+    }
+
+    #doneBar.show {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    #doneBar button {
+      min-width: 52px;
+      height: 40px;
+      font-size: 15px;
+      font-family: inherit;
+      border-radius: 10px;
+      border: 1px solid #bbc;
+      background: rgba(255, 255, 255, .92);
+      color: #333;
+    }
+
+    #doneBar button.quiet {
+      opacity: .6;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    #pauseBtn { position: fixed; right: 10px; bottom: 10px; width: 36px; height: 36px;
+      border-radius: 50%; border: 1px solid rgba(128,128,128,.5); background: rgba(128,128,128,.12);
+      color: inherit; font: 14px -apple-system, sans-serif; z-index: 45; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; opacity: .55; }
+    #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
+      align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
+    #pauseVeil.show { display: flex; }
+    #playBtn { font: 600 26px Andika, -apple-system, sans-serif; padding: 14px 30px;
+      border-radius: 16px; border: 2px solid rgba(255,255,255,.45); background: transparent;
+      color: #fff; cursor: pointer; }
+  </style>
+  <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="fonts/andika.css">
+  <meta name="description" content="Tilt to roll a numbered ball into the right hole on a bar-billiards table of multiples.">
+</head>
+
+<body>
+
+  <canvas id="c"></canvas>
+
+  <div id="rotOverlay" class="hidden">
+    <div style="font-size:22px">Rotate back</div>
+    <div class="sub">Tilt maths assumes portrait — paused until you're upright again.</div>
+  </div>
+
+  <div id="overlay">
+    <div style="font-size:22px">Tilt Ball</div>
+    <div class="sub">Tap the hole the ball belongs in —
+      or steer it with a tilt or a finger.</div>
+    <button id="go">Start</button>
+    <div class="sub" id="why"></div>
+  </div>
+
+  <div id="doneBar">
+    <span class="prompt">Another game?</span>
+    <button id="againYes">Yes</button>
+    <button class="quiet" id="againNo">No</button>
+  </div>
+
+  <button id="pauseBtn" aria-label="pause">❚❚</button>
+  <div id="pauseVeil">
+    <button id="playBtn" aria-label="play">▶ Play</button>
+  </div>
+  <script src="progress.js?v=1"></script>
+  <script src="guest.js?v=6"></script>
+  <script src="snake.js?v=2"></script>
+  <script src="touchdrag.js?v=1"></script>
+
+  <script>
+    'use strict';
+
+    /* ---------- tunables ----------
+       Steering matches the tilt-snake head: tilt (or a dragged finger)
+       sets a target heading, the ball turns toward it proportionally
+       capped by TURN_RATE, and speed scales with tilt magnitude.
+       A tap on a hole sends the ball there itself (autopilot); any
+       manual steering retakes control. */
+    const SMOOTHING = 0.18;   // low-pass on gravity input (0=none … 1=frozen)
+    const BALL_SPEED = 200;   // design-px/s at full drive (was 150 — felt sluggish, Roger 2026-10-28)
+    const SPEED_STAGE = 0.07; // +7% per stage — the table livelens as the player proves themselves
+    const SPEED_CAP = 1.5;    // ceiling on the stage multiplier
+    const TURN_RATE = 5.0;    // rad/s hard cap on heading change
+    const TURN_RESPOND = 6;   // /s proportional approach to target heading
+    const TILT_DEAD = 0.4;    // gravity magnitude below which heading holds
+    const FULL_TILT = 3.5;    // gravity magnitude giving full speed
+    const IDLE_DRIVE = 0.05;  // fraction of speed while level / holding —
+        // Roger 2026-12-16: at 0.15 the resting ball wandered and bounced
+        // off the cushions perpetually, reading as urgency if not
+        // impatience; at a quiet roll it simply idles
+    const TOUCH_FULL = 120;   // drag distance (design-px) giving full speed
+    const AUTO_DRIVE = 1.0;   // top drive while homing on a tapped hole
+    /* drive falls to IDLE_DRIVE on arrival — a floor above it left the
+       ball orbiting just outside the capture radius: turn radius at
+       cruising speed exceeds HOLE_R - CAPTURE_IN, a limit cycle.
+       Slowing into the hole reads as "rolling in", billiards-style */
+    const MANUAL_TILT = 1.5;  /* gravity change since the tap that retakes
+        control — the tilt-snake rule: only a real lean overrides */
+    const TAP_MS = 260;       // a down-up this quick is a tap, not a steer
+    const TAP_MOVE = 14;      // design-px of travel that makes it a drag
+    const TAP_SNAP = 1.8;     // hole-tap forgiveness (× HOLE_R)
+    const EJECT_SECS = 0.45;  // coast after a refusal before steering resumes
+    const FRICTION = 0.35;    // eject-coast damping per second
+    const RESTITUTION = 0.55;   // wall bounciness 0..1
+    const BALL_R = 26;
+    const MAX_SPEED = 2600;   // safety cap
+
+    /* ---------- bar-billiards holes ----------
+       ROGER NOTE —
+       · The table plays in ROUNDS of one RACK (like the pool-table
+         ball return, or a pinball magazine): RACK_SIZE balls wait in
+         a rail below the table, so "what remains to be placed" is
+         visible. One ball is live at a time; the next feeds
+         automatically, or tap a waiting ball to pick it.
+       · ANY fitting hole accepts (Roger, 2026-10-28): holes have no
+         capacity and no "best". 56 is 7×8 AND 8×7 — refusing one of
+         them would be a small lie. Multi-home values are the
+         strategy: which hole to feed is the child's real decision.
+       · Refusal is one honest thing: the number doesn't divide →
+         amber. No slate, no "legal but shallower" — there is no
+         wrong-but-legal hole any more.
+       · Tap a hole to send the live ball there; tilt or a dragged
+         finger always overrides.
+       · Holes unlock in school-table order (2,10,3 → 5 → 4 → 6 →
+         8 → 9 → "?" → 7 → 13), rows centring on the table so odd
+         counts stay symmetric.
+       · "?" lives on the centre rail — always central when it opens.
+         It accepts whatever no offered hole takes; it never claims
+         primality, only "no match". It is NOT a bin — composite
+         leftovers never go there; its job is widening the dealt
+         pool (11, 13, 17, 19, 23… become askable).
+       · capture feel: HOLE_R vs BALL_R gap, PUSH strength. */
+    const HOLE_R = 30;        // hole rim radius — the open mouth
+    const FACE_R = HOLE_R * 2.05; /* Roger 2026-11-23: the mouth sits
+       where a mouth would be on a much larger head — a committee of
+       great snake faces, just touching at the fullest rows */
+    const MOUTH_RY = HOLE_R * 0.68;  // an open mouth is wide, not tall
+    const GULP_SECS = 1.3;    // mouth closes on a correct sink, reopens
+
+    /* hole transformation (Roger 2026-12-16 — the fed-creature rule,
+       corrected same day: "the number is retired, the head remains"):
+       a hole counts successful deposits; at its appetite it is FED,
+       and the gulp that swallows the last deposit is the change —
+       the mouth closes on the meal and reopens wearing a NEW number,
+       the face colour crossfading to match. Head count never changes;
+       nothing leaves the board. Per-hole appetites: the 2 is a glutton
+       no meal satisfies quickly, since evenness is no challenge. */
+    const HOLE_APPETITE = 3;      // deposits that transform an ordinary hole
+    const APPETITES = { 2: 5 };   // per-hole overrides; "?" never transforms
+    const MORPH_XFADE = 0.9;      // s of colour crossfade into the new number
+    /* which number a fed hole reopens as: the next CURRICULUM number not
+       yet worn — the transformation is an early promotion, so when the
+       stage later "arrives" at that number the mouth is already there
+       and no duplicate is ever dealt (Roger 2026-12-16: two mouths
+       wearing one number must never happen). 11 and 12 wait beyond
+       the curriculum as the horizon */
+    const CURRICULUM_ORDER = [2, 10, 3, 5, 4, 6, 8, 9, 7, 13, 11, 12];
+    const HEAD_STAG = FACE_R * 0.7;  /* Roger 2026-11-23: heads stagger
+       vertically within a row so neighbouring faces don't overlap —
+       the mouth moves with its head, so the aim stays honest */
+    const CAPTURE_IN = 14;    // ball centre must come this far inside the rim
+    const HOLE_PUSH = 300;    // refusal ejection speed
+    const HOLE_FLASH = 0.6;   // s of rim flash on refusal
+    const SINK_SECS = 0.55;   // right-hole sink animation
+    const BALL_FADE = 0.8;    // s for a dealt ball to fade in
+    const HOLE_FADE = 0.8;    // s for a newly-unlocked hole to fade in
+    const INTERLUDE_SECS = 2.6; // round-complete pause before re-deal
+    const DEAL_MIN = 2;
+    /* the rack — the round's magazine (Roger, 2026-10-28) */
+    const RACK_SIZE = 10;     // balls dealt per round (fewer while few homes)
+    const RACK_R = 19;        // waiting-ball radius
+    const RACK_GAP = 8;       // spacing between waiting balls
+    const RACK_H = 108;       // design-px reserved at the bottom for the rack
+    const LAUNCH_SECS = 0.32; // rack → table slide
+    const LAUNCH_GAP = 300;   // ms after a sink before the next ball feeds
+    const CLEAN_FRAC = 0.6;   /* share of balls homed first-try that
+        advances the stage — every dealt ball has a true home, so the
+        discrimination being tested is "did it go straight home" */
+    const GAME_RACKS = 3;     /* Roger 2026-11-18: a game is three clean
+       racks — then the encore: every earned ball springs back out,
+       rattles loose around the cushions, drains one by one, and the
+       house snake winks the empty board closed */
+    const ENCORE_LOOSE = 4.8; // s of free multiball before the drain
+    const DRAIN_SPEED = 340;  // balls' homing speed on the way out
+    const SLOP_TAX = 0.7;     /* speed kept per wrong-home bounce —
+        crowded-board bounce chains die of their own friction */
+    const SLOP_HOLD = 0.6;    /* s of coasting stillness after three
+        refusals in a row — "ease off" felt, not said */
+    /* rails: each row centres on the table — odd hole counts stay
+       symmetric, per Roger's display note. "?" keeps its own centre
+       rail so it stays central and equally available when it opens. */
+    const RAIL = {
+      near: { y: 0.58, xs: [[], [0.50], [0.34, 0.66], [0.24, 0.50, 0.76], [0.14, 0.38, 0.62, 0.86]] },
+      mid:  { y: 0.38, xs: [[], [0.50], [0.34, 0.66], [0.24, 0.50, 0.76], [0.14, 0.38, 0.62, 0.86]] },
+      far:  { y: 0.19, xs: [[], [0.50], [0.34, 0.66], [0.24, 0.50, 0.76]] },
+      ctr:  { y: 0.19, xs: [[], [0.50]] },
+    };
+    const HOLES = [
+      // near row — the quick tests, always in reach
+      { v: 2,  rail: 'near', depth: 0 },
+      { v: 10, rail: 'near', depth: 1 },
+      { v: 5,  rail: 'near', depth: 1 },
+      { v: 3,  rail: 'near', depth: 2 },  // digit-sum joins the near tests
+      // middle row — table-membership tests, a deliberate aim
+      { v: 4,  rail: 'mid', depth: 2 },
+      { v: 6,  rail: 'mid', depth: 3 },
+      { v: 8,  rail: 'mid', depth: 3 },
+      { v: 9,  rail: 'mid', depth: 2 },
+      // far row — the deep shots, cushion as backstop
+      { v: 7,  rail: 'far', depth: 4 },
+      { v: 13, rail: 'far', depth: 5 },
+      // centre rail — opens last; central and equally available
+      { v: 0,  rail: 'ctr', depth: 6, label: '?' },
+    ];
+
+    /* ---------- curriculum: stages ----------
+       One scalar, `stage`, drives everything: which holes sit on the
+       table and which numbers can be dealt. Holes unlock in school-
+       table order; this table is the management surface — edit rows,
+       not code.
+       · every rack ball is guaranteed a home that stays open for it
+       · newest holes draw a bigger share of the rack
+         (NEW_HOLE_WEIGHT×) so arrivals get exercised
+       · a round ends when the rack is empty; the stage advances
+         between rounds if at least CLEAN_FRAC of the rack went
+         home first-try — otherwise the same stage re-deals
+       Session-only for now; a saved profile just restores `stage`. */
+    const STAGES = [
+      /* 3 opens with 2 and 10 (Roger, 2026-11-14): with 2 and 10
+         alone, eight of ten balls were bound for the 2 hole */
+      { holes: [2, 10, 3] },                          // even, 0, and the 3s
+      { holes: [2, 10, 3, 5] },                       // last digit: 5s join
+      { holes: [2, 10, 3, 5, 4] },                    // ×4 arrives
+      { holes: [2, 10, 3, 5, 4, 6] },                 // 6 = fits 2 AND 3
+      { holes: [2, 10, 3, 5, 4, 6, 8] },              // ×8
+      { holes: [2, 10, 3, 5, 4, 6, 8, 9] },           // digit sum: 9s
+      { holes: [2, 10, 3, 5, 4, 6, 8, 9, 0] },        // "?" goes live
+      { holes: [2, 10, 3, 5, 4, 6, 8, 9, 0, 7] },     // 7: real division
+      { holes: [2, 10, 3, 5, 4, 6, 8, 9, 0, 7, 13] }, // 13: the deep shot
+    ];
+    /* each hole deals only its own school-table range — Roger's
+       ranges (2026-10-26): no 36 or 98 dumped down the 2 hole;
+       values stay meaningful multiples, like flash-cards */
+    const EARLY_CEIL = 50;   /* all deals stay below this while ≤3 holes
+        (was 24 — it left the 10 hole only 10 and 20) */
+    const MAX_CEIL = 100;    // absolute bound once the table grows
+    const MULT_MAX = {       // highest multiplier each hole serves
+      2: 12, 3: 12, 4: 12, 5: 11, 6: 12, 7: 12,
+      8: 12, 9: 12, 10: 9, 13: 12,   // "?" takes what nothing wants
+    };
+    const NEW_HOLE_WEIGHT = 3;   // newest holes' share of the rack
+
+    /* ---------- the lab (Roger 2026-12-19): arrangements replace the ladder ----------
+       The arrangement IS the content: which holes, where they stand, when
+       they open. Each arrangement is a composed question; the transcript
+       underneath is the evidence. Pure measurement — the game plays
+       exactly as it always did. ?arr=name picks one; no param, the start
+       overlay offers the menu. tiltball-lab-log.html reads the evidence. */
+    const ARRANGEMENTS = {
+      lastdigit: {
+        label: 'last digit', holes: [2, 10, 5],
+        blurb: 'endings do all the work — nothing here needs the facts'
+      },
+      trappair: {
+        label: 'trap pair', holes: [2, 4, 3],
+        blurb: '2 and 4 out together — every 4-fit also fits the 2'
+      },
+      deepfit: {
+        label: 'deep fit', holes: [2, 4, 8, 3],
+        rails: { 2: 'far', 4: 'far', 8: 'mid', 3: 'near' },
+        blurb: 'the easy answers wait at the back — the costly ones come forward'
+      },
+      fleeting: {
+        label: 'fleeting', holes: [2, 5, 7],
+        fleeting: { 7: { open: 7, closed: 9 } },
+        blurb: 'the 7 opens in windows — take it now, wait, or let it pass'
+      },
+    };
+    const arrName = new URLSearchParams(location.search).get('arr');
+    const LAB = { arr: arrName && ARRANGEMENTS[arrName] ? arrName : null };
+    let liveSince = 0;          // when the live ball fed — decision clock
+    const transcript = [];
+    function logEvt(e) {
+      e.t = Math.round(performance.now());
+      if (LAB.arr) e.arr = LAB.arr;
+      transcript.push(e);
+      try {
+        localStorage.setItem('uw-lab-transcript',
+          JSON.stringify(transcript.slice(-500)));
+      } catch (_) { /* the bench note matters more than the bookkeeping */ }
+    }
+    /* the arrangement applies by REPLACING the ladder: one pseudo-stage
+       holding exactly its holes, so advancement can never fire (stage
+       can never be < length-1) and the dealing logic needs no lab
+       exceptions at all */
+    if (LAB.arr) {
+      const arr = ARRANGEMENTS[LAB.arr];
+      STAGES.length = 0;
+      STAGES.push({ holes: arr.holes.slice() });
+      const rr = arr.rails || {};
+      for (const h of HOLES) if (rr[h.v]) h.rail = rr[h.v];
+    }
+    const TWINKLE_SECS = 0.7;    // glint on a correct-home sink
+
+    // Many Android devices report the motion axes with the opposite sign
+    // convention to iOS. Auto-flip on Android; ?tilt=normal / ?tilt=invert
+    // in the URL forces either way for testing.
+    const qs = new URLSearchParams(location.search);
+    const AXIS_FLIP = qs.get('tilt') === 'invert' ? true
+      : qs.get('tilt') === 'normal' ? false
+        : /android/i.test(navigator.userAgent);
+
+    /* ROGER NOTE (2026-11-14) — the twinkle is shelved: "too much
+       visual is pinball / one-arm-bandit territory". When a ball had
+       a choice of holes and went to the deepest, one soft chime —
+       sound only, so it stays a bonus (many children play muted).
+       One note, never a run: a rising run is a jingle. */
+    const SINK_GLINT = false;    // the old sparkle on every sink
+    const CHIME_VOL = qs.get('chime') === '0' ? 0 : 0.05;  // 0 = silent
+    const CHIME_HZ = 1760;       // a small high bell
+    const CHIME_SECS = 0.9;      // its ring-out
+    /* the rack's spread (Roger: "fewer numbers that have many common
+       factors"): numbers that fit MANY_HOLES or more of the open holes
+       are held to MANY_SHARE of the rack. Low = mostly numbers with
+       one home, each a real decision; a few many-home numbers keep
+       the "which hole?" choice. ?many=0.5 to compare */
+    const MANY_HOLES = 3;
+    const MANY_SHARE = qs.has('many') ? +qs.get('many') : 0.2;
+    /* the table's geography (Roger, 2026-10-31 / 11-14):
+       'lesson'  — the newest holes at the front, the proven ones
+                   drift back; the easy hole becomes the long shot
+       'classic' — easy near, hard far (the bar-billiards layout)
+       ?layout=classic to compare */
+    const LAYOUT = qs.get('layout') || 'lesson';
+    /* the ball rolls and its number rolls with it (Roger, 2026-11-14:
+       "we are having a game after all") — printed on the sphere like
+       a pool ball, it turns away and comes round again. The child
+       chose the ball, so they know its number; holding it in mind
+       is part of the game. ?roll=0 for the flat face */
+    const NUMBER_ROLLS = qs.get('roll') !== '0';
+    /* printed twice, on opposite sides, as real pool balls are — one
+       is nearly always somewhere on top, caught with a glance.
+       ?spots=1 for a single print */
+    const NUMBER_SPOTS = qs.get('spots') === '1' ? 1 : 2;
+    /* the printed spot's size, as a share of the ball's radius. Deals
+       stop at 100, the only three-digit number — it alone is squeezed
+       to fit; one and two digits print at full size */
+    const SPOT_SIZE = 0.72;
+    /* touch to release: no ball feeds by itself — the child picks
+       one from the rack, which asks them to choose rather than tap
+       idly. 'auto' is the old self-feeding rack. ?feed=auto */
+    const RACK_FEED = 'auto';   /* always automatic (2026-12-15): the
+        rail it once tapped on is retired — there is nothing left to
+        tap, the balls simply come */
+    const RACK_BREATHE = 0.04;   // waiting rack's faint swell (0 = still)
+    const HOLE_GLIDE = 1.2;      // s for holes to slide to a new row between rounds
+
+    /* ---------- canvas: virtual resolution ----------
+       Same scheme as snake.html: the sim runs in "design px" on a board
+       DESIGN_W wide and a single scale K maps it to the device at render
+       time, so distances and accelerations are a constant fraction of
+       screen on any device. Height breathes. */
+    const DESIGN_W = 375;
+    /* same cap as tilt-snake: past K_MAX, widen the logical world rather
+       than inflating the ball to parade size */
+    const K_MAX = 1.8;
+    const MIN_DESIGN_H = 480;
+    const cv = document.getElementById('c');
+    const ctx = cv.getContext('2d');
+    let W = 0, H = 0, Wd = 0, Hd = 0, DPR = 1, K = 1;
+
+    function resize() {
+      const vv = window.visualViewport;
+      const w = vv ? vv.width : window.innerWidth;
+      const h = vv ? vv.height : window.innerHeight;
+      if (w < 50 || h < 50) return;   // transient degenerate sizes
+      DPR = Math.min(window.devicePixelRatio || 1, 3);
+      W = w; H = h;
+      K = Math.min(W / DESIGN_W, H / MIN_DESIGN_H, K_MAX);
+      Wd = W / K; Hd = H / K;
+      cv.width = W * DPR; cv.height = H * DPR;
+      cv.style.width = W + 'px'; cv.style.height = H + 'px';
+      ctx.setTransform(DPR * K, 0, 0, DPR * K, 0, 0);
+      ball.x = Math.min(Math.max(ball.x, BALL_R), Wd - BALL_R);
+      ball.y = Math.min(Math.max(ball.y, BALL_R), playH() - BALL_R);
+    }
+    window.addEventListener('resize', resize);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', resize);
+    document.addEventListener('fullscreenchange', () => {
+      resize();
+      setTimeout(resize, 400);
+    });
+
+    /* ---------- state ---------- */
+    const ball = { x: 0, y: 0, vx: 0, vy: 0 };
+    let ballNum = 0;           // the numeral the live ball carries (0 = none)
+    let ballHome = null;       // the hole this ball was dealt for
+    let ballBorn = 0;          // fade-in clock (performance.now ms)
+    let refused = false;       // the live ball met a refusal this play
+    let cleanRacks = 0;        // clean racks banked this game
+    let sunk = [];             // {v, hole} — the balls the game earned
+    let encore = null;         // {phase, t0, balls[]} during the encore
+    let ballTax = 1;           // speed the live ball keeps after refusals
+    let slop = 0;              // consecutive wrong-home bounces
+    let sloppyUntil = 0;       // coasting-stillness deadline
+    let sink = null;           // {hole, k} while a right hole swallows it
+    let flashUntil = 0;        // wrong-hole amber rim timestamp
+    let holeFlash = null;      // which hole is flashing
+    let stage = Math.max(0, Math.min(STAGES.length - 1,
+      parseInt(qs.get('stage'), 10) - 1 || 0));   // ?stage=N to start at N             // curriculum level (index into STAGES)
+    const hasTaken = new Set(); // holes that have taken ≥1 ball (new-hole halo)
+    let rack = [];             // [{v, home}] waiting balls, order = display
+    let rackBorn = 0;          // rack fade-in cascade clock
+    let flight = null;         // {x0,y0,x1,y1,t0,dur,mode,v,home,idx}
+    let launchAt = 0;          // timestamp the next ball may feed
+    let pendingPick = -1;      // rack index chosen during the feed gap
+    let auto = null;           // {x,y,hole} tapped destination
+    let queuedAuto = null;     // destination tapped while a ball is in flight
+    let tiltBase = null;       // gravity snapshot when the tap landed
+    let cleanSinks = 0;        // balls homed first-try this round
+    let dealtCount = 0;        // rack size this round
+    let roundInterlude = null; // {t0, secs, adv} during the table-rest
+    const roundFed = new Set();     // hole values fed this round — the record's evidence
+    let roundHoles = {};          // v -> {fed, ref} — the persistent record's per-table evidence
+    let glints = [];           // {hole, at, s, kind:'spark'|'glow'}
+    let newHoleVs = STAGES[0].holes.slice(); /* values that arrived
+        this stage — drawn with a soft halo until their first ball
+        sinks; the wordless "this one is new" (Roger, 2026-10-26:
+        no text at all — text is a hurdle unrelated to the task) */
+    resize();
+    ball.x = Wd / 2; ball.y = Hd / 2;
+
+    /* the table sits above the rack rail — holes and walls use the
+       play height, the strip below belongs to the waiting balls.
+       (a function declaration so the early resize() call sees it) */
+    function playH() { return Hd; }   /* the rail is retired
+        (2026-12-15): balls spawn on the table one at a time, puzzle
+        fashion, and the strip below belongs to the gameboard again */
+
+    /* rails lay each row out centred on the table, so any count
+       reads symmetric; positions refresh on resize (Wd/Hd change) */
+    function layOut(now) {
+      const hs = activeHoles();
+      let rowOf = h => h.rail;
+      if (LAYOUT !== 'classic') {
+        /* newest first: fill the front row, then the middle, then
+           the back; "?" keeps its centre rail */
+        const order = STAGES[STAGES.length - 1].holes;
+        const ranked = hs.filter(h => h.v !== 0)
+          .sort((a, b) => order.indexOf(b.v) - order.indexOf(a.v));
+        const hasQ = hs.some(h => h.v === 0);
+        const rowAt = new Map();
+        let i = 0;
+        for (const [name, cap] of [['near', 4], ['mid', 4], ['far', hasQ ? 2 : 3]])
+          for (let k = 0; k < cap && i < ranked.length; k++) rowAt.set(ranked[i++], name);
+        /* the 2 takes every even number, so it never sits at the
+           front — even on the first table it waits behind */
+        const two = hs.find(h => h.v === 2);
+        if (two && rowAt.get(two) === 'near') rowAt.set(two, 'mid');
+        rowOf = h => h.v === 0 ? 'ctr' : rowAt.get(h);
+      }
+      for (const name in RAIL) {
+        const r = RAIL[name];
+        let row = hs.filter(h => rowOf(h) === name);
+        if (LAYOUT !== 'classic') row = row.sort((a, b) => a.v - b.v);
+        row.forEach((h, i) => {
+          const fx = r.xs[row.length][i], fy = r.y;
+          /* the stagger: alternate heads rise and sink; the same phase
+             every row so stacked rows move together, amplitude trimmed
+             by the headroom each row actually has */
+          const fyPx = fy * playH();
+          const headroom = Math.max(0, fyPx - FACE_R - 6);
+          const footroom = Math.max(0, playH() - fyPx - FACE_R - 6);
+          /* offY lives in row-fraction units like h.fy — a pixel value
+             added here flung the head ~30k px off screen (2026-11-23) */
+          h.offY = row.length < 2 ? 0
+            : i % 2 ? Math.min(HEAD_STAG, footroom) / playH()
+                    : -Math.min(HEAD_STAG, headroom) / playH();
+          if (now !== undefined && h.fx !== undefined &&
+              (h.fx !== fx || h.fy !== fy)) {
+            const [x, y] = holeAt(h, now);
+            h.ox = x; h.oy = y; h.moveAt = now;
+          }
+          h.fx = fx; h.fy = fy;
+        });
+      }
+    }
+    /* a hole that changed rows slides there, eased */
+    function holeAt(h, now) {
+      const oy = h.offY || 0;
+      if (h.moveAt === undefined) return [h.fx, h.fy + oy];
+      const k = Math.min(1, (now - h.moveAt) / (HOLE_GLIDE * 1000));
+      if (k >= 1) { h.moveAt = undefined; return [h.fx, h.fy + oy]; }
+      const e = k * k * (3 - 2 * k);
+      return [h.ox + (h.fx - h.ox) * e, h.oy + (h.fy - h.oy) * e + oy];
+    }
+    const holeX = h => holeAt(h, performance.now())[0] * Wd,
+      holeY = h => holeAt(h, performance.now())[1] * playH();
+
+    /* the chime — synthesised, no files; silent where the browser
+       holds sound until a touch */
+    let AC = null;
+    function wakeSound() {
+      try {
+        if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+        AC.resume();
+      } catch (e) { /* no voice here */ }
+    }
+    addEventListener('pointerdown', wakeSound, { passive: true });
+    addEventListener('touchstart', wakeSound, { passive: true });
+    function chime() {
+      if (!CHIME_VOL || !AC || AC.state !== 'running') return;
+      try {
+        const t0 = AC.currentTime;
+        for (const [f, v] of [[CHIME_HZ, 1], [CHIME_HZ * 2.76, 0.25]]) {
+          const o = AC.createOscillator(), g = AC.createGain();
+          o.type = 'sine'; o.frequency.value = f;
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(CHIME_VOL * v, t0 + 0.006);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + CHIME_SECS * (v < 1 ? 0.4 : 1));
+          o.connect(g); g.connect(AC.destination);
+          o.start(t0); o.stop(t0 + CHIME_SECS + 0.05);
+        }
+      } catch (e) { /* stays silent */ }
+    }
+
+    /* where each waiting ball sits — wraps to two rows, centred;
+       the front of the queue is top-left */
+    function rackSlots() {
+      const n = rack.length;
+      const per = Math.max(1, Math.floor((Wd - 24) / (RACK_R * 2 + RACK_GAP)));
+      const rows = Math.ceil(n / per) || 1;
+      const y0 = playH() +
+        (RACK_H - (rows * (RACK_R * 2 + RACK_GAP) - RACK_GAP)) / 2 + RACK_R;
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const r = Math.floor(i / per), c = i % per;
+        const cols = Math.min(per, n - r * per);
+        out.push({
+          x: Wd / 2 + (c - (cols - 1) / 2) * (RACK_R * 2 + RACK_GAP),
+          y: y0 + r * (RACK_R * 2 + RACK_GAP)
+        });
+      }
+      return out;
+    }
+
+    function holeFits(h, n) {
+      return h.v === 0
+        ? !activeHoles().some(o => o.v !== 0 && n % o.v === 0)
+        : n % h.v === 0;
+    }
+
+    /* the holes on the table — object-based membership: a hole is live
+       once its stage unlocks it, and a transformed hole keeps its seat
+       whatever number it now wears (Roger 2026-12-16: the head remains) */
+    const activeHoles = () => HOLES.filter(h => h.live);
+
+    /* which holes would accept n — every hole is always open */
+    function fitsSet(n) {
+      return activeHoles().filter(h => holeFits(h, n));
+    }
+
+    /* the values a hole will ever serve: its own multiples up to
+       MULT_MAX, kept meaningful — "?" takes the rest (values no
+       offered hole wants), so its list always exists */
+    function holePool(h, ceil) {
+      if (h.v === 0) {
+        const out = [];
+        for (let n = DEAL_MIN; n <= ceil; n++)
+          if (!activeHoles().some(o => o.v !== 0 && holeFits(o, n))) out.push(n);
+        return out;
+      }
+      const out = [];
+      const lim = MULT_MAX[h.v] || 12;
+      for (let m = 1; m <= lim && h.v * m <= ceil; m++) out.push(h.v * m);
+      return out;
+    }
+
+    /* deepest fitting hole = the insight being tested —
+       "?" is excluded: it's never a discrimination */
+    function deepestHole(n, fs) {
+      let best = null;
+      for (const h of fs || fitsSet(n))
+        if (h.v !== 0 && (!best || h.depth > best.depth)) best = h;
+      return best;
+    }
+
+    /* ---------- the rack ----------
+       A round's balls are dealt together into the rail below the
+       table. Each value is bucketed to the deepest hole that serves
+       it — PURELY for coverage, so every offered hole gets exercised
+       in the rack. Bucketing is never a rule: at the table any
+       fitting hole accepts. */
+
+    function buildRack(now) {
+      const hs = activeHoles();
+      const ceil = hs.length <= 3 ? EARLY_CEIL : MAX_CEIL;
+      const servings = hs.map(h => [h, holePool(h, ceil)]);
+      const byHome = new Map();
+      for (const [h, list] of servings) {
+        for (const n of list) {
+          let home = null;
+          for (const [h2, l2] of servings)
+            if (l2.includes(n) && (!home || h2.depth > home.depth)) home = h2;
+          if (!home) continue;
+          if (!byHome.has(home)) byHome.set(home, []);
+          const arr = byHome.get(home);
+          if (!arr.includes(n)) arr.push(n);
+        }
+      }
+      /* quotas: every hole represented, the rest of the rack shared
+         out weighted toward the newest holes, bounded only by how
+         many values each hole can serve */
+      const homes = hs.filter(h => byHome.has(h));
+      const quota = new Map();
+      for (const h of homes) quota.set(h, 1);
+      const room = h => byHome.get(h).length;
+      let left = Math.min(RACK_SIZE,
+        homes.reduce((s, h) => s + Math.max(0, room(h)), 0)) - homes.length;
+      const prev = stage === 0 ? [] : STAGES[stage - 1].holes;
+      const newVs = STAGES[stage].holes.filter(v => !prev.includes(v));
+      while (left > 0) {
+        const cand = homes.filter(h => quota.get(h) < room(h));
+        if (!cand.length) break;
+        const w = h => newVs.includes(h.v) ? NEW_HOLE_WEIGHT : 1;
+        let acc = Math.random() * cand.reduce((s, h) => s + w(h), 0);
+        for (const h of cand) {
+          acc -= w(h);
+          if (acc <= 0) { quota.set(h, quota.get(h) + 1); break; }
+        }
+        left--;
+      }
+      /* many-home numbers are rationed (MANY_SHARE); a hole whose
+         every value is many-home still gets its ball */
+      rack = [];
+      let manyLeft = Math.round(MANY_SHARE * RACK_SIZE);
+      const isMany = n => fitsSet(n).length >= MANY_HOLES;
+      for (const h of homes) {
+        const pool = byHome.get(h).slice();
+        for (let i = 0; i < quota.get(h) && pool.length; i++) {
+          const fewer = pool.filter(n => !isMany(n)), more = pool.filter(isMany);
+          const takeMore = more.length > 0 && (!fewer.length ||
+            (manyLeft > 0 && Math.random() < MANY_SHARE));
+          const from = takeMore ? more : fewer;
+          const v = from[Math.floor(Math.random() * from.length)];
+          pool.splice(pool.indexOf(v), 1);
+          if (takeMore) manyLeft--;
+          rack.push({ v, home: h });
+        }
+      }
+      /* shuffle so one home's balls don't arrive in a block, and
+         trim if more homes than rack slots */
+      for (let i = rack.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        const t = rack[i]; rack[i] = rack[j]; rack[j] = t;
+      }
+      rack = rack.slice(0, RACK_SIZE);
+      rackBorn = now;
+      dealtCount = rack.length;
+      cleanSinks = 0;
+    }
+
+    /* the spawn point — somewhere clear of every mouth (Roger
+       2026-12-15: the rail is gone; the ball materialises on the
+       table puzzle-fashion, never hurled) */
+    function spawnPoint() {
+      /* low on the table (Roger 2026-12-15): the mouths sit up-table,
+         so a bottom spawn is the longest runway — time to read the
+         number and choose a direction before any decision is due */
+      for (let tries = 0; tries < 40; tries++) {
+        const x = Wd / 2 + (Math.random() - 0.5) * Wd * 0.5;
+        const y = playH() * 0.86 + (Math.random() - 0.5) * playH() * 0.10;
+        let clear = true;
+        for (const h of activeHoles())
+          if (Math.hypot(x - holeX(h), y - holeY(h)) < HOLE_R * 3) { clear = false; break; }
+        if (clear) return { x, y };
+      }
+      return { x: Wd / 2, y: playH() * 0.86 };
+    }
+
+    /* rack ball idx materialises on the table and goes live — the
+       deal fade IS the entrance now (the violent launch-arc retired
+       with the rail, Roger 2026-12-15) */
+    function launchBall(idx, now) {
+      const it = rack.splice(idx, 1)[0];
+      ballNum = it.v; ballHome = it.home;
+      liveSince = now;
+      logEvt({ type: 'feed', n: ballNum, open: activeHoles().map(h => h.v) });
+      const p = spawnPoint();
+      ball.x = p.x; ball.y = p.y; ball.vx = ball.vy = 0;
+      heading = -Math.PI / 2;
+      refused = false; sink = null;
+      ballTax = 1; slop = 0;
+      ballBorn = now;
+      auto = null;
+    }
+
+    /* free pick with a live ball: the live ball flies back into the
+       tapped slot and the tapped ball launches in its place —
+       the swap is a true exchange: the flight remembers which value
+       was picked (pickV) and which is coming home (v) */
+    function swapLive(idx, now) {
+      const s = rackSlots()[idx];
+      const pick = rack[idx];
+      flight = {
+        x0: ball.x, y0: ball.y, x1: s.x, y1: s.y,
+        t0: now, dur: LAUNCH_SECS * 700,
+        mode: 'return', v: ballNum, home: ballHome, idx,
+        pickV: pick.v, pickHome: pick.home
+      };
+      auto = null; sink = null;
+    }
+
+    /* a tap (not a drag): rack ball first, then a hole sends the
+       live ball, then bare table cancels a send */
+    function handleTap(x, y, now) {
+      const slots = rackSlots();
+      for (let i = 0; i < slots.length; i++) {
+        if (Math.hypot(x - slots[i].x, y - slots[i].y) < RACK_R + 10) {
+          if (flight) return;
+          if (ballNum && !sink) { swapLive(i, now); return; }
+          if (!ballNum) { pendingPick = i; return; }
+          return;
+        }
+      }
+      /* steering taps are retired (Roger 2026-12-18): nothing else a
+         tap might mean — a tap is now only ever the carry or nothing */
+    }
+
+    /* the shared round-complete register: the holes glint in
+       sequence and a warm glow swells and fades over the table —
+       where strings-of-collected-numbers can later emerge */
+    function endRound(now) {
+      /* first wire of the shared record (Roger 2026-12-18): a round's
+         evidence is which tables were actually FED — sunk in a numbered
+         hole — not which holes merely stood open */
+      if (window.UW && roundFed.size) UW.completed('tilt-ball', [...roundFed]);
+      /* …and the persistent guest record (Roger 2026-12-18): one run
+         per table actually fed, clear iff nothing was ever offered to
+         it in error. Facts are NOT written — a ball's time-to-sink is
+         steering noise, not a fluency reading, and must not pollute
+         the shared medians the other games answer to. */
+      if (window.UWG) {
+        for (const v of Object.keys(roundHoles)) {
+          const rh = roundHoles[v];
+          if (!rh.fed) continue;
+          UWG.run(Number(v), { clear: rh.ref === 0, game: 'ball' });
+        }
+      }
+      const clean = cleanSinks >= Math.ceil(CLEAN_FRAC * dealtCount);
+      const adv = clean && stage < STAGES.length - 1;
+      if (clean && ++cleanRacks >= GAME_RACKS) {
+        startEncore(now);
+        return;
+      }
+      roundInterlude = {
+        t0: now,
+        secs: INTERLUDE_SECS + (adv ? 0.9 : 0),
+        adv: adv,
+      };
+      /* ROGER NOTE (2026-11-18) — the sequenced glints and the warm
+         amber swell at a round's rest are retired ("outlived their
+         usefulness"); the rest is now just the interlude pause and
+         the arriving holes. The wrong-hole amber rim stays — it's a
+         refusal signal, not decoration. */
+    }
+
+    /* Roger 2026-11-18 — the encore he designed: when the last clean
+       rack sinks, every ball the game earned springs back out of its
+       home hole and rattles loose around the cushions for a few
+       seconds — a victory lap on the physics it was just steered
+       through — then drains away one by one, and the house snake
+       winks the empty board closed. */
+    function startEncore(now) {
+      const hs = activeHoles();
+      encore = {
+        phase: 'loose', t0: now,
+        balls: sunk.map(s => {
+          const a = Math.random() * Math.PI * 2;
+          return {
+            x: holeX(s.hole), y: holeY(s.hole),
+            vx: Math.cos(a) * BALL_SPEED * 0.8,
+            vy: Math.sin(a) * BALL_SPEED * 0.8,
+            v: s.v,
+            hole: hs[(Math.random() * hs.length) | 0],
+          };
+        }),
+      };
+      sunk = [];
+    }
+
+    function stepEncore(dt, now) {
+      const e = encore;
+      if (e.phase === 'loose' && now - e.t0 > ENCORE_LOOSE * 1000)
+        e.phase = 'drain';
+      for (let i = e.balls.length - 1; i >= 0; i--) {
+        const b = e.balls[i];
+        if (e.phase === 'drain') {
+          const hx = holeX(b.hole), hy = holeY(b.hole);
+          const dx = hx - b.x, dy = hy - b.y, d = Math.hypot(dx, dy) || 1;
+          if (d < HOLE_R) { e.balls.splice(i, 1); continue; }
+          b.vx = dx / d * DRAIN_SPEED;
+          b.vy = dy / d * DRAIN_SPEED;
+        } else {
+          const damp = Math.exp(-0.25 * dt);   // a slow settle, not a stop
+          b.vx *= damp; b.vy *= damp;
+        }
+        b.x += b.vx * dt; b.y += b.vy * dt;
+        if (b.x < BALL_R) { b.x = BALL_R; b.vx = Math.abs(b.vx); }
+        if (b.x > Wd - BALL_R) { b.x = Wd - BALL_R; b.vx = -Math.abs(b.vx); }
+        if (b.y < BALL_R) { b.y = BALL_R; b.vy = Math.abs(b.vy); }
+        if (b.y > playH() - BALL_R) { b.y = playH() - BALL_R; b.vy = -Math.abs(b.vy); }
+      }
+      if (e.phase === 'drain' && !e.balls.length) {
+        e.phase = 'wink'; e.t0 = now;
+        e.head = HouseSnake.mount(document.body, { size: 90 });
+        e.head.wrap.style.left = '50%';
+        e.head.wrap.style.top = (playH() / Hd * 50) + '%';
+        e.head.play('wink');
+      } else if (e.phase === 'wink' && now - e.t0 > 1600) {
+        e.head.wrap.remove();
+        encore = null;
+        document.getElementById('doneBar').classList.add('show');
+      }
+    }
+
+    function startRound(now, adv) {
+      stage = Math.min(stage + (adv ? 1 : 0), STAGES.length - 1);
+      const prevVs = stage > 0 ? STAGES[stage - 1].holes : [];
+      newHoleVs = STAGES[stage].holes.filter(v => !prevVs.includes(v));
+      for (const h of HOLES) {
+        /* a stage arrival already worn by a transformed head is no
+           arrival at all — the mouth is already here, and two heads
+           must never wear one number (Roger 2026-12-16) */
+        const worn = HOLES.some(o => o !== h && o.live && o.v === h.v);
+        if (!worn && STAGES[stage].holes.includes(h.v)) h.live = true;
+      }
+      layOut(now);
+      hasTaken.clear();
+      roundFed.clear();
+      roundHoles = {};
+      for (const h of activeHoles())
+        if (h.born === undefined) h.born = now;
+      buildRack(now);
+      pendingPick = -1;
+      launchAt = now + 700;   // let the rack fade in before the feed
+    }
+    let smX = 0, smY = 0;            // smoothed gravity
+    let tiltOn = false;
+    let touch = null;                // {x,y} while dragging
+    let heading = -Math.PI / 2;      // direction of travel
+    let ejectUntil = 0;              // timestamp: refusal coast ends
+    let paused = false;              // true while rotated out of portrait
+
+    /* the cheap pause (Roger 2026-12-18): a quiet button, a still table,
+       and control handed back to the interrupted */
+    let manualPause = false;
+    const pauseBtn = document.getElementById('pauseBtn');
+    const pauseVeil = document.getElementById('pauseVeil');
+    function setPause(v) {
+      manualPause = v;
+      pauseVeil.classList.toggle('show', v);
+      pauseBtn.textContent = v ? '▶' : '❚❚';
+    }
+    pauseBtn.addEventListener('click', () => setPause(!manualPause));
+    document.getElementById('playBtn').addEventListener('click', () => setPause(false));
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
+    });
+
+
+    /* ---------- motion permission (iOS 13+) ---------- */
+    const overlay = document.getElementById('overlay');
+    const whyEl = document.getElementById('why');
+
+    function motionNeedsPermission() {
+      return typeof DeviceMotionEvent !== 'undefined'
+        && typeof DeviceMotionEvent.requestPermission === 'function';
+    }
+
+    document.getElementById('go').addEventListener('click', async () => {
+      try {
+        const wantTilt = (() => {
+          try { return JSON.parse(localStorage.getItem('uw-settings') || '{}').tilt !== false; }
+          catch (e) { return true; }
+        })();
+        /* Roger's two checks (2026-12-19): a tilt-capable device AND tilt
+           wanted in settings — only then is anyone troubled by the ask.
+           The start tap is already a user gesture, so the request rides
+           inside it silently; granted or not, the game begins, and touch
+           carries any slack */
+        if (motionNeedsPermission() && wantTilt) {
+          const res = await DeviceMotionEvent.requestPermission().catch(() => 'denied');
+          if (window._motionGrant) _motionGrant(res);
+        }
+        overlay.classList.add('hidden');
+        tiltOn = wantTilt;
+        // keep screen awake while probing (best-effort)
+        if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => { });
+        // try JS fullscreen (needs this user gesture); orientation lock has
+        // better odds inside fullscreen, so attempt it after — both may be
+        // refused, and the detect-and-warn guard copes either way
+        const el = document.documentElement;
+        const req = el.requestFullscreen || el.webkitRequestFullscreen;
+        Promise.resolve(req ? req.call(el) : null)
+          .catch(() => { })
+          .then(() => {
+            if (screen.orientation && screen.orientation.lock)
+              screen.orientation.lock('portrait').catch(() => { });
+          });
+      } catch (e) {
+        whyEl.textContent = 'Motion request failed: ' + e.message;
+      }
+    });
+
+    /* the lab's front door: no arrangement chosen, the overlay IS the
+       menu — each arrangement a button, the transcript reader beneath */
+    if (!LAB.arr) {
+      overlay.innerHTML = '<div style="font-size:22px">Tilt Ball Lab</div>' +
+        '<div class="sub">choose the arrangement — each is a different question</div>' +
+        Object.keys(ARRANGEMENTS).map(k =>
+          '<button class="arrPick" data-arr="' + k + '" style="display:block;margin:9px auto;' +
+          'padding:10px 24px;font:600 16px Andika,sans-serif;border-radius:12px;' +
+          'border:1px solid rgba(128,128,128,.6);background:transparent;color:inherit;cursor:pointer">' +
+          ARRANGEMENTS[k].label +
+          '<div style="font-size:11px;opacity:.6;font-weight:400;max-width:230px">' +
+          ARRANGEMENTS[k].blurb + '</div></button>').join('') +
+        '<div class="sub" style="margin-top:12px"><a href="tiltball-lab-log.html" ' +
+        'style="color:inherit">read the transcript</a></div>';
+      overlay.querySelectorAll('.arrPick').forEach(b =>
+        b.addEventListener('click', () => {
+          location.href = 'tiltball-lab.html?arr=' + b.dataset.arr;
+        }));
+    } else {
+      /* a quiet way back to the menu, top-right beside the version tag */
+      const back = document.createElement('a');
+      back.href = 'tiltball-lab.html';
+      back.textContent = ARRANGEMENTS[LAB.arr].label + ' ▾';
+      back.style.cssText = 'position:fixed;right:8px;top:15px;font-size:11px;' +
+        'opacity:.45;z-index:40;color:inherit;text-decoration:none';
+      document.body.appendChild(back);
+    }
+
+    // Non-iOS browsers expose no requestPermission; still offer the button as an OK.
+
+    if (qs.has('peek')) overlay.classList.add('hidden');   // stills diagnostic
+
+    /* the encore's landing: a quiet "another game?" — Yes resets the
+       whole curriculum fresh (stage, racks, the earned-balls list) */
+    document.getElementById('againYes').addEventListener('click', () => {
+      document.getElementById('doneBar').classList.remove('show');
+      stage = 0; cleanRacks = 0; sunk = []; slop = 0; ballTax = 1;
+      startRound(performance.now(), false);
+    });
+    document.getElementById('againNo').addEventListener('click', () => {
+      location.href = 'index.html';
+    });
+
+    window.addEventListener('devicemotion', (e) => {
+      const g = e.accelerationIncludingGravity;
+      if (!g || g.x === null) return;
+      const gx = AXIS_FLIP ? -g.x : g.x;
+      const gy = AXIS_FLIP ? -g.y : g.y;
+      smX += (gx - smX) * SMOOTHING;
+      smY += (gy - smY) * SMOOTHING;
+    });
+
+    /* ---------- touch: the shared family grammar (touchdrag.js) ----------
+       Roger 2026-12-16: tilt ball's touch should match the snake's in
+       sensitivity and display, from one common file — drag CARRIES the
+       ball now, mirrored 1:1 from the grab and riding a diameter above
+       the finger, exactly as the snake's head does. While carried the
+       table's rules are suspended — no captures, no refusals: the
+       finger holds the ball, and releasing it inside a mouth is the
+       dunk. A quick still down-up is a TAP — rack ball picks, hole
+       sends, bare table cancels. */
+    const td = TouchDrag.attach(cv, {
+      objectDiameter: () => BALL_R * 2,
+      getPos: () => ({ x: ball.x, y: ball.y }),
+      toBoard: (cx, cy) => ({ x: cx / K, y: cy / K }),
+      tapMove: TAP_MOVE,
+      tapMs: TAP_MS,
+      onGrab: () => { auto = null; },
+      onTap: (x, y) => handleTap(x, y, performance.now())
+    });
+
+    /* ---------- orientation guard ---------- */
+    const rotOverlay = document.getElementById('rotOverlay');
+    // desktops exempt — a wide window is legitimate there
+    const handheld = matchMedia('(pointer: coarse)').matches;
+    function checkOrientation() {
+      // viewport dims, not the orientation label: during a rotation iOS
+      // fires the events while matchMedia/orientation still report the
+      // OLD facing — dims tell the truth at call time (tilt-snake rule)
+      const portrait = H >= W;
+      /* the restraint exists for the gyroscope's sake alone (Roger
+         2026-12-19): touch-only players are orientation-free */
+      paused = handheld && tiltOn && !portrait;
+      rotOverlay.classList.toggle('hidden', !paused);
+    }
+    function scheduleOrientationCheck() {
+      checkOrientation();
+      setTimeout(checkOrientation, 350);   // re-read once the turn settles
+    }
+    window.addEventListener('orientationchange', scheduleOrientationCheck);
+    window.addEventListener('resize', scheduleOrientationCheck);
+    checkOrientation();
+
+    // returning from lock/tab-switch: motion values can be stale —
+    // drop the smoothed state so the ball doesn't lurch on resume
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) { smX = smY = 0; lastT = performance.now(); }
+    });
+
+    /* ---------- physics ----------
+       Same steering model as tilt-snake's head: tilt (or a dragged
+       finger) names a target heading, the ball turns toward it
+       proportionally capped by TURN_RATE, and speed scales with
+       tilt magnitude / drag distance. A refusal ejection coasts the
+       ball out under FRICTION for EJECT_SECS, then steering resumes. */
+    let lastT = performance.now();
+
+    function wrapAngle(d) {
+      while (d > Math.PI) d -= 2 * Math.PI;
+      while (d < -Math.PI) d += 2 * Math.PI;
+      return d;
+    }
+
+    function step(dt) {
+      if (paused || manualPause) return;
+      const now = performance.now();
+
+      if (encore) { stepEncore(dt, now); return; }
+      if (roundInterlude) {
+        if (now - roundInterlude.t0 > roundInterlude.secs * 1000) {
+          const adv = roundInterlude.adv;
+          roundInterlude = null;
+          startRound(now, adv);
+          if (!rack.length) endRound(now);   // nothing to deal — rest again
+        }
+        return;
+      }
+
+      /* a ball in flight (launch or swap-return) rides its tween;
+         no physics, no captures until it lands */
+      if (flight) {
+        if (now - flight.t0 >= flight.dur) {
+          const f = flight; flight = null;
+          if (f.mode === 'launch') {
+            ballNum = f.v; ballHome = f.home;
+            ball.x = f.x1; ball.y = f.y1; ball.vx = ball.vy = 0;
+            heading = -Math.PI / 2;
+            refused = false; sink = null;
+            ballTax = 1; slop = 0;
+            ballBorn = now - BALL_FADE * 1000;   // the slide WAS the
+                // entrance — skip the deal fade or the ball flashes
+                // away and re-appears (Roger, 2026-10-28)
+            if (queuedAuto) { auto = queuedAuto; queuedAuto = null;
+              tiltBase = { x: smX, y: smY }; }
+          } else { // 'return' — the live ball lands in the tapped
+            // slot; the picked value launches out in its place
+            const s = rackSlots()[f.idx];
+            rack[f.idx] = { v: f.v, home: f.home };
+            ballNum = 0; ballHome = null;
+            flight = {
+              x0: s.x, y0: s.y,
+              x1: Wd / 2 + (Math.random() - 0.5) * Wd * 0.2,
+              y1: playH() - 70,
+              t0: now, dur: LAUNCH_SECS * 1000,
+              mode: 'launch', v: f.pickV, home: f.pickHome
+            };
+          }
+        } else return;
+      }
+
+      /* feed the next waiting ball once the beat has passed */
+      if (!flight && !ballNum && rack.length && now >= launchAt &&
+          (RACK_FEED === 'auto' || pendingPick >= 0)) {
+        const idx = pendingPick >= 0 && pendingPick < rack.length ? pendingPick : 0;
+        pendingPick = -1;
+        launchBall(idx, now);
+        return;
+      }
+      if (!ballNum) return;
+
+      /* the carry: a finger down holds the ball, mirrored 1:1 above it.
+         No physics, no captures — the table's rules resume on release */
+      const want = td.update(now);
+      const carrying = want !== null && !sink && !flight;
+      if (carrying) {
+        ball.x = Math.max(BALL_R, Math.min(Wd - BALL_R, want.x));
+        ball.y = Math.max(BALL_R, Math.min(playH() - BALL_R, want.y));
+        ball.vx = ball.vy = 0;
+      }
+
+      if (carrying) {
+        /* held — no steering, no physics */
+      } else if (now < ejectUntil || now < sloppyUntil) {
+        const damp = Math.exp(-FRICTION * dt);
+        ball.vx *= damp; ball.vy *= damp;
+      } else {
+        let target = null, drive = IDLE_DRIVE;
+        if (auto) {
+          /* tapped destination: cruise to it; a real lean retakes
+             control (the tilt-snake tiltBase rule) */
+          if (tiltOn && tiltBase &&
+            Math.hypot(smX - tiltBase.x, smY - tiltBase.y) > MANUAL_TILT) {
+            auto = null;
+          } else {
+            const dx = auto.x - ball.x, dy = auto.y - ball.y;
+            target = Math.atan2(dy, dx);
+            drive = Math.max(IDLE_DRIVE,
+              Math.min(Math.hypot(dx, dy) / TOUCH_FULL, AUTO_DRIVE));
+          }
+        }
+        if (target === null && tiltOn) {
+          // portrait assumption: gravity.x → screen right, gravity.y →
+          // up-screen, so tilt top-of-device away → roll down ⇒ use -y
+          const mag = Math.hypot(smX, smY);
+          if (mag > TILT_DEAD) {
+            target = Math.atan2(-smY, smX);
+            drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
+          }
+        }
+        if (target !== null) {
+          const d = wrapAngle(target - heading);
+          const amt = d * Math.min(1, TURN_RESPOND * dt);
+          heading += Math.max(-TURN_RATE * dt, Math.min(TURN_RATE * dt, amt));
+        }
+        const spd = BALL_SPEED * Math.min(1 + stage * SPEED_STAGE, SPEED_CAP) * ballTax;
+        if (target === null) {
+          /* no hand on the creature: coast to a standstill (Roger
+             2026-12-16 — a resting ball should settle, not wander) */
+          const damp = Math.exp(-FRICTION * dt);
+          ball.vx *= damp; ball.vy *= damp;
+          if (Math.hypot(ball.vx, ball.vy) < 2) { ball.vx = 0; ball.vy = 0; }
+        } else {
+          ball.vx = Math.cos(heading) * spd * drive;
+          ball.vy = Math.sin(heading) * spd * drive;
+        }
+        /* the presenting rest (Roger 2026-12-18): track a genuine
+           standstill — nothing asked, nothing moving */
+        if (ball.vx === 0 && ball.vy === 0) { if (!restT) restT = now; }
+        else restT = 0;
+      }
+
+      if (!carrying) {
+      const sp = Math.hypot(ball.vx, ball.vy);
+      if (sp > MAX_SPEED) { ball.vx *= MAX_SPEED / sp; ball.vy *= MAX_SPEED / sp; }
+
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      /* walls: reflect heading (the drive) AND velocity (the eject
+         coast) — whichever mode the ball is in, it comes back in play */
+      if (ball.x < BALL_R) { ball.x = BALL_R; heading = Math.PI - heading; ball.vx = Math.abs(ball.vx) * RESTITUTION; }
+      if (ball.x > Wd - BALL_R) { ball.x = Wd - BALL_R; heading = Math.PI - heading; ball.vx = -Math.abs(ball.vx) * RESTITUTION; }
+      if (ball.y < BALL_R) { ball.y = BALL_R; heading = -heading; ball.vy = Math.abs(ball.vy) * RESTITUTION; }
+      if (ball.y > playH() - BALL_R) { ball.y = playH() - BALL_R; heading = -heading; ball.vy = -Math.abs(ball.vy) * RESTITUTION; }
+      }
+
+      /* holes: the ball sinks only where its number belongs.
+         While autopiloted, only the tapped hole can take it — a sent
+         ball rolls past holes it wasn't aimed at. */
+      if (sink) {
+        const hx = holeX(sink.hole), hy = holeY(sink.hole);
+        sink.k = Math.min(sink.k + dt / SINK_SECS, 1);
+        const e = sink.k;
+        ball.x += (hx - ball.x) * Math.min(1, 10 * dt);
+        ball.y += (hy - ball.y) * Math.min(1, 10 * dt);
+        ball.vx = ball.vy = 0;
+        if (e >= 1) {
+          if (!refused) cleanSinks++;
+          slop = 0;
+          sunk.push({ v: ballNum, hole: sink.hole });
+          logEvt({ type: 'sink', n: ballNum, hole: sink.hole.v,
+            others: fitsSet(ballNum).filter(h => h !== sink.hole && h.v !== 0).map(h => h.v),
+            ms: Math.round(now - liveSince), first: !refused });
+          if (sink.hole.v) {
+            roundFed.add(sink.hole.v);
+            const rh = roundHoles[sink.hole.v] || (roundHoles[sink.hole.v] = { fed: 0, ref: 0 });
+            rh.fed++;
+          }
+          hasTaken.add(sink.hole);
+          /* the fed count — a numbered hole that reaches its appetite
+             is sated: this very gulp becomes the transformation, the
+             mouth reopening as a new number while hidden shut */
+          const fh = sink.hole;
+          if (fh.v !== 0) {
+            fh.fed = (fh.fed || 0) + 1;
+            /* transformation SHELVED (Roger 2026-12-17): a head retains
+               its number and its contents — integrity of the set matters
+               more than the metamorphosis theatre, now that the x-ray
+               makes the head a visible container. The count keeps
+               running (evidence costs nothing); the trigger is disarmed.
+               MORPH SHELVED — the trigger line was:
+               if (fh.fed >= (APPETITES[fh.v] || HOLE_APPETITE)) fh.morphPending = true; */
+          }
+          if (SINK_GLINT)
+            glints.push({ hole: sink.hole, at: now, s: TWINKLE_SECS, kind: 'spark' });
+          const fs = fitsSet(ballNum).filter(h => h.v !== 0);
+          if (fs.length > 1 &&
+              sink.hole.depth === Math.max(...fs.map(h => h.depth))) chime();
+          ballNum = 0; ballHome = null; sink = null; auto = null;
+          if (rack.length) launchAt = now + LAUNCH_GAP;
+          else endRound(now);
+        }
+      } else if (!carrying) {
+        for (const h of activeHoles()) {
+          if (auto && h !== auto.hole) continue;
+          /* fleeting holes (the lab): open in windows — while shut the
+             mouth simply isn't there. The cycle reads wall-clock, so a
+             ball may legitimately wait out a closure for the reopening */
+          if (LAB.arr) {
+            const fl = (ARRANGEMENTS[LAB.arr].fleeting || {})[h.v];
+            if (fl) {
+              const cyc = fl.open + fl.closed;
+              h.shut = ((now / 1000) % cyc) >= fl.open;
+            }
+          }
+          if (h.shut) continue;
+          const dx = ball.x - holeX(h), dy = ball.y - holeY(h);
+          const d = Math.hypot(dx, dy);
+          /* the mouth is an ellipse — inside iff the normalised
+             distance clears the rim, minus the capture margin */
+          const capF = 1 - CAPTURE_IN / HOLE_R;
+          const q = (dx * dx) / (HOLE_R * HOLE_R) +
+                    (dy * dy) / (MOUTH_RY * MOUTH_RY);
+          if (q < capF * capF) {
+            /* the one honest rule: the hole takes the ball iff the
+               number divides. Any fitting hole accepts — "best fit"
+               was an invented ranking, retired 2026-10-28 */
+            if (holeFits(h, ballNum)) {
+              sink = { hole: h, k: 0 };
+              h.gulpT = now;   // the mouth closes over its catch
+              ball.vx = ball.vy = 0;
+            } else {
+              flashUntil = now + HOLE_FLASH * 1000;
+              holeFlash = h;
+              refused = true; auto = null;
+              logEvt({ type: 'refusal', n: ballNum, hole: h.v,
+                ms: Math.round(now - liveSince) });
+              if (h.v) {
+                const rh = roundHoles[h.v] || (roundHoles[h.v] = { fed: 0, ref: 0 });
+                rh.ref++;
+              }
+              ballTax *= SLOP_TAX;   /* Roger 2026-11-18: each wrong-home
+                 bounce bleeds speed — chains die naturally, and careless
+                 steering costs pace rather than earning a scolding */
+              if (++slop >= 3) { slop = 0; sloppyUntil = now + SLOP_HOLD * 1000; }
+              ejectUntil = now + EJECT_SECS * 1000;
+              const ux = dx / (d || 1), uy = dy / (d || 1);
+              const sp = Math.max(Math.hypot(ball.vx, ball.vy), HOLE_PUSH);
+              ball.vx = ux * sp; ball.vy = uy * sp;
+              const es = (capF + 0.05) / Math.sqrt(q || 1);
+              ball.x = holeX(h) + dx * es;
+              ball.y = holeY(h) + dy * es;
+            }
+            break;
+          }
+        }
+      }
+    }
+
+    /* ---------- draw ---------- */
+    function draw(now) {
+      ctx.clearRect(0, 0, Wd, Hd);
+
+      /* the holes — sunken dark circles, rim, factor numeral; only the
+         stage's offered set, each fading in on the frame it's unlocked */
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (const h of activeHoles()) {
+        const appear = h.born === undefined ? 1
+          : Math.min((now - h.born) / (HOLE_FADE * 1000), 1);
+        ctx.globalAlpha = appear * (h.shut ? 0.18 : 1);
+        const hx = holeX(h), hy = holeY(h);
+        /* new arrivals — a soft neutral halo that holds until the
+           hole takes its first ball: wordless "this one is new",
+           cool slate-blue so it never reads as refusal amber */
+        if (newHoleVs.includes(h.v) && !hasTaken.has(h)) {
+          const pulse = 0.5 + 0.5 * Math.sin(now / 380);
+          const hg = ctx.createRadialGradient(hx, hy, HOLE_R * 0.6,
+            hx, hy, HOLE_R * 2.2);
+          hg.addColorStop(0, 'rgba(200,225,255,' + (0.20 + 0.10 * pulse) + ')');
+          hg.addColorStop(1, 'rgba(200,225,255,0)');
+          ctx.fillStyle = hg;
+          ctx.beginPath(); ctx.arc(hx, hy, HOLE_R * 2.2, 0, Math.PI * 2); ctx.fill();
+          ctx.strokeStyle = 'rgba(215,235,255,' + (0.30 + 0.20 * pulse) + ')';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath();
+          ctx.arc(hx, hy, HOLE_R + 3 + 1.5 * pulse, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+        const flashing = h === holeFlash && now < flashUntil;
+        /* the hole is a head's open mouth (Roger 2026-11-22 — "replacing
+           hole in tilt with a larger snake head with an open mouth"):
+           a face-coloured ring surrounds the dark gullet, eyes perch
+           on the upper arc — neutral, expectant, never prey-tracking */
+        /* the transformation: while the gulp holds the mouth fully
+           shut, a sated hole trades its number for the next tables-order
+           number not already on the board — the change happens hidden,
+           the colour crossfade is what tells it (Roger 2026-12-16) */
+        if (h.morphPending && h.gulpT !== undefined) {
+          const g = (now - h.gulpT) / (GULP_SECS * 1000);
+          if (g >= 0.32) {
+            const inUse = new Set(activeHoles().map(o => o.v));
+            const next = CURRICULUM_ORDER.find(v => !inUse.has(v));
+            if (next !== undefined) {
+              h.morphFrom = h.v;
+              h.morphAt = now;
+              h.v = next;
+              h.fed = 0;
+              /* re-deal the orphans (Roger's stranded 8, 2026-12-16):
+                 waiting rack balls were dealt for the board as it WAS;
+                 any the transformation leaves homeless are swapped for
+                 values the new board serves — the appetite-th deposit
+                 consumed the live ball, so only waiting balls can ever
+                 be orphaned, and a ball with nowhere to go is never
+                 allowed to exist. ("?" once live is a net under all
+                 of this — it fits whatever nothing else wants.) */
+              const ceil2 = activeHoles().length <= 3 ? EARLY_CEIL : MAX_CEIL;
+              for (let i = 0; i < rack.length; i++) {
+                if (!rack[i]) continue;
+                if (!activeHoles().some(o => holeFits(o, rack[i].v))) {
+                  const homes = activeHoles().filter(o => o.v !== 0 && holePool(o, ceil2).length);
+                  if (homes.length) {
+                    const home = homes[Math.floor(Math.random() * homes.length)];
+                    const pool = holePool(home, ceil2);
+                    rack[i] = { v: pool[Math.floor(Math.random() * pool.length)], home: home };
+                  }
+                }
+              }
+            }
+            h.morphPending = false;
+          }
+        }
+        const hueOf = v => v === 0 ? 155 : (v * 31 + 200) % 360;
+        let hue = hueOf(h.v);
+        if (h.morphFrom !== undefined) {
+          const x = Math.min((now - h.morphAt) / (MORPH_XFADE * 1000), 1);
+          let dh = hueOf(h.v) - hueOf(h.morphFrom);
+          if (dh > 180) dh -= 360; else if (dh < -180) dh += 360;
+          hue = hueOf(h.morphFrom) + dh * x;
+          if (x >= 1) delete h.morphFrom;
+        }
+        const sat = h.v === 0 ? 28 : 58;
+        const faceR = FACE_R;
+        /* the gulp — a correct sink sets gulpT; the mouth closes
+           over the swallowed ball, holds a beat, then eases open */
+        let gs = 1;
+        if (h.gulpT !== undefined) {
+          const g = (now - h.gulpT) / (GULP_SECS * 1000);
+          if (g < 1) {
+            /* Roger 2026-11-23: the jaw shuts vertically — the mouth's
+               width keeps, its height runs to nothing and back */
+            if (g < 0.32) { const t = g / 0.32; gs = 1 - 0.96 * t * t * (3 - 2 * t); }
+            else if (g < 0.55) gs = 0.04;
+            else { const t = (g - 0.55) / 0.45; gs = 0.04 + 0.96 * t * t * (3 - 2 * t); }
+          }
+        }
+        const mRY = Math.max(1.5, MOUTH_RY * gs);
+        /* Roger 2026-11-23, taking the arrived honeycomb head as the
+           model: the whole mouth sits INSIDE the face circle — the
+           face drops until the gullet is fully framed, no chin */
+        const fcy = hy - faceR * 0.35;
+        const fg = ctx.createRadialGradient(
+          hx, fcy - faceR * 0.35, faceR * 0.2, hx, fcy, faceR);
+        fg.addColorStop(0, `hsl(${hue},${sat}%,62%)`);
+        fg.addColorStop(1, `hsl(${hue},${sat}%,30%)`);
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
+        /* the eyes — the snake's own: blank black, up on the brow
+           (Roger 2026-11-23: no whites, no border — the rimmed mouth
+           read as a minstrel face and that is not our animal) */
+        for (const s of [-1, 1]) {
+          const ex = hx + s * FACE_R * 0.30;
+          const ey = fcy - FACE_R * 0.4;
+          ctx.fillStyle = '#14100a';
+          ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
+        }
+        /* the mouth is the hole — a dark ellipse, wide and low, no
+           border; a refusal paints the whole mouth amber instead.
+           On a correct sink its height runs to a hairline and back */
+        ctx.fillStyle = flashing ? '#e0a53a'
+          : h.v === 0 ? '#141a14' : '#0a0d10';
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, HOLE_R, mRY, 0, 0, Math.PI * 2);
+        ctx.fill();
+        /* a soft halo inside the mouth — the numeral reads lit from
+           within the gullet rather than painted on dark */
+        const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, HOLE_R);
+        hg.addColorStop(0, 'rgba(255,244,214,0.20)');
+        hg.addColorStop(1, 'rgba(255,244,214,0)');
+        ctx.fillStyle = hg;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, HOLE_R, mRY, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = Math.min(1, gs * 1.5);
+        ctx.fillStyle = flashing ? '#e0a53a' : '#cfd8e0';
+        ctx.font = (h.v === 0 ? '600 13px' : '600 18px') +
+          ' Andika, -apple-system, system-ui, sans-serif';
+        ctx.fillText(h.label || String(h.v), hx, hy);
+        ctx.globalAlpha = 1;
+
+
+      }
+
+      /* glints — a brief sparkle on a hole, acknowledging a sink
+         and playing in sequence at a round's rest */
+      for (const g of glints) {
+        const e = (now - g.at) / (g.s * 1000);
+        if (e < 0 || e > 1) continue;
+        const a = Math.sin(e * Math.PI);          // 0→1→0 fade
+        const hxc = holeX(g.hole), hyc = holeY(g.hole);
+        const gx = hxc + HOLE_R * 0.55;
+        const gy = hyc - HOLE_R * 0.55;
+        const s = 6 + 4 * a;                      // arm length swells mid-glint
+        ctx.strokeStyle = `rgba(255,244,196,${a * 0.9})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(gx - s, gy); ctx.lineTo(gx + s, gy);
+        ctx.moveTo(gx, gy - s); ctx.lineTo(gx, gy + s);
+        ctx.moveTo(gx - s * 0.45, gy - s * 0.45); ctx.lineTo(gx + s * 0.45, gy + s * 0.45);
+        ctx.moveTo(gx + s * 0.45, gy - s * 0.45); ctx.lineTo(gx - s * 0.45, gy + s * 0.45);
+        ctx.stroke();
+      }
+      glints = glints.filter(g => now - g.at < g.s * 1000 + 500);
+
+      /* a tapped destination holds a soft ring while the ball is on
+         its way — "going there" stays legible */
+      if (auto) {
+        const p = 0.5 + 0.5 * Math.sin(now / 300);
+        ctx.strokeStyle = `rgba(142,201,255,${0.35 + 0.25 * p})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(auto.x, auto.y, HOLE_R + 5 + 3 * p, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      /* the table-rest warm glow is retired (Roger 2026-11-18):
+         the round's pause is now silent — the holes just change. */
+
+      /* a ball in flight — launch grows rack-size → live, return
+         shrinks back to a slot */
+      if (flight) {
+        const k = Math.min((now - flight.t0) / flight.dur, 1);
+        const e = k * k * (3 - 2 * k);
+        const fx = flight.x0 + (flight.x1 - flight.x0) * e;
+        const fy = flight.y0 + (flight.y1 - flight.y0) * e;
+        const fr = flight.mode === 'launch'
+          ? RACK_R + (BALL_R - RACK_R) * e
+          : BALL_R + (RACK_R - BALL_R) * e;
+        if (NUMBER_ROLLS) drawRolling(fx, fy, fr, flight.v, 1, [0, 0, 1], [0, -1, 0]);
+        else drawBall(fx, fy, fr, flight.v, 1);
+        return;
+      }
+
+      /* encore balls — the earned rack's loose lap and drain */
+      if (encore)
+        for (const b of encore.balls) drawBall(b.x, b.y, BALL_R, b.v, 1);
+
+      /* the doughnut — the shared ring while a finger carries */
+      ctx.globalAlpha = 1;
+      td.draw(ctx);
+
+      /* the ball — fades/scales in on deal, shrinks away on sinking */
+      if (!ballNum) return;
+      const age = (now - ballBorn) / 1000;
+      let a = Math.min(age / BALL_FADE, 1);
+      let r = BALL_R * (0.6 + 0.4 * Math.min(age / BALL_FADE, 1));
+      if (sink) { r *= (1 - sink.k) * (1 - sink.k); a *= 1 - sink.k; }
+      if (r < 0.5 || a <= 0) return;
+      if (NUMBER_ROLLS) {
+        rollBall(ball.x, ball.y);
+        drawRolling(ball.x, ball.y, r, ballNum, a);
+      } else drawBall(ball.x, ball.y, r, ballNum, a);
+    }
+
+    /* the rolling ball's orientation: two unit vectors on the sphere
+       — spot = where the number is printed, up = the number's top.
+       z points at the viewer; a fresh ball shows its number upright */
+    let restT = 0;   // when the current standstill began (0 = moving)
+    const roll = { born: -1, x: 0, y: 0,
+      spot: [0, 0, 1], up: [0, -1, 0] };
+    function turn(v, k, c, sn) {          // Rodrigues: v about unit k
+      const d = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
+      const cx = k[1] * v[2] - k[2] * v[1], cy = k[2] * v[0] - k[0] * v[2],
+        cz = k[0] * v[1] - k[1] * v[0];
+      return [v[0] * c + cx * sn + k[0] * d * (1 - c),
+        v[1] * c + cy * sn + k[1] * d * (1 - c),
+        v[2] * c + cz * sn + k[2] * d * (1 - c)];
+    }
+    function rollBall(x, y) {
+      if (roll.born !== ballBorn) {
+        roll.born = ballBorn; roll.x = x; roll.y = y;
+        roll.spot = [0, 0, 1]; roll.up = [0, -1, 0];
+        return;
+      }
+      const dx = x - roll.x, dy = y - roll.y, d = Math.hypot(dx, dy);
+      roll.x = x; roll.y = y;
+      if (d < 1e-3) {
+        /* the presenting rest (Roger 2026-12-18, chosen over shadow
+           and extra print): a ball left truly alone for a moment
+           quietly settles a number round to face the viewer — no
+           extra numerals anywhere, the paint just comes home. Not
+           honest physics, kindly theatre: real balls don't self-orient,
+           but ours is a creature and creatures present themselves. */
+        if (restT && performance.now() - restT > 600) {
+          const e = 0.045;   // gentle — a settle, never a snap
+          roll.spot = [
+            roll.spot[0] + (0 - roll.spot[0]) * e,
+            roll.spot[1] + (0 - roll.spot[1]) * e,
+            roll.spot[2] + (1 - roll.spot[2]) * e
+          ];
+          const ls2 = Math.hypot(...roll.spot) || 1;
+          roll.spot = roll.spot.map(q => q / ls2);
+          roll.up = [
+            roll.up[0] + (0 - roll.up[0]) * e,
+            roll.up[1] + (-1 - roll.up[1]) * e,
+            roll.up[2] + (0 - roll.up[2]) * e
+          ];
+          /* keep up square to spot */
+          const dt2 = roll.up[0] * roll.spot[0] + roll.up[1] * roll.spot[1] + roll.up[2] * roll.spot[2];
+          const uu = roll.up.map((q, i) => q - dt2 * roll.spot[i]);
+          const lu2 = Math.hypot(...uu) || 1;
+          roll.up = uu.map(q => q / lu2);
+        }
+        return;
+      }
+      if (d > BALL_R * 3) return;   // a jump, not a roll
+      /* rolling distance d turns the ball d/r about the axis lying
+         flat and square to the travel — the top runs forward */
+      const k = [-dy / d, dx / d, 0], th = d / BALL_R;
+      const c = Math.cos(th), sn = Math.sin(th);
+      const sp = turn(roll.spot, k, c, sn), up = turn(roll.up, k, c, sn);
+      const ls = Math.hypot(...sp);
+      roll.spot = sp.map(q => q / ls);
+      const dot = up[0] * roll.spot[0] + up[1] * roll.spot[1] + up[2] * roll.spot[2];
+      const u = up.map((q, i) => q - dot * roll.spot[i]), lu = Math.hypot(...u);
+      roll.up = u.map(q => q / lu);
+    }
+    /* the 6/9 discriminator test: a numeral needs its base marked iff
+       rotating it 180° yields a DIFFERENT valid reading — 6↔9, 16↔91,
+       66↔99 — while 69 and 96 rotate to themselves and anything with
+       a 2,3,4,5,7 can never be mistaken (Roger 2026-12-16) */
+    function needsUnderline(num) {
+      const t = String(num);
+      const ROT = { '0': '0', '1': '1', '6': '9', '8': '8', '9': '6' };
+      let rot = '';
+      for (const ch of t) {
+        if (!(ch in ROT)) return false;
+        rot = ROT[ch] + rot;
+      }
+      return rot !== t;
+    }
+
+    function drawRolling(x, y, r, num, a, p0 = roll.spot, q = roll.up) {
+      ctx.globalAlpha = a;
+      const grd = ctx.createRadialGradient(
+        x - r * 0.35, y - r * 0.35, r * 0.2, x, y, r);
+      grd.addColorStop(0, '#8ec9ff');
+      grd.addColorStop(1, '#1660c8');
+      ctx.fillStyle = grd;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      for (const sg of NUMBER_SPOTS === 2 ? [1, -1] : [1]) {
+        const p = p0.map(c => c * sg);
+        if (p[2] <= 0) continue;
+        /* the printed spot, seen from straight above: map its flat
+           axes (right, down) onto the sphere's tangent plane there —
+           foreshortening and turning come free */
+        const rt = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2],
+          p[0] * q[1] - p[1] * q[0]];
+        const u = r / 50;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.clip();
+        ctx.globalAlpha = a * Math.min(1, p[2] / 0.25);
+        ctx.transform(rt[0] * u, rt[1] * u, -q[0] * u, -q[1] * u,
+          x + p[0] * r, y + p[1] * r);
+        ctx.fillStyle = 'rgba(240,247,255,.95)';
+        const sr = 50 * SPOT_SIZE;   // spot radius, in ball-radius/50 units
+        ctx.beginPath(); ctx.arc(0, 0, sr, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#123a66';
+        ctx.font = '700 ' + Math.round(sr * 1.22) +
+          'px Andika, -apple-system, system-ui, sans-serif';
+        const t = String(num), w = ctx.measureText(t).width;
+        if (w > sr * 1.66) { const f = sr * 1.66 / w; ctx.scale(f, f); }
+        ctx.fillText(t, 0, 1);
+        /* Roger 2026-12-16: a 6 rolled upside-down is a 9 — paint a
+           base-line beneath any numeral holding either digit, in the
+           print's own frame so it rolls with the spot and the true
+           bottom is always marked. The rolling stays; the line is
+           the discriminator */
+        if (needsUnderline(num)) {
+          const lw = Math.min(w, sr * 1.66) * 0.82;
+          ctx.fillRect(-lw / 2, sr * 0.5, lw, sr * 0.09);
+        }
+        ctx.restore();
+      }
+      /* the light stays put while the ball turns under it */
+      const sh = ctx.createRadialGradient(
+        x - r * 0.4, y - r * 0.45, 0, x - r * 0.4, y - r * 0.45, r * 0.45);
+      sh.addColorStop(0, 'rgba(255,255,255,.35)');
+      sh.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = sh;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+
+    function drawBall(x, y, r, num, a) {
+      ctx.globalAlpha = a;
+      const grd = ctx.createRadialGradient(
+        x - r * 0.35, y - r * 0.35, r * 0.2,
+        x, y, r);
+      grd.addColorStop(0, '#8ec9ff');
+      grd.addColorStop(1, '#1660c8');
+      ctx.fillStyle = grd;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.font = '700 ' + Math.round(r * 0.9) + 'px Andika, -apple-system, system-ui, sans-serif';
+      ctx.fillText(String(num), x, y + 1);
+      if (needsUnderline(num)) {
+        const tt = String(num);
+        const lw = ctx.measureText(tt).width * 0.82;
+        ctx.fillRect(x - lw / 2, y + r * 0.42, lw, r * 0.07);
+      }
+      ctx.globalAlpha = 1;
+    }
+
+    function frame(now) {
+      const dt = Math.min((now - lastT) / 1000, 0.05);
+      lastT = now;
+      step(dt);
+      draw(now);
+      if (window.Anim && Anim.mclock) Anim.mclock(ctx);
+      requestAnimationFrame(frame);
+    }
+    layOut();
+    /* the record's first read (Roger 2026-12-18): if this visit has
+       already made tables on OTHER screens, the ladder opens where
+       that evidence runs out — a child doesn't re-prove what the
+       snake or the puzzle already saw them do. Session-only evidence,
+       so this fires only when tilt ball isn't the visit's first stop */
+    if (window.UW && UW.doneAcross) {
+      const made = new Set(UW.doneAcross('tilt-ball'));
+      while (stage < STAGES.length - 1 &&
+             STAGES[stage].holes.filter(v => v !== 0).every(v => made.has(v))) stage++;
+    }
+    startRound(performance.now());
+    // ?demo=1 — menu-card attract loop: the game plays itself, tapping
+    // a fitting hole for each ball via the ordinary tap path
+    if (qs.get('demo') === '1') {
+      overlay.classList.add('hidden');
+      setInterval(() => {
+        const now = performance.now();
+        if (paused || flight || sink || roundInterlude || encore) return;
+        if (!ballNum) { if (rack.length && pendingPick < 0) pendingPick = 0; return; }
+        const fs = fitsSet(ballNum).filter(h => h.v !== 0);
+        if (fs.length) {
+          const h = fs[Math.floor(Math.random() * fs.length)];
+          handleTap(holeX(h), holeY(h), now);
+        }
+      }, 1400);
+    }
+    requestAnimationFrame(frame);
+  </script>
+
+  <script src="nav.js?v=47"></script>
+    <div id="mstat"></div>
+    <script>
+      /* motion diagnostic — one line, bottom-left, so a home-screen
+         webapp can say which gate it's hitting (Roger, Nov 2026) */
+      (function () {
+        const el = document.getElementById('mstat');
+        el.style.cssText = 'position:fixed;left:6px;top:15px;' +
+          'font:10px/1.2 system-ui;color:#888;z-index:99;pointer-events:none';
+        let n = 0, grant = '-';
+        function show() {
+          const d = typeof DeviceMotionEvent !== 'undefined';
+          const p = d && typeof DeviceMotionEvent.requestPermission === 'function';
+          el.textContent = 'motion:' + (d ? 'y' : 'n') + ' ask:' +
+            (p ? 'y' : 'n') + ' grant:' + grant + ' events:' + n;
+        }
+        window._motionGrant = r => { grant = r; show(); };
+        window.addEventListener('devicemotion',
+          () => { n++; if (n < 8 || !(n % 60)) show(); });
+        show();
+      })();
+    </script>
+</body>
+
+</html>

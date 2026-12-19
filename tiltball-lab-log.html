@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="gate.js?v=3"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tilt Ball Lab — transcript</title>
+  <style>
+    body { background: #faf8f3; color: #33414d; font: 14px Andika, -apple-system, sans-serif;
+      margin: 0; padding: 60px 18px 40px; }
+    h1 { font-size: 20px; } .legend { font-size: 12px; color: #6d7a85; margin-bottom: 18px; }
+    pre { font: 11px/1.7 ui-monospace, monospace; white-space: pre-wrap; }
+    button { font: 13px sans-serif; margin-right: 10px; }
+  </style>
+</head>
+<body>
+  <h1>Tilt Ball Lab — transcript</h1>
+  <div class="legend">what the arrangements have seen, on this device — newest last.
+    feed: the ball dealt and the holes standing open · sink: the home chosen,
+    the other valid homes (others), decision milliseconds, first-try or not ·
+    refusal: what was offered where</div>
+  <button onclick="localStorage.removeItem('uw-lab-transcript');location.reload()">clear</button>
+  <button onclick="location.href='tiltball-lab.html'">back to the lab</button>
+  <pre id="out">nothing yet — play an arrangement first</pre>
+  <script>
+    let rows = [];
+    try { rows = JSON.parse(localStorage.getItem('uw-lab-transcript') || '[]'); } catch (e) {}
+    if (rows.length) document.getElementById('out').textContent =
+      rows.map(e => JSON.stringify(e)).join('\n');
+  </script>
+  <script src="nav.js?v=47"></script>
+</body>
+</html>

@@ -375,7 +375,7 @@
      never guesswork. Updated by hand at publish — the date IS the
      version; invisible unless looked for */
   const stamp = document.createElement('div');
-  stamp.textContent = '2026-12-19e';
+  stamp.textContent = '2026-12-19f';
   stamp.style.cssText = 'position:fixed;left:6px;top:4px;font:10px ' +
     '-apple-system,sans-serif;opacity:.28;z-index:40;pointer-events:none;' +
     'color:inherit';

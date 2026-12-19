@@ -265,6 +265,7 @@ body.landscape .joystick-container {
   <div id="pauseVeil"><span>paused</span>
     <button id="playBtn" aria-label="play">▶ Play</button>
     <button id="stickToggle" aria-label="joystick">Joystick</button>
+    <button id="tiltToggle" aria-label="tilt">Tilt: on</button>
   </div>
     <div class="container">
         <span class="version-tag" id="versionTag" style="position:fixed;top:15px;left:6px;font-size:10px;opacity:.35;z-index:40"></span>
@@ -280,11 +281,6 @@ body.landscape .joystick-container {
             </div>
         </div>
         <div class="rotate-overlay" id="rotateOverlay">Turn upright to play</div>
-        <div id="tiltGate" class="tilt-gate hidden">
-            <button class="reset-button" onclick="enableTilt()">Tap to enable tilt</button>
-            <button class="reset-button" onclick="dismissTilt()"
-                style="opacity:.55;font-size:.85em;margin-top:6px">carry on without tilt</button>
-        </div>
     </div>
     <script>
 'use strict';
@@ -896,7 +892,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-18';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-19a';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -986,6 +982,7 @@ const MOMENTUM_TAU_MS = 153;   /* 180 less 15% — Roger's wrist asked for nimbl
    captured, not adapted: the medium does not adjust to the user.
    Level is a fact about the world; the child who learns it here has
    learned something true everywhere. */
+let tiltEnabled = true;   /* pause-veil preference — the sensor listens, the creature ignores */
 const tilt = {
     permitted: false,
     available: false,
@@ -1045,19 +1042,7 @@ function updateTiltVector() {
 }
 
 function enableTilt() {
-    const done = () => {
-        tilt.permitted = true;
-        document.getElementById('tiltGate').classList.add('hidden');
-    };
-    setTimeout(() => {
-        if (!tilt.available) {
-            const tag = document.getElementById('versionTag');
-            if (tag) {
-                tag.dataset.warnt = '1';
-                tag.textContent = VERSION + ' NO DATA — permission cached: quit Safari fully, or clear Website Data for this site';
-            }
-        }
-    }, 2500);
+    const done = () => { tilt.permitted = true; };
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
         DeviceOrientationEvent.requestPermission().then(state => {
             if (state === 'granted') done();
@@ -1068,20 +1053,22 @@ function enableTilt() {
     }
 }
 
-/* the input modes are retired (Roger 2026-12-18): tilt and touch
-   coexist by priority, the stick appears only when tilt is absent —
-   nothing to choose, nothing to chip */
-function dismissTilt() {
-    document.getElementById('tiltGate').classList.add('hidden');
-}
-/* the boot: tilt is simply part of the creature — the gate appears
-   only where iOS requires its tap, and even then as an afterthought
-   alternative. Where no permission gate exists, listening is free */
+/* the tilt gate is retired (Roger 2026-12-19): touch and tilt coexist,
+   so there is nothing to choose. iOS still demands its permission tap,
+   but ANY tap will do — the request rides silently on the first touch
+   of the game itself. Tilt can still be declined as a preference:
+   the Tilt toggle in the pause veil */
 (function bootTilt() {
     const needsTap = typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function';
     if (needsTap) {
-        document.getElementById('tiltGate').classList.remove('hidden');
+        const ask = () => {
+            window.removeEventListener('touchstart', ask);
+            window.removeEventListener('mousedown', ask);
+            enableTilt();
+        };
+        window.addEventListener('touchstart', ask, { passive: true });
+        window.addEventListener('mousedown', ask);
     } else {
         tilt.permitted = true;
     }
@@ -1112,7 +1099,7 @@ function combineMovementVectors() {
     let moduleVector;
     if (joystick.isActive) moduleVector = joystick.movementVector;
     else if (touch.active) moduleVector = touch.vector;
-    else moduleVector = tilt.vector;
+    else moduleVector = tiltEnabled ? tilt.vector : { x: 0, y: 0 };
     const moduleMagnitude = Math.hypot(moduleVector.x, moduleVector.y);
     return keyboardMagnitude > moduleMagnitude ? keyboard.movementVector : moduleVector;
 }
@@ -1238,6 +1225,12 @@ function render() {
     }
     pauseBtn.addEventListener('click', () => setPause(!manualPause));
     document.getElementById('playBtn').addEventListener('click', () => setPause(false));
+    const tiltToggle = document.getElementById('tiltToggle');
+    tiltToggle.addEventListener('click', () => {
+        tiltEnabled = !tiltEnabled;
+        tiltToggle.textContent = 'Tilt: ' + (tiltEnabled ? 'on' : 'off');
+        tiltToggle.style.opacity = tiltEnabled ? '1' : '.55';
+    });
     /* the stick is request-only (Roger 2026-12-18): touch and tilt
        coexisting need no visible joystick — it appears when asked for,
        and the pause is the natural moment for changing how you steer */
@@ -1358,6 +1351,6 @@ joystick.init('joystick');
 requestAnimationFrame(gameLoop);
 
     </script>
-    <script src="nav.js?v=40"></script>
+    <script src="nav.js?v=41"></script>
 </body>
 </html>

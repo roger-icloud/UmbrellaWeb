@@ -767,3 +767,8 @@ tilt coexisting need no visible stick. CSS repaired after dead-rule
 cleanup fused two selectors (joystick visible in portrait, rotate
 overlay mis-scoped). Museum: snake-coexistence-2026-12-18.html
 shelved with inventory entry — "very good indeed" preserved.
+
+## 2026-12-19a — tilt gate retired, veil gains Play + Tilt toggle, version letters
+- The tilt permission dialog is gone from both tilt games. iOS still requires its permission tap, but any tap qualifies: in the snake the request rides silently on the first touch of the game; in tilt ball it rides inside the existing Start tap. Granted or not, play begins — touch carries any slack.
+- The pause veil is now the preference shelf: Play (centre, resumes), Joystick (snake, request-only stick), Tilt: on/off (both games — declines tilt as a preference without a dialog).
+- Version stamps carry a letter suffix for same-day revisions (2026-12-19a): more than one publish a day is the norm.

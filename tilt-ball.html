@@ -158,7 +158,7 @@
     <div style="font-size:22px">Tilt Ball</div>
     <div class="sub">Tap the hole the ball belongs in —
       or steer it with a tilt or a finger.</div>
-    <button id="go">Tap to enable tilt</button>
+    <button id="go">Start</button>
     <div class="sub" id="why">iOS requires this tap before it will share motion data.</div>
   </div>
 
@@ -171,6 +171,7 @@
   <button id="pauseBtn" aria-label="pause">❚❚</button>
   <div id="pauseVeil"><span>paused</span>
     <button id="playBtn" aria-label="play">▶ Play</button>
+    <button id="tiltToggle" aria-label="tilt">Tilt: on</button>
   </div>
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
@@ -921,6 +922,12 @@
     }
     pauseBtn.addEventListener('click', () => setPause(!manualPause));
     document.getElementById('playBtn').addEventListener('click', () => setPause(false));
+    const tiltToggle = document.getElementById('tiltToggle');
+    tiltToggle.addEventListener('click', () => {
+      tiltOn = !tiltOn;
+      tiltToggle.textContent = 'Tilt: ' + (tiltOn ? 'on' : 'off');
+      tiltToggle.style.opacity = tiltOn ? '1' : '.55';
+    });
     document.addEventListener('keydown', e => {
       if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
     });
@@ -938,16 +945,13 @@
     document.getElementById('go').addEventListener('click', async () => {
       try {
         if (motionNeedsPermission()) {
-          const res = await DeviceMotionEvent.requestPermission();
+          /* the tilt dialog is retired (Roger 2026-12-19): the start tap
+             already IS a user gesture, so the permission request rides
+             inside it silently — granted or not, the game begins, and
+             touch carries any slack. Tilt can still be declined as a
+             preference: the Tilt toggle in the pause veil */
+          const res = await DeviceMotionEvent.requestPermission().catch(() => 'denied');
           if (window._motionGrant) _motionGrant(res);
-          if (res !== 'granted') {
-            whyEl.textContent = 'Permission was "' + res +
-              '" — tilt unavailable. Touch-drag still works; close this overlay?';
-            document.getElementById('go').textContent = 'Continue without tilt';
-            motionNeedsPermission.always = true;
-            document.getElementById('go').onclick = () => overlay.classList.add('hidden');
-            return;
-          }
         }
         overlay.classList.add('hidden');
         tiltOn = true;
@@ -970,10 +974,7 @@
     });
 
     // Non-iOS browsers expose no requestPermission; still offer the button as an OK.
-    if (!motionNeedsPermission()) {
-      document.getElementById('go').textContent = 'Start';
-      whyEl.textContent = 'This browser does not gate motion behind a permission prompt.';
-    }
+
     if (qs.has('peek')) overlay.classList.add('hidden');   // stills diagnostic
 
     /* the encore's landing: a quiet "another game?" — Yes resets the
@@ -1679,7 +1680,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=40"></script>
+  <script src="nav.js?v=41"></script>
     <div id="mstat"></div>
     <script>
       /* motion diagnostic — one line, bottom-left, so a home-screen

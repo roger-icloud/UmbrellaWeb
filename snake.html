@@ -249,23 +249,15 @@ body.landscape .joystick-container {
     #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
       align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
     #pauseVeil.show { display: flex; flex-direction: column; gap: 14px; }
-    #playBtn { font: 600 18px Andika, -apple-system, sans-serif; padding: 12px 34px;
-      border-radius: 14px; border: none; background: #35c795; color: #101418;
-      cursor: pointer; }
-    #stickToggle { font: 14px -apple-system, sans-serif; padding: 6px 18px;
-      border-radius: 9px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,24,28,.4);
-      color: #fff; opacity: .7; cursor: pointer; }
-    body.stick-on #stickToggle { opacity: 1; border-color: #fff; }
-    #pauseVeil span { font: 600 18px Andika, -apple-system, sans-serif; opacity: .8;
-      background: rgba(20,24,28,.55); color: #fff; padding: 8px 22px; border-radius: 12px; }
+    #playBtn { font: 600 26px Andika, -apple-system, sans-serif; padding: 14px 30px;
+      border-radius: 16px; border: 2px solid rgba(255,255,255,.45); background: transparent;
+      color: #fff; cursor: pointer; }
 </style>
 </head>
 <body>
   <button id="pauseBtn" aria-label="pause">❚❚</button>
-  <div id="pauseVeil"><span>paused</span>
+  <div id="pauseVeil">
     <button id="playBtn" aria-label="play">▶ Play</button>
-    <button id="stickToggle" aria-label="joystick">Joystick</button>
-    <button id="tiltToggle" aria-label="tilt">Tilt: on</button>
   </div>
     <div class="container">
         <span class="version-tag" id="versionTag" style="position:fixed;top:15px;left:6px;font-size:10px;opacity:.35;z-index:40"></span>
@@ -892,7 +884,7 @@ function resizeCanvas() {
    than on it — hands are not transparent. A dead zone around the head
    keeps the head visible and un-jittered; speed grows with distance
    beyond it. */
-const VERSION = '2026-12-19a';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
+const VERSION = '2026-12-19b';   /* bump on every change — screen captures become self-labelling (Roger's idea) */
 document.getElementById('versionTag').textContent = VERSION;
 
 /* touch steering: the puzzle-spawn drag (Roger 2026-12-14) —
@@ -1058,10 +1050,23 @@ function enableTilt() {
    but ANY tap will do — the request rides silently on the first touch
    of the game itself. Tilt can still be declined as a preference:
    the Tilt toggle in the pause veil */
+/* steering preferences live in settings (Roger 2026-12-19): the veil
+   keeps only Play. Tilt defaults ON — a capability, declined as a
+   preference; the joystick defaults OFF — request-only. When tilt is
+   declined nobody is ever troubled by the permission ask */
+const uwSettings = (() => {
+    try { return JSON.parse(localStorage.getItem('uw-settings') || '{}'); }
+    catch (e) { return {}; }
+})();
+tiltEnabled = uwSettings.tilt !== false;
+if (uwSettings.joystick) {
+    document.body.classList.add('stick-on');
+}
+
 (function bootTilt() {
     const needsTap = typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function';
-    if (needsTap) {
+    if (needsTap && tiltEnabled) {
         const ask = () => {
             window.removeEventListener('touchstart', ask);
             window.removeEventListener('mousedown', ask);
@@ -1225,19 +1230,7 @@ function render() {
     }
     pauseBtn.addEventListener('click', () => setPause(!manualPause));
     document.getElementById('playBtn').addEventListener('click', () => setPause(false));
-    const tiltToggle = document.getElementById('tiltToggle');
-    tiltToggle.addEventListener('click', () => {
-        tiltEnabled = !tiltEnabled;
-        tiltToggle.textContent = 'Tilt: ' + (tiltEnabled ? 'on' : 'off');
-        tiltToggle.style.opacity = tiltEnabled ? '1' : '.55';
-    });
-    /* the stick is request-only (Roger 2026-12-18): touch and tilt
-       coexisting need no visible joystick — it appears when asked for,
-       and the pause is the natural moment for changing how you steer */
-    document.getElementById('stickToggle').addEventListener('click', () => {
-      document.body.classList.toggle('stick-on');
-      resizeCanvas();
-    });
+
     document.addEventListener('keydown', e => {
       if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
     });
@@ -1351,6 +1344,6 @@ joystick.init('joystick');
 requestAnimationFrame(gameLoop);
 
     </script>
-    <script src="nav.js?v=41"></script>
+    <script src="nav.js?v=42"></script>
 </body>
 </html>

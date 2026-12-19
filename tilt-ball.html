@@ -133,11 +133,9 @@
     #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
       align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
     #pauseVeil.show { display: flex; }
-    #playBtn { font: 600 18px Andika, -apple-system, sans-serif; padding: 12px 34px;
-      border-radius: 14px; border: none; background: #35c795; color: #101418;
-      cursor: pointer; }
-    #pauseVeil span { font: 600 18px Andika, -apple-system, sans-serif; opacity: .8;
-      background: rgba(20,24,28,.55); color: #fff; padding: 8px 22px; border-radius: 12px; }
+    #playBtn { font: 600 26px Andika, -apple-system, sans-serif; padding: 14px 30px;
+      border-radius: 16px; border: 2px solid rgba(255,255,255,.45); background: transparent;
+      color: #fff; cursor: pointer; }
   </style>
   <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -159,7 +157,7 @@
     <div class="sub">Tap the hole the ball belongs in —
       or steer it with a tilt or a finger.</div>
     <button id="go">Start</button>
-    <div class="sub" id="why">iOS requires this tap before it will share motion data.</div>
+    <div class="sub" id="why"></div>
   </div>
 
   <div id="doneBar">
@@ -169,9 +167,8 @@
   </div>
 
   <button id="pauseBtn" aria-label="pause">❚❚</button>
-  <div id="pauseVeil"><span>paused</span>
+  <div id="pauseVeil">
     <button id="playBtn" aria-label="play">▶ Play</button>
-    <button id="tiltToggle" aria-label="tilt">Tilt: on</button>
   </div>
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
@@ -922,12 +919,7 @@
     }
     pauseBtn.addEventListener('click', () => setPause(!manualPause));
     document.getElementById('playBtn').addEventListener('click', () => setPause(false));
-    const tiltToggle = document.getElementById('tiltToggle');
-    tiltToggle.addEventListener('click', () => {
-      tiltOn = !tiltOn;
-      tiltToggle.textContent = 'Tilt: ' + (tiltOn ? 'on' : 'off');
-      tiltToggle.style.opacity = tiltOn ? '1' : '.55';
-    });
+
     document.addEventListener('keydown', e => {
       if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
     });
@@ -944,17 +936,21 @@
 
     document.getElementById('go').addEventListener('click', async () => {
       try {
-        if (motionNeedsPermission()) {
-          /* the tilt dialog is retired (Roger 2026-12-19): the start tap
-             already IS a user gesture, so the permission request rides
-             inside it silently — granted or not, the game begins, and
-             touch carries any slack. Tilt can still be declined as a
-             preference: the Tilt toggle in the pause veil */
+        const wantTilt = (() => {
+          try { return JSON.parse(localStorage.getItem('uw-settings') || '{}').tilt !== false; }
+          catch (e) { return true; }
+        })();
+        /* Roger's two checks (2026-12-19): a tilt-capable device AND tilt
+           wanted in settings — only then is anyone troubled by the ask.
+           The start tap is already a user gesture, so the request rides
+           inside it silently; granted or not, the game begins, and touch
+           carries any slack */
+        if (motionNeedsPermission() && wantTilt) {
           const res = await DeviceMotionEvent.requestPermission().catch(() => 'denied');
           if (window._motionGrant) _motionGrant(res);
         }
         overlay.classList.add('hidden');
-        tiltOn = true;
+        tiltOn = wantTilt;
         // keep screen awake while probing (best-effort)
         if (navigator.wakeLock) navigator.wakeLock.request('screen').catch(() => { });
         // try JS fullscreen (needs this user gesture); orientation lock has
@@ -1680,7 +1676,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=41"></script>
+  <script src="nav.js?v=42"></script>
     <div id="mstat"></div>
     <script>
       /* motion diagnostic — one line, bottom-left, so a home-screen

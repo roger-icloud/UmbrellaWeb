@@ -772,3 +772,8 @@ shelved with inventory entry — "very good indeed" preserved.
 - The tilt permission dialog is gone from both tilt games. iOS still requires its permission tap, but any tap qualifies: in the snake the request rides silently on the first touch of the game; in tilt ball it rides inside the existing Start tap. Granted or not, play begins — touch carries any slack.
 - The pause veil is now the preference shelf: Play (centre, resumes), Joystick (snake, request-only stick), Tilt: on/off (both games — declines tilt as a preference without a dialog).
 - Version stamps carry a letter suffix for same-day revisions (2026-12-19a): more than one publish a day is the norm.
+
+## 2026-12-19b — steering preferences move to settings; the veil is Play alone
+- Tilt and Joystick are now rows in settings (uw-settings, per device). Tilt defaults ON (a capability, declined as a preference); Joystick defaults OFF (request-only). The tilt row carries the tilting-car icon.
+- Roger's two checks at boot: a tilt-capable device AND tilt wanted — only then is anyone troubled by the permission ask. Decline tilt in settings and the dialog never happens.
+- The pause veil is radically simplified: a transparent button, the familiar triangle beside the word Play, nothing else. The "paused" word and the grey pill are gone; no steering options trouble the interruption.

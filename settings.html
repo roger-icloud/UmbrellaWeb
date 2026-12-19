@@ -127,6 +127,30 @@
       <button class="tog" role="switch" aria-label="Cuisinaire colours"></button>
     </div>
 
+    <div class="row" data-key="tilt">
+      <div class="what">
+        <strong>Tilt steering <svg width="26" height="20" viewBox="0 0 26 20" style="vertical-align:-5px" aria-hidden="true">
+          <line x1="1" y1="17" x2="25" y2="10" stroke="#8a97a3" stroke-width="1.5"/>
+          <g transform="rotate(-15 13 12)">
+            <rect x="6" y="8" width="14" height="6" rx="2.5" fill="none" stroke="#cfd8e0" stroke-width="1.5"/>
+            <rect x="10" y="5" width="7" height="4" rx="1.5" fill="none" stroke="#cfd8e0" stroke-width="1.3"/>
+            <circle cx="10" cy="14.6" r="1.8" fill="#cfd8e0"/>
+            <circle cx="17" cy="14.6" r="1.8" fill="#cfd8e0"/>
+          </g>
+        </svg></strong>
+        <small>the snake and the ball answer the lean of the device — off, they answer the finger alone</small>
+      </div>
+      <button class="tog" role="switch" aria-label="Tilt steering"></button>
+    </div>
+
+    <div class="row" data-key="joystick">
+      <div class="what">
+        <strong>Joystick</strong>
+        <small>a small on-screen stick appears in the snake — a third hand for those who prefer one</small>
+      </div>
+      <button class="tog" role="switch" aria-label="Joystick"></button>
+    </div>
+
     <div class="row" data-key="max2">
       <div class="what">
         <strong>Two colours at most</strong>
@@ -152,10 +176,14 @@
     const read = {                       // option key → stored value
       rods: s => !!s.rods,
       max2: s => s.maxOverlay === 2,
+      tilt: s => s.tilt !== false,       // default ON — a capability, declined as a preference
+      joystick: s => !!s.joystick,       // default OFF — request-only
     };
     const write = {
       rods: v => ({ rods: v }),
       max2: v => ({ maxOverlay: v ? 2 : 3 }),
+      tilt: v => ({ tilt: v }),
+      joystick: v => ({ joystick: v }),
     };
     document.querySelectorAll('.row').forEach(row => {
       const key = row.dataset.key;
@@ -175,7 +203,7 @@
     });
   </script>
 
-  <script src="nav.js?v=41"></script>
+  <script src="nav.js?v=42"></script>
 </body>
 
 </html>

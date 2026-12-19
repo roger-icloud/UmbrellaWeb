@@ -80,3 +80,151 @@ is narrow. Those are the observations the guidance layer will act on —
 steering toward variety, choosing puzzle difficulty by the tide of the
 evidence rather than a fixed ladder. All of that is page two, still
 unwritten, properly fluid until just before we commit to action.
+
+---
+
+# Page two — the day's design conversation, in pencil (2026-12-19)
+
+## Scope, settled
+
+The compass is the twelve-times table and no further: the largest
+multiple of interest is 144. Within that compass the work is recall,
+not arithmetic. The divisibility shortcuts for larger numbers —
+last-digit rules, digit-sums, the 11-trick — are logged here as
+*future extensions* for a later season, not live design.
+
+Our first ambitions, Roger's own three:
+
+1. **instant recall for accuracy**,
+2. **quick estimation**,
+3. **recognition of gross errors**.
+
+The third deserves its weight in gold: a child who watches 37 sail
+toward the 5-hole either already knows it cannot fit or doesn't. The
+refusal only teaches because the mistake was visible in advance —
+estimation is the foundation refusal stands on.
+
+## The skills table (formerly "the matrix")
+
+Rows of games, columns of skills; each round makes honest marks.
+Nothing multiplies — marks only accumulate. The columns so far:
+
+- **sequencing** — the snake's home ground; the puzzle joins in when
+  blank runs stretch long enough to force counting-in-jumps rather
+  than glancing at neighbours;
+- **open-landscape judgement** — tables-twist's five-way choice at
+  every step, tilt ball's random deliveries and competing homes;
+- **recall without scaffolding** — bare facts with nothing to narrow
+  them: tilt ball's random balls, the skier's equations;
+- **the hint column** — not a skill but a condition: whether the round
+  leaned on help (the desklamp, hints, refusals) or stood alone.
+  Already recorded everywhere as the clear/not-clear distinction;
+  this column is just reading it by a different light.
+
+Interpretation of hints is itself a skill (Roger on the desklamp) —
+too detailed for a first pass, noted for later.
+
+Terminology, settled: **established** replaces "flag" and its
+five-of-anything arithmetic — the word dies, the counting dies with
+it. Evidence has weight and kind; mastery is a tide, not a
+high-water mark.
+
+## The hole-set is the question
+
+The central inversion of the day: the balls are only deliveries —
+what a round of tilt ball *is* is determined by the holes. Three
+independent knobs:
+
+**Which holes exist.** The combination standing open decides what
+kind of thinking the round even permits. Holes 2, 5, 10 make
+everything glancing work; 3 and 9 demand more; 7 and 13 allow no
+shortcuts. (Within the 144 compass these are all recall of the same
+facts — but the *route* to the answer differs, and the hole-set
+chooses the route.)
+
+**Where they stand.** Geography is the machine's difficulty setting —
+bar billiards' honest lesson: harder holes further off, behind
+obstacles. Putting the obvious fits (2, 4) at the back makes the
+easy answer cost the most effort, so the child is invited to consider
+the harder holes first. The arrangement of the furniture does the
+prompting we have a rule against saying in words — silent pedagogy.
+And when several homes compete (16 fits 2, 4, 8 and 16), the choice
+among valid answers is a window no other game offers: preferring a
+deep fit over an easy one is a signature worth recording. Whether
+feeding 48 into the 3-hole implies knowing 16 as the complement —
+the record can't read minds, but it can compare what was chosen
+against what was easy.
+
+**When they appear and change.** A hole that opens briefly asks a
+different question from one that stands all round: not "can you work
+it out" but "do you already know" — temporariness is a test of
+fluency, and the choice to let a fleeting hole pass is evidence too.
+Whack-a-mole in the service of honesty.
+
+One sentence summary: **the arrangement is the content.** The fixed
+curriculum ladder (STAGES) becomes a composition per round.
+
+## What the data collection must now record
+
+Currently the record keeps, per table: counts of runs and clears,
+per-game breakdowns, fluency timings, days played. It knows what
+happened but not the order, and in tilt ball it throws away the
+decisions — the very evidence that matters there. The recording must
+grow to keep:
+
+**Everywhere (per round, per table):**
+- when it happened (sequence, not just counts — the tide needs order
+  to ebb);
+- which game, and at what difficulty setting (the puzzle's blank
+  count and run length, once named);
+- clear or not, and what muddied it (hints used, refusals incurred);
+- how long the round took.
+
+**In tilt ball specifically (per ball):**
+- the number on the ball and the arrangement of the holes when it
+  arrived — which holes stood open, where, and with what appetite;
+- which home was chosen, and crucially *which other valid homes were
+  available at that moment* — the multi-fit window;
+- refusals: what was offered where, and what the ball actually was —
+  the gross-error evidence, mistaken hole versus true hole;
+- the time from the ball becoming live to its release — decision
+  time, with one honest caveat already in the code: steering time is
+  noise, and the lab must separate the thinking from the driving
+  (time-to-first-commitment, or time held still, are candidates —
+  exactly how is a lab question, not a settled one);
+- holes that opened and closed unchosen — the declined opportunities.
+
+Nothing here judges the child. It is a transcript of decisions, kept
+so that guidance can later be kind and precise.
+
+## Tilt ball as a lab — the development interpretation
+
+"Lab" means the game becomes a place where *arrangements* are
+composed, delivered, and their evidence read — first by us, later by
+the machine. Three layers, smallest first:
+
+**1. The transcript layer** — the recording above, built first
+because everything else reads from it. Tilt ball starts writing the
+per-ball transcript immediately; the game itself changes not at all.
+Pure measurement. Days, not weeks.
+
+**2. The arrangement layer** — the STAGES ladder is replaced by a
+composer that assembles each round from the three knobs: which holes,
+where they stand, when they open and close. At first the composer is
+a fixed menu of interesting arrangements — a handful we design by
+hand, chosen for what they test: a last-digit round, a trap-pair
+round (2 and 4 out together), a deep-fit round (obvious holes at the
+back), a fleeting round. The point of the lab phase: *we* watch what
+each arrangement reveals in the transcript before any machine adapts
+it. This is the piece Roger asked to look at — arrangements as
+objects, evidence per arrangement.
+
+**3. The adaptive composer** — later, and fluid until then: the
+composer reads the skills table and composes for the child in front
+of it. Not designed yet by standing rule — derive rules no sooner
+than the evidence exists to justify them.
+
+What the lab is *for*, in one sentence: before we let the machine
+decide what arrangements to offer, we use the arrangements to learn
+what the evidence means — the same discipline as pose-lab, where the
+vocabulary was proven before any activity inherited it.

@@ -228,3 +228,32 @@ What the lab is *for*, in one sentence: before we let the machine
 decide what arrangements to offer, we use the arrangements to learn
 what the evidence means — the same discipline as pose-lab, where the
 vocabulary was proven before any activity inherited it.
+
+## Depth, in Roger's frame (2026-12-19, afternoon)
+
+Depth is NOT the size of the hole's number — it is the obscurity of
+the *fact* within the compass. 16 in the 8 is deep (8×2 is a fact you
+own or don't); 16 in the 2 barely counts as knowledge. And the ×10
+facts are the most glancing in the compass — 10×8 and 10×11 read
+themselves aloud — so the 10 is the easy home even though ten is the
+bigger number.
+
+Consequences that only appear inside the strict ×12 frame:
+
+- **The compass edge is sparse.** 80 has exactly two homes in the
+  whole world (10×8, 8×10): the 5-table runs out at 60, the 2-table
+  at 24's neighbourhood. Some numbers are rich in homes (36, 48, 72 —
+  the dense centre), some nearly homeless. The edge is its own
+  landscape and worth an arrangement of its own.
+- **Balls above the compass change the evidence's nature.** Above
+  144's neighbourhood no fit can be recall — only rule-following
+  (ends-in-0, digit sums). Different skill, different witness; the
+  transcript can't tell them apart unless we record whether the
+  complement lay inside the compass. The strongest argument for the
+  ceiling: below it, every fit is unambiguous evidence.
+- **Subset relationships are visible in the migration of habit.**
+  Multiples of 10 are a subset of multiples of 5. A child who begins
+  feeding every 10-fit into the 5-hole has discovered the inclusion,
+  whether or not they could say it — and the transcript can watch
+  that migration across sessions. Learning visible as a change of
+  habit, never as a test. The deepest evidence yet named.

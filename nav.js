@@ -43,6 +43,7 @@
   /* palette-aware chrome (2026-12-05): pages that include palette.js
      get light chips on the daylight scheme; unmigrated pages keep the
      dark set — one nav, two coats, same rule as the scenes */
+  const NAVSTAMP = '2026-12-19g';
   const lite = true;   /* the light coat always (Roger 2026-12-19) */
   const chip = lite ? 'rgba(255,255,255,.72)' : 'rgba(20, 28, 36, .65)';
   const chipEdge = lite ? '#8a97a1' : '#3a4a58';
@@ -331,7 +332,10 @@
     let el;
     if (item.href) {
       el = document.createElement('a');
-      el.href = item.href;
+      /* the cache-bust rides the menu (Roger 2026-12-19): a stale page
+         outliving its publish is how "still dark" happens — every menu
+         visit now fetches the page as-versioned */
+      el.href = item.href + (item.href.includes('?') ? '&' : '?') + 'v=' + encodeURIComponent(NAVSTAMP);
     } else {
       el = document.createElement('button');
       el.addEventListener('click', () => {
@@ -341,7 +345,7 @@
     }
     el.textContent = item.label;
     if (sub) el.className = 'sub';
-    if (item.href === here) el.classList.add('cur');
+    if (item.href && item.href.split('?')[0] === here) el.classList.add('cur');
     if (item.action === 'fullscreen') fsRow = el;
     parent.appendChild(el);
     if (item.children) item.children.forEach(c => addRow(c, parent, true));
@@ -375,7 +379,7 @@
      never guesswork. Updated by hand at publish — the date IS the
      version; invisible unless looked for */
   const stamp = document.createElement('div');
-  stamp.textContent = '2026-12-19f';
+  stamp.textContent = NAVSTAMP;
   stamp.style.cssText = 'position:fixed;left:6px;top:4px;font:10px ' +
     '-apple-system,sans-serif;opacity:.28;z-index:40;pointer-events:none;' +
     'color:inherit';

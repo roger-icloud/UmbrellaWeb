@@ -133,6 +133,9 @@
     #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
       align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
     #pauseVeil.show { display: flex; }
+    #playBtn { font: 600 18px Andika, -apple-system, sans-serif; padding: 12px 34px;
+      border-radius: 14px; border: none; background: #35c795; color: #101418;
+      cursor: pointer; }
     #pauseVeil span { font: 600 18px Andika, -apple-system, sans-serif; opacity: .8;
       background: rgba(20,24,28,.55); color: #fff; padding: 8px 22px; border-radius: 12px; }
   </style>
@@ -166,7 +169,9 @@
   </div>
 
   <button id="pauseBtn" aria-label="pause">❚❚</button>
-  <div id="pauseVeil"><span>paused</span></div>
+  <div id="pauseVeil"><span>paused</span>
+    <button id="playBtn" aria-label="play">▶ Play</button>
+  </div>
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
   <script src="snake.js?v=2"></script>
@@ -915,6 +920,7 @@
       pauseBtn.textContent = v ? '▶' : '❚❚';
     }
     pauseBtn.addEventListener('click', () => setPause(!manualPause));
+    document.getElementById('playBtn').addEventListener('click', () => setPause(false));
     document.addEventListener('keydown', e => {
       if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
     });

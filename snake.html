@@ -249,6 +249,9 @@ body.landscape .joystick-container {
     #pauseVeil { position: fixed; inset: 0; z-index: 44; display: none;
       align-items: center; justify-content: center; background: rgba(20,24,28,.28); }
     #pauseVeil.show { display: flex; flex-direction: column; gap: 14px; }
+    #playBtn { font: 600 18px Andika, -apple-system, sans-serif; padding: 12px 34px;
+      border-radius: 14px; border: none; background: #35c795; color: #101418;
+      cursor: pointer; }
     #stickToggle { font: 14px -apple-system, sans-serif; padding: 6px 18px;
       border-radius: 9px; border: 1px solid rgba(255,255,255,.35); background: rgba(20,24,28,.4);
       color: #fff; opacity: .7; cursor: pointer; }
@@ -260,7 +263,8 @@ body.landscape .joystick-container {
 <body>
   <button id="pauseBtn" aria-label="pause">❚❚</button>
   <div id="pauseVeil"><span>paused</span>
-    <button id="stickToggle" aria-label="stick">stick</button>
+    <button id="playBtn" aria-label="play">▶ Play</button>
+    <button id="stickToggle" aria-label="joystick">Joystick</button>
   </div>
     <div class="container">
         <span class="version-tag" id="versionTag" style="position:fixed;top:15px;left:6px;font-size:10px;opacity:.35;z-index:40"></span>
@@ -1233,6 +1237,7 @@ function render() {
       pauseBtn.textContent = v ? '▶' : '❚❚';
     }
     pauseBtn.addEventListener('click', () => setPause(!manualPause));
+    document.getElementById('playBtn').addEventListener('click', () => setPause(false));
     /* the stick is request-only (Roger 2026-12-18): touch and tilt
        coexisting need no visible joystick — it appears when asked for,
        and the pause is the natural moment for changing how you steer */

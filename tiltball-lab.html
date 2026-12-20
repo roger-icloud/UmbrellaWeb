@@ -244,6 +244,9 @@
        where a mouth would be on a much larger head — a committee of
        great snake faces, just touching at the fullest rows */
     const MOUTH_RY = HOLE_R * 0.68;  // an open mouth is wide, not tall
+    const EYE_DX = 0.38;      /* eye spacing, fraction of FACE_R from
+       centre (was 0.30 — Roger 2026-12-20: close-set eyes read
+       intense and expressionless; widened to soften, dial to taste) */
     const GULP_SECS = 1.3;    // mouth closes on a correct sink, reopens
 
     /* hole transformation (Roger 2026-12-16 — the fed-creature rule,
@@ -1566,7 +1569,7 @@
            (Roger 2026-11-23: no whites, no border — the rimmed mouth
            read as a minstrel face and that is not our animal) */
         for (const s of [-1, 1]) {
-          const ex = hx + s * FACE_R * 0.30;
+          const ex = hx + s * FACE_R * EYE_DX;
           const ey = fcy - FACE_R * 0.4;
           ctx.fillStyle = '#14100a';
           ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();

@@ -257,3 +257,110 @@ Consequences that only appear inside the strict ×12 frame:
   whether or not they could say it — and the transcript can watch
   that migration across sessions. Learning visible as a change of
   habit, never as a test. The deepest evidence yet named.
+
+---
+
+# Page three — the diary and the record (2026-12-19, night)
+
+*Written after the day's second conversation, in the plainest language
+we could manage, at Roger's request — his own formulation tested and
+found sound. The charter agreed this evening:*
+
+> **Interpretation may adjust the meal, never grade the diner.**
+
+## The two stores
+
+Everything the games remember lives in two places.
+
+**The diary** is a list of things that happened, in the order they
+happened — one short line each. A line is only ever added to the end;
+old entries are never edited. Each carries only what occurred: if
+nothing was refused, no refusal field exists. There are no empty
+boxes in this book.
+
+**The record** is what we make *of* the diary — the standing summary
+a game consults before it deals: how often each fact has been met,
+how often answered cleanly, how fast, whether help was near. The
+record may be thrown away and rebuilt from the diary at any time,
+so it is allowed to change its mind: new understanding re-reads old
+evidence and nothing is lost. **The diary is the truth; the record
+is our current best reading of it.**
+
+## The six things worth writing down
+
+Every event in every game is one of six:
+
+1. **asked** — the game presented a question: a ball and the holes
+   standing open, a spawned number and the blanks waiting. The
+   question itself is kept — an answer means nothing without it.
+2. **answered** — the child committed: which hole, which cell, which
+   slot. Kept: the choice, the other choices open at that instant,
+   and how long the thinking took.
+3. **refused** — the game declined the offer. Kept: the pair — what
+   was tried and where it truly belonged. We do NOT record what kind
+   of mistake it was; naming can wait, the pair is the evidence.
+4. **helped** — support appeared: a breathing socket, the lens, a
+   pair-glow. Kept: which help, on which fact, and whether the
+   machine offered or the child asked.
+5. **passed** — an opportunity came and went untaken: a fleeting
+   hole closed unchosen. Nothing in the family speaks this verb yet;
+   it waits for its first speaker.
+6. **finished** — the round ended: clear or not, what muddied it,
+   how long it took, on what arrangement or rung.
+
+## What a refusal is worth
+
+Refusals today are only counted. Kept as pairs, they begin to speak:
+
+- tried the wrong family entirely — a confusion between tables, and
+  the pair says WHICH two;
+- tried a neighbouring table — the guess was educated;
+- a true member placed out of order — the fact was known, the count
+  was lost (recognition present, sequencing absent — different
+  columns of the skills table);
+- tried the socket next door and corrected within a breath — the
+  fingers slipped, not the knowledge; barely evidence at all;
+- refusals scattered everywhere — tiredness or mashing, a property
+  of the sitting, not of the fact.
+
+A refusal made after visible thought is a *considered misconception*
+— heavier evidence, and the most useful kind, because a belief held
+is a belief that can be met. Confusion pairs prescribe their own
+remedy: a child muddling fours and sixes is next offered the two
+tables side by side.
+
+## What the diary can and cannot claim
+
+One event proves nothing — it may be a fumble, a sibling, the
+television. Only a pattern that keeps landing on the same fact is
+evidence, and even then it can never say *why*: confusion, ignorance
+and distraction are permanently indistinguishable to us. Tolerable,
+because every response we allow ourselves is kind — a misread nudge
+costs a little extra practice and corrects itself in the next
+readings. The moment a decision would need precision — a gate, a
+grade, a verdict — we are past what the tool can do. Part
+statistician, part psychologist, part astrologer (Roger's diagnosis,
+and the charter's other half).
+
+## What stays out of reach
+
+Dexterity and knowledge cannot be told apart — a slow hand and an
+unsure mind read identically. The gap before the first move is the
+cleanest thinking clock we have, but how to measure it is unsolved;
+we record the raw times and answer the question when we can.
+
+## The order of work, in pencil
+
+1. One shared writer — a small script every page includes — speaks
+   the six verbs into the diary and updates the record. Games call
+   verbs; nothing else touches the stores.
+2. The tilt-ball lab converts first: its transcript is three of the
+   six verbs already, and the lab is the family's proving ground.
+3. The snake puzzle follows — the first game where the diary is
+   written AND read, since its deals already consult the record.
+4. A diary-reader page keeps the evidence human-legible. Roger tests
+   on four devices: clumsy play and clever play must read differently
+   to a human eye — that is the acceptance test for all of this.
+5. The rest of the family adopts the verbs once the pioneers have
+   proven them — the pose-lab discipline: vocabulary proven on the
+   bench before any activity inherits it.

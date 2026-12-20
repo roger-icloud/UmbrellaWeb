@@ -47,7 +47,13 @@
     var local = !h || h === 'localhost' || h === '::1' ||
       h.slice(-6) === '.local' ||
       /^(127\.|10\.|192\.168\.|169\.254\.)/.test(h) ||
-      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(h);
+      /^172\.(1[6-9]|2[0-9]|3[01])\./.test(h) ||
+      /* Roger's own preview pipeline (2026-12-20): a trycloudflare
+         address exists only while HIS machine serves it — unguessable
+         and unreachable once the tunnel stops, so the curtain has no
+         stranger there either. Saves re-keying on small screens at
+         every fresh tunnel URL (each is a new origin to localStorage) */
+      h.slice(-17) === '.trycloudflare.com' || h === 'trycloudflare.com';
     if (local && !strict) return;
 
     /* hide the body the moment this file parses (before first paint),

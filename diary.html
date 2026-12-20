@@ -33,6 +33,7 @@
     landed · <b>took</b>: thinking time · <b>notes</b>: retries, alternatives that also
     fit, help shown. The machine playing itself never writes here.</div>
   <button onclick="localStorage.removeItem('uw-diary');location.reload()">clear the diary</button>
+  <button onclick="copyRaw(this)">copy it for Devin</button>
   <button onclick="location.href='tiltball-lab-log.html'">the lab transcript</button>
   <div id="out">nothing yet — play a wired game first</div>
   <script>
@@ -160,6 +161,25 @@
       return s;
     }
     if (rows.length) render(rows);
+
+    /* hand the RAW lines to the agent: the table is a view, the store
+       is the evidence — a round summary is a re-reading of these,
+       never a trip back to the game */
+    function copyRaw(btn) {
+      const txt = localStorage.getItem('uw-diary') || '[]';
+      const done = ok => {
+        btn.textContent = ok ? 'copied — paste to Devin' : 'copy failed';
+        setTimeout(() => { btn.textContent = 'copy it for Devin'; }, 2500);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => done(true), () => done(false));
+      } else {
+        const ta = document.createElement('textarea');
+        ta.value = txt; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); done(true); } catch (e) { done(false); }
+        ta.remove();
+      }
+    }
   </script>
   <script src="nav.js?v=48"></script>
 </body>

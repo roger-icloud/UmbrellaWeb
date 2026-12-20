@@ -59,6 +59,14 @@ from the transcript alone? Diaries cleared first for clean sittings.
 
 ## Open threads
 
+- **UNFIXED BUG (Roger's screenshot, parked):** duo rounds can
+  softlock — `extra()` blanks are picked without excluding shared
+  values, so tables 2+3 (common members 6·12·18·24) can blank the
+  same value on both snakes. A plain spawn fills EVERY expecting
+  seat, starving its twin spawn: a piece with no home and a round
+  that can't end. Fix sketch: `extra()` should exclude positions
+  whose expected value is blank on the other snake — or treat all
+  common multiples as crossover-typed.
 - Snake still has no refusal — attendance-only clears; its weight in
   the proposal is therefore in question. Decision pending.
 - Tilt ball's STAGES still plays the real game while the lab

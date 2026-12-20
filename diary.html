@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <script src="gate.js?v=3"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>The diary — Any Number of Times</title>
+  <style>
+    body { background: #faf8f3; color: #33414d; font: 14px Andika, -apple-system, sans-serif;
+      margin: 0; padding: 60px 18px 40px; }
+    h1 { font-size: 20px; }
+    .legend { font-size: 12px; color: #6d7a85; margin-bottom: 18px; max-width: 560px; }
+    #out { font: 13px/1.9 Andika, -apple-system, sans-serif; white-space: pre-wrap; }
+    .visit { margin-top: 18px; font-size: 11px; color: #8a97a3;
+      border-top: 1px solid #ddd5c8; padding-top: 6px; }
+    .ev { margin: 1px 0; }
+    .ev .tm { color: #a8b2bb; font-size: 11px; margin-right: 8px; }
+    .ev.asked    { color: #5a6a75; }
+    .ev.answered { color: #2e6b52; }
+    .ev.refused  { color: #b0791f; }
+    .ev.helped   { color: #7a7f96; }
+    .ev.passed   { color: #9aa4ad; }
+    .ev.finished { color: #33414d; font-weight: bold; margin-top: 6px; }
+    button { font: 13px sans-serif; margin-right: 10px; }
+    a { color: #4da3ff; }
+  </style>
+</head>
+<body>
+  <h1>The diary</h1>
+  <div class="legend">what the games have seen, on this device — oldest first, a
+    line per happening. <b>asked</b>: the question the game put · <b>answered</b>: the
+    child's choice, the alternatives that existed, thinking time · <b>refused</b>: what
+    was tried against where it belonged · <b>helped</b>: support shown or asked for ·
+    <b>finished</b>: the round's verdict. The machine playing itself never writes here.</div>
+  <button onclick="localStorage.removeItem('uw-diary');location.reload()">clear the diary</button>
+  <button onclick="location.href='tiltball-lab-log.html'">the lab transcript</button>
+  <div id="out">nothing yet — play a wired game first</div>
+  <script>
+    let rows = [];
+    try { rows = JSON.parse(localStorage.getItem('uw-diary') || '[]'); } catch (e) {}
+    if (rows.length) {
+      const out = document.getElementById('out');
+      out.textContent = '';
+      let lastVisit = null;
+      for (const e of rows) {
+        if (e.s !== lastVisit) {
+          lastVisit = e.s;
+          const d = document.createElement('div');
+          d.className = 'visit';
+          d.textContent = 'a sitting — ' + new Date(e.at).toLocaleString();
+          out.appendChild(d);
+        }
+        const d = document.createElement('div');
+        d.className = 'ev ' + e.v;
+        const tm = new Date(e.at);
+        const clock = String(tm.getHours()).padStart(2, '0') + ':' +
+                      String(tm.getMinutes()).padStart(2, '0') + ':' +
+                      String(tm.getSeconds()).padStart(2, '0');
+        d.innerHTML = '<span class="tm">' + clock + '</span>' + say(e);
+        out.appendChild(d);
+      }
+    }
+    function say(e) {
+      const g = e.game ? e.game + ' — ' : '';
+      const a = e.arr ? ' [' + e.arr + ']' : '';
+      const ms = e.ms != null ? ' after ' + (e.ms / 1000).toFixed(1) + 's' : '';
+      switch (e.v) {
+        case 'asked':
+          if (e.opened != null)
+            return g + 'asked — a ' + e.opened + '-mouth opened for ' + e.n +
+                   ' (over the ' + e.host + ')' + a;
+          return g + 'asked — ' + e.n + ' arrived; open: ' + (e.open || []).join('·') + a;
+        case 'answered': {
+          let s = g + 'answered — ' + e.n + ' went to the ' + e.choice + ms + a;
+          if (e.others && e.others.length) s += '; ' + e.others.join('·') + ' also fit';
+          if (e.first === false) s += '; not first try';
+          return s;
+        }
+        case 'refused':
+          return g + 'refused — ' + e.n + ' tried the ' + e.tried + ms + a;
+        case 'helped':
+          return g + 'helped — ' + (e.how || 'support') +
+                 (e.n != null ? ' on ' + e.n : '') + (e.askedFor ? ' (child asked)' : ' (machine offered)') + a;
+        case 'passed':
+          return g + 'passed — the ' + e.n + '-hole closed untaken' + a;
+        case 'finished': {
+          let s = g + 'finished — ' + (e.dealt || '?') + ' dealt, ' +
+                  (e.clean != null ? e.clean + ' clean' : '') + ms + a;
+          if (e.fed && e.fed.length) s += '; fed: ' + e.fed.join('·');
+          if (e.clear === false) s += '; not clear';
+          return s;
+        }
+        default:
+          return g + e.v + ' — ' + JSON.stringify(e);
+      }
+    }
+  </script>
+  <script src="nav.js?v=47"></script>
+</body>
+</html>

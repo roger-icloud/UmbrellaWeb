@@ -205,6 +205,7 @@
   <script src="anim.js?v=37"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=6"></script>
+  <script src="evidence.js?v=1"></script>
 
   <script>
     'use strict';
@@ -379,6 +380,7 @@
     let touchDrag = false;         // finger drags lift the piece above
     let shakeTgt = null, shakeT = 0;  // {sn, i} — the refused bead
     let pieceWrong = 0;   // refusals since the piece in hand spawned
+    let hintNoted = false; // the diary hears about a hint once per piece
     let flashTgt = null, flashT = 0;
     let gaze = 0, nextBlinkAt = 0, blinkT0 = -1;
     let hasInteracted = false;
@@ -562,6 +564,17 @@
       }
     }
 
+    /* which table owns a piece in hand: the crossover's copy is told
+       by its queue slot (sn); a plain value is owned by whichever
+       snake expects it — in duo a ×7 value spawns with sn=-1 but
+       belongs to table2, so sn alone misreads it (and once wrote
+       fractional multiplicands into the guest record) */
+    function pieceTable(value, sn) {
+      if (duoOn && (sn === 1 ||
+          (sn < 0 && segs2.some(s => s.expected === value)))) return table2;
+      return table;
+    }
+
     function spawnNext(delay) {
       if (!remaining.length) { spawned = null; return; }
       const k = Math.floor(Math.random() * remaining.length);
@@ -569,6 +582,17 @@
       spawned = { value, x: 0, y: 0,
         sn: duoOn && value === xVal ? xQueue.pop() : -1,
         born: performance.now() + (delay || 0) * 1000 };
+      hintNoted = false;
+      /* the diary's asked line (page three): the piece and the seats
+         still open for it — the question, kept with the offer */
+      if (window.UW && UW.note) {
+        const ts = pieceTable(value, spawned.sn);
+        const L = ts === table2 ? segs2 : segs;
+        UW.note('asked', { game: 'puzzle', t: ts, n: value,
+          for: value / ts,
+          open: L.filter(s => s.blank).map(s => s.expected / ts),
+          rung: rung + 1, duo: duoOn || undefined });
+      }
       homeSpawn();
     }
 
@@ -1189,11 +1213,17 @@
         }
         const ms = performance.now() - spawned.born;
         if (ms > HESITATE_SECS * 1000) hesits++;
+        const ts = pieceTable(spawned.value, spawned.sn);
         if (window.UWG) {
-          const ts = duoOn && spawned.sn === 1 ? table2 : table;
           UWG.fact(ts, spawned.value / ts, ms, pieceWrong);
           (roundEv[ts] = roundEv[ts] || []).push(ms);
         }
+        /* diary: the choice and how long it took — first means this
+           piece was never refused while in hand */
+        if (window.UW && UW.note)
+          UW.note('answered', { game: 'puzzle', t: ts, n: spawned.value,
+            slot: spawned.value / ts, ms: Math.round(ms),
+            first: pieceWrong === 0, rung: rung + 1 });
         pieceWrong = 0;
         spawnNext(SPAWN_NEXT);
         if (!spawned) finish();
@@ -1203,6 +1233,16 @@
         flashTgt = { sn: hitSn, i: hitI }; flashT = performance.now();
         misses++;
         pieceWrong++;
+        /* diary: the pair — what was offered against what the seat
+           wanted. Naming the mistake can wait; the pair is the
+           evidence (ADAPTIVE.md page three) */
+        if (window.UW && UW.note)
+          UW.note('refused', { game: 'puzzle',
+            t: pieceTable(spawned.value, spawned.sn),
+            n: spawned.value, wants: hit.expected,
+            atT: duoOn && hitSn === 1 ? table2 : table,
+            ms: Math.round(performance.now() - spawned.born),
+            rung: rung + 1 });
         homeSpawn(true);
       } else {
         homeSpawn(true); // dropped on empty ground: quietly goes home
@@ -1241,6 +1281,14 @@
           UWG.run(table2, { clear: misses === 0, game: 'puzzle', verdict: v2 });
         }
       }
+      /* the diary's finished line: what the round was (which rung,
+         how many blanks) and how it went — the verdict the per-piece
+         evidence adds up to */
+      if (window.UW && UW.note)
+        UW.note('finished', { game: 'puzzle', t: table,
+          t2: duoOn ? table2 : undefined, rung: rung + 1,
+          blanks: blanks.length, misses, hesit: hesits,
+          clear: misses === 0, ms: Math.round(performance.now() - startT) });
       syncUnlocked();
       doneMs = Math.round(performance.now() - startT);
       cheerT = performance.now();
@@ -1617,6 +1665,15 @@
          silver where refusals are amber (Roger 2026-12-09) */
       if (state === 'play' && spawned && now >= spawned.born &&
           !dragging && idleAge > HINT_IDLE) {
+        /* diary: machine-offered help, noted once per piece — the
+           wash re-draws every frame but is one act of support */
+        if (!hintNoted && window.UW && UW.note) {
+          hintNoted = true;
+          UW.note('helped', { game: 'puzzle', how: 'socket-breathe',
+            n: spawned.value,
+            t: pieceTable(spawned.value, spawned.sn),
+            askedFor: false });
+        }
         const pulse = 0.5 + 0.5 * Math.sin(now / 1000 * 1.6);
         const hunt = (L, wb, snI) => L.forEach((s, i) => {
           if (i === 0 || !s.blank || s.expected !== spawned.value) return;

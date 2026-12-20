@@ -1,0 +1,55 @@
+/* evidence.js — the diary writer (ADAPTIVE.md page three, 2026-12-19).
+   One door into the diary: a game calls UW.note(verb, fields) and
+   nothing else touches the store. Six verbs — asked, answered,
+   refused, helped, passed, finished. Every line gets the wall-clock
+   time and which visit it belongs to; the rest is only what occurred
+   — no empty boxes. The standing summary (guest.js) stays a separate
+   store, updated by the existing calls as before; the diary is the
+   replayable truth underneath it. The machine playing itself is
+   never evidence (the spectator rule, same gate as guest.js). */
+(function () {
+  'use strict';
+  const KEY = 'uw-diary';
+  const KEEP = 1500;            /* the diary keeps its newest N lines —
+      it is this term's exercise book, not the archive; the summary
+      is what lasts */
+  const SPECTATOR = /[?&](demo|play)=1/.test(location.search);
+
+  let mem = null;
+  function load() {
+    if (mem) return mem;
+    try {
+      const d = JSON.parse(localStorage.getItem(KEY) || '[]');
+      mem = Array.isArray(d) ? d : [];
+    } catch (e) { mem = []; }
+    return mem;
+  }
+  /* cross-tab invalidation — the same zombie-record fix as guest.js:
+     a wipe in a reader tab must reach open game tabs */
+  window.addEventListener('storage', e => {
+    if (e.key === KEY) mem = null;
+  });
+
+  /* a visit = one tab's sitting: stamped once, so "same session"
+     can be read off the diary without inventing session machinery */
+  let visit = 'x';
+  try {
+    visit = sessionStorage.getItem('uw-visit') || '';
+    if (!visit) {
+      visit = Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+      sessionStorage.setItem('uw-visit', visit);
+    }
+  } catch (e) { /* storage denied — lines still write, visit just reads 'x' */ }
+
+  function note(verb, fields) {
+    if (SPECTATOR) return;
+    const e = Object.assign({ v: verb, at: Date.now(), s: visit }, fields || {});
+    const d = load();
+    d.push(e);
+    try { localStorage.setItem(KEY, JSON.stringify(d.slice(-KEEP))); } catch (_) {}
+    return e;
+  }
+
+  window.UW = window.UW || {};
+  UW.note = note;
+})();

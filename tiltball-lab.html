@@ -172,6 +172,7 @@
   </div>
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
+  <script src="evidence.js?v=1"></script>
   <script src="snake.js?v=2"></script>
   <script src="touchdrag.js?v=1"></script>
 
@@ -409,6 +410,22 @@
         localStorage.setItem('uw-lab-transcript',
           JSON.stringify(transcript.slice(-500)));
       } catch (_) { /* the bench note matters more than the bookkeeping */ }
+      /* the same line re-worded into the family diary (ADAPTIVE.md
+         page three): feed→asked, sink→answered (hole→choice, so the
+         verb stays game-agnostic), refusal→refused (hole→tried),
+         bonus-open→asked (the offer changed mid-ball) */
+      if (window.UW && UW.note) {
+        const r = e.arr ? { arr: e.arr } : {};
+        if (e.type === 'feed')
+          UW.note('asked', Object.assign({ n: e.n, open: e.open }, r));
+        else if (e.type === 'bonus-open')
+          UW.note('asked', Object.assign({ n: e.n, opened: e.hole, host: e.host }, r));
+        else if (e.type === 'sink')
+          UW.note('answered', Object.assign({ n: e.n, choice: e.hole,
+            others: e.others, ms: e.ms, first: e.first }, r));
+        else if (e.type === 'refusal')
+          UW.note('refused', Object.assign({ n: e.n, tried: e.hole, ms: e.ms }, r));
+      }
     }
     /* the arrangement applies by REPLACING the ladder: one pseudo-stage
        holding exactly its holes, so advancement can never fire (stage
@@ -547,6 +564,7 @@
     let tiltBase = null;       // gravity snapshot when the tap landed
     let cleanSinks = 0;        // balls homed first-try this round
     let dealtCount = 0;        // rack size this round
+    let roundT0 = 0;           // when this round's table was set
     let roundInterlude = null; // {t0, secs, adv} during the table-rest
     const roundFed = new Set();     // hole values fed this round — the record's evidence
     let roundHoles = {};          // v -> {fed, ref} — the persistent record's per-table evidence
@@ -907,6 +925,15 @@
           UWG.run(Number(v), { clear: rh.ref === 0, game: 'ball' });
         }
       }
+      /* the diary's finished line (page three): which tables were
+         actually fed, whether the sitting stayed clean, how long
+         the round ran — the verdict the per-ball evidence adds up to */
+      if (window.UW && UW.note)
+        UW.note('finished', {
+          game: 'ball', arr: LAB.arr || undefined,
+          fed: [...roundFed],
+          dealt: dealtCount, clean: cleanSinks,
+          ms: Math.round(now - roundT0) });
       const clean = cleanSinks >= Math.ceil(CLEAN_FRAC * dealtCount);
       const adv = clean && stage < STAGES.length - 1;
       if (clean && ++cleanRacks >= GAME_RACKS) {
@@ -999,6 +1026,7 @@
       hasTaken.clear();
       roundFed.clear();
       roundHoles = {};
+      roundT0 = now;
       for (const h of activeHoles())
         if (h.born === undefined) h.born = now;
       buildRack(now);

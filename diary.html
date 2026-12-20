@@ -10,24 +10,28 @@
       margin: 0; padding: 60px 18px 40px; }
     h1 { font-size: 20px; }
     .legend { font-size: 12px; color: #6d7a85; margin-bottom: 18px; max-width: 560px; }
-    #out { white-space: pre-wrap; }
     .visit { margin: 22px 0 4px; font-size: 13px; color: #8a97a3;
       border-top: 1px solid #ddd5c8; padding-top: 8px; }
     .game { margin: 10px 0 2px; font-size: 12px; color: #a08a5a; letter-spacing: .4px; }
-    .ev { margin: 1px 0; font: 13px/1.8 ui-monospace, Menlo, monospace; }
-    .ev .tm { color: #b0bac2; font-size: 11px; }
-    .ask { color: #5a6a75; }  .ans { color: #2e6b52; }
-    .ref { color: #b0791f; }  .hlp { color: #7a7f96; }
-    .fin { color: #33414d; font-weight: bold; }
+    table { border-collapse: collapse; margin: 4px 0 14px;
+      font: 12.5px/1.7 ui-monospace, Menlo, monospace; }
+    th { text-align: left; font-weight: normal; color: #8a97a3;
+      border-bottom: 1px solid #ddd5c8; padding: 0 14px 2px 0; }
+    td { padding: 1px 14px 1px 0; vertical-align: top; }
+    td.tm { color: #b0bac2; }
+    td.ask { color: #5a6a75; }  td.ans { color: #2e6b52; }
+    td.ref { color: #b0791f; }  td.hlp { color: #7a7f96; }
+    tr.fin td { color: #33414d; font-weight: bold; padding-top: 5px; }
     button { font: 13px sans-serif; margin-right: 10px; }
   </style>
 </head>
 <body>
   <h1>The diary</h1>
   <div class="legend">what the games have seen, on this device — grouped by sitting,
-    then by game; one line per question and its answer. <b>ask</b>: what the game put ·
-    <b>ref</b>: an offer declined · <b>ans</b>: the choice that landed, with thinking
-    seconds · <b>fin</b>: the round's verdict. The machine playing itself never writes here.</div>
+    then by game; one row per question and its outcome. <b>ask</b>: what the game put ·
+    <b>ref</b>: offers declined (what was tried, seconds) · <b>ans</b>: the choice that
+    landed · <b>took</b>: thinking time · <b>notes</b>: retries, alternatives that also
+    fit, help shown. The machine playing itself never writes here.</div>
   <button onclick="localStorage.removeItem('uw-diary');location.reload()">clear the diary</button>
   <button onclick="location.href='tiltball-lab-log.html'">the lab transcript</button>
   <div id="out">nothing yet — play a wired game first</div>
@@ -35,59 +39,85 @@
     let rows = [];
     try { rows = JSON.parse(localStorage.getItem('uw-diary') || '[]'); } catch (e) {}
 
-    /* fold each 'asked' and everything that answered it into one line —
+    /* fold each 'asked' and everything that answered it into one row —
        a question and its outcome are a single act of evidence */
     function render(rows) {
       const out = document.getElementById('out');
       out.textContent = '';
-      let lastVisit = null, lastGame = null, line = null;
-      const flush = () => {
-        if (!line) return;
-        out.appendChild(line.el); line = null;
-      };
-      const header = (cls, text) => {
-        flush();
+      let lastVisit = null, lastGame = null, tb = null, ep = null;
+      const head = (cls, text) => {
         const d = document.createElement('div');
         d.className = cls; d.textContent = text;
         out.appendChild(d);
       };
+      const newTable = () => {
+        const t = document.createElement('table');
+        t.innerHTML = '<tr><th>time</th><th>ask</th><th>open</th>' +
+          '<th>ref</th><th>ans</th><th>took</th><th>notes</th></tr>';
+        out.appendChild(t);
+        return t;
+      };
+      const closeEp = () => { ep = null; };
       for (const e of rows) {
         if (e.s !== lastVisit) {
-          lastVisit = e.s; lastGame = null;
-          header('visit', '—— a sitting · ' +
+          lastVisit = e.s; lastGame = null; tb = null; ep = null;
+          head('visit', '—— a sitting · ' +
             new Date(e.at).toLocaleString([], { weekday: 'short', day: 'numeric',
               month: 'short', hour: '2-digit', minute: '2-digit' }) + ' ——');
         }
         const g = e.game || 'game';
-        if (g !== lastGame) { lastGame = g; header('game', '· ' + g + ' ·'); }
+        if (g !== lastGame) {
+          lastGame = g; ep = null;
+          head('game', '· ' + g + ' ·');
+          tb = null;
+        }
 
         if (e.v === 'asked') {
-          flush();
-          line = { el: document.createElement('div'), e };
-          line.el.className = 'ev';
-          line.el.innerHTML = '<span class="tm">' + clock(e.at) + '</span> ' + askTxt(e);
+          if (!tb) tb = newTable();
+          ep = { ask: e, refs: [], ans: null, notes: [] };
+          ep.tr = document.createElement('tr');
+          ep.tr.innerHTML = '<td class="tm">' + clock(e.at) + '</td>' +
+            '<td class="ask">' + askTxt(e) + '</td>' +
+            '<td>' + (e.open && e.open.length ? e.open.join('·') : '') + '</td>' +
+            '<td class="ref"></td><td class="ans"></td><td></td><td class="hlp"></td>';
+          tb.appendChild(ep.tr);
         } else if (e.v === 'refused' || e.v === 'answered' || e.v === 'helped') {
-          if (!line) {   // a stray event with no question — rare, keep it visible
-            line = { el: document.createElement('div') };
-            line.el.className = 'ev';
-            line.el.innerHTML = '<span class="tm">' + clock(e.at) + '</span> ';
+          if (!ep) {     // a stray with no open question — open a bare row for it
+            if (!tb) tb = newTable();
+            ep = { ask: null, refs: [], ans: null, notes: [] };
+            ep.tr = document.createElement('tr');
+            ep.tr.innerHTML = '<td class="tm">' + clock(e.at) + '</td><td></td>' +
+              '<td></td><td class="ref"></td><td class="ans"></td><td></td><td class="hlp"></td>';
+            tb.appendChild(ep.tr);
           }
-          line.el.innerHTML += ' <span class="' +
-            (e.v === 'refused' ? 'ref' : e.v === 'answered' ? 'ans' : 'hlp') + '">' +
-            (e.v === 'refused' ? refTxt(e) : e.v === 'answered' ? ansTxt(e) : hlpTxt(e)) +
-            '</span>';
-          if (e.v === 'answered') flush();
+          if (e.v === 'refused') {
+            ep.refs.push(e);
+            ep.tr.cells[3].textContent = ep.refs.map(refTxt).join('; ');
+          } else if (e.v === 'answered') {
+            ep.ans = e;
+            ep.tr.cells[4].textContent = e.choice != null ? e.choice
+              : (e.slot != null ? '×' + e.slot : '');
+            ep.tr.cells[5].textContent = sec(e.ms);
+            ep.tr.cells[4].className = 'ans';
+            if (e.others && e.others.length) ep.notes.push(e.others.join('·') + ' fit');
+            if (e.first === false) ep.notes.push('2nd try');
+            ep.tr.cells[6].textContent = ep.notes.join(' · ');
+            closeEp();
+          } else {
+            ep.notes.push('help ' + (e.how || '') + (e.askedFor ? ' (asked)' : ''));
+            ep.tr.cells[6].textContent = ep.notes.join(' · ');
+          }
         } else if (e.v === 'finished' || e.v === 'passed') {
-          flush();
-          const d = document.createElement('div');
-          d.className = 'ev';
-          d.innerHTML = '<span class="tm">' + clock(e.at) + '</span> <span class="' +
-            (e.v === 'finished' ? 'fin' : 'hlp') + '">' +
-            (e.v === 'finished' ? finTxt(e) : passTxt(e)) + '</span>';
-          out.appendChild(d);
+          if (!tb) tb = newTable();
+          const tr = document.createElement('tr');
+          tr.className = e.v === 'finished' ? 'fin' : '';
+          tr.innerHTML = '<td class="tm">' + clock(e.at) + '</td>' +
+            '<td colspan="6" class="' + (e.v === 'finished' ? 'fin' : 'hlp') + '">' +
+            (e.v === 'finished' ? finTxt(e) : passTxt(e)) + '</td>';
+          tb.appendChild(tr);
+          ep = null;
         }
       }
-      flush();
     }
 
     function clock(at) {
@@ -99,43 +129,32 @@
     const sec = ms => ms != null ? (ms / 1000).toFixed(1) + 's' : '';
 
     function askTxt(e) {
-      let s = '<span class="ask">ask ' + e.n;
+      let s = e.n;
       if (e.for != null) s += '→×' + e.for;            // puzzle: home slot
-      if (e.open && e.open.length) s += ' [' + e.open.join('·') + ']';
       if (e.opened != null) s += ' +' + e.opened + '-mouth(over ' + e.host + ')';
       if (e.rung != null) s += ' r' + e.rung;
       if (e.arr) s += ' <i>' + e.arr + '</i>';
       if (e.duo) s += ' duo';
-      return s + '</span>';
+      return s;
     }
     function refTxt(e) {
-      let s = '→ ref ' + (e.tried != null ? e.tried : '');
-      if (e.wants != null) s += '(seat wants ' + e.wants + ')';
+      let s = (e.tried != null ? e.tried : '');
+      if (e.wants != null) s += '(wants ' + e.wants + ')';
       if (e.atT != null) s += '×' + e.atT;
       if (e.ms != null) s += ' ' + sec(e.ms);
       return s;
     }
-    function ansTxt(e) {
-      let s = '→ ans ' + (e.choice != null ? e.choice : (e.slot != null ? '×' + e.slot : ''));
-      if (e.ms != null) s += ' ' + sec(e.ms);
-      if (e.others && e.others.length) s += ' (' + e.others.join('·') + ' fit)';
-      if (e.first === false) s += ' ·2nd';
-      return s;
-    }
-    function hlpTxt(e) {
-      return '→ help ' + (e.how || 'support') + (e.askedFor ? ' (asked)' : '');
-    }
     function passTxt(e) { return 'passed — ' + e.n + '-hole closed untaken'; }
     function finTxt(e) {
-      let s = 'fin ' + (e.game || '');
+      let s = 'fin';
       if (e.arr) s += ' [' + e.arr + ']';
       if (e.t != null) s += ' ×' + e.t + (e.t2 ? '+×' + e.t2 : '');
       if (e.rung != null) s += ' r' + e.rung;
-      if (e.blanks != null) s += ' ' + e.blanks + ' blanks';
-      if (e.dealt != null) s += ' ' + e.dealt + ' dealt';
+      if (e.blanks != null) s += ' · ' + e.blanks + ' blanks';
+      if (e.dealt != null) s += ' · ' + e.dealt + ' dealt';
       if (e.clean != null) s += ' ' + e.clean + ' clean';
-      if (e.misses != null && e.misses) s += ' ' + e.misses + ' miss';
-      if (e.ms != null) s += ' ' + sec(e.ms);
+      if (e.misses != null && e.misses) s += ' · ' + e.misses + ' miss';
+      if (e.ms != null) s += ' · ' + sec(e.ms);
       if (e.fed && e.fed.length) s += ' · fed ' + e.fed.join('·');
       if (e.clear === false) s += ' · not clear';
       return s;

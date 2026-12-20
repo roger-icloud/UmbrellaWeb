@@ -1844,6 +1844,9 @@
 
     function startDemo() {
       demo = { phase: 'wait', t0: 0, keep: table, idx: -1, from: null };
+      /* the machine is about to play itself — the diary must not
+         mistake the performance for the child (spectator rule) */
+      window.UW_SPECTATOR = true;
       table = DEMO_TABLE; syncChips(); deal(DEMO_BLANKS);
       if (spawned) spawned.born = performance.now() + DEMO_START * 1000;
       chipRow.classList.add('locked');
@@ -1887,7 +1890,9 @@
       } else if (d.phase === 'dark') {
         darkA = Math.min(1, (now - d.t0) / 1000 / DEMO_DARK);
         if (darkA >= 1) {
-          table = d.keep; syncChips(); deal();
+          table = d.keep; syncChips();
+          window.UW_SPECTATOR = false;   // the child's board deals now
+          deal();
           d.phase = 'up'; d.t0 = now;
         }
       } else if (d.phase === 'up') {
@@ -1901,6 +1906,7 @@
       if (!demo) return;
       const fresh = demo.phase === 'up';
       table = demo.keep; demo = null; darkA = 0;
+      window.UW_SPECTATOR = false;
       if (!fresh) { syncChips(); deal(); }
     }, true);
 

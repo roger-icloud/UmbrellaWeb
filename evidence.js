@@ -42,7 +42,11 @@
   } catch (e) { /* storage denied — lines still write, visit just reads 'x' */ }
 
   function note(verb, fields) {
-    if (SPECTATOR) return;
+    /* the URL gate covers attract loops (?demo=1/?play=1); pages with
+       an INTERNAL demo (the puzzle's one-time opening) raise
+       window.UW_SPECTATOR while the machine performs — same rule:
+       a machine playing itself is never evidence */
+    if (SPECTATOR || window.UW_SPECTATOR) return;
     const e = Object.assign({ v: verb, at: Date.now(), s: visit }, fields || {});
     const d = load();
     d.push(e);

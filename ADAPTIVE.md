@@ -159,7 +159,12 @@ against what was easy.
 different question from one that stands all round: not "can you work
 it out" but "do you already know" — temporariness is a test of
 fluency, and the choice to let a fleeting hole pass is evidence too.
-Whack-a-mole in the service of honesty.
+Whack-a-mole in the service of honesty. *(Roger, 2026-12-20 — the
+clock-driven version is retired before it ever ran: temporariness is
+better said by repurposing an existing hole, as the offering already
+does — a mouth becomes the 7 while a fitting ball lives, then becomes
+itself again. The `fleeting:` machinery is earmarked for the next
+clear-out; `passed` keeps its verb, spoken by repurposed holes.)*
 
 One sentence summary: **the arrangement is the content.** The fixed
 curriculum ladder (STAGES) becomes a composition per round.

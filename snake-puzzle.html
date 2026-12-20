@@ -1681,7 +1681,7 @@
           const x = s.x + (wb ? wb[i].x : 0),
             y = s.y + (wb ? wb[i].y : 0);
           ctx.beginPath();
-          ctx.arc(x, y, segD * 0.62, 0, 7);
+          ctx.arc(x, y, segD / 2, 0, 7);
           ctx.fillStyle = 'hsla(' + HINT_HUE + ',' + HINT_LIGHT + '%,' +
             (0.08 + 0.20 * pulse) + ')';
           ctx.fill();

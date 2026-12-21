@@ -130,6 +130,23 @@
   evidence of strategy, not just aim. Bar-billiards grammar corrected
   by Roger: same-size holes; value = remoteness + mushroom guards.
 
+## Tomorrow's list (Roger's evening report, iPad play)
+
+- **Middle-row corridor too tight** — at face=80 the clean gap
+  between middle-row faces is ~29px vs the 52px ball. At face=60 the
+  ball "just scrapes through". Either accept 60 as the working size,
+  widen the row's spread, or drop the middle row to two faces.
+- **Spawn is very energetic** — the ball's entrance too lively.
+- **Mouth vs face amber rejection** — the amber flash currently paints
+  the mouth; a face-contact refusal probably wants the FACE to flash.
+- **Whole face as target, not just mouth** — should contact with a
+  FITTING face feed it? (the inverse of the rejection rule)
+- **Bug: screen lost all faces + mouth** — left only snake menu chip,
+  pause chip, status text. Needs reproduction; suspect an exception
+  in the draw path (frame loop survived but holes vanished).
+- Day's verdict (Roger): "much debate progressed matters more than
+  visible progress suggests — bad ideas cleared, decisions firmed."
+
 ## Open threads carried forward
 
 - Which hole-set for a working 7-face board (mine is a placeholder:

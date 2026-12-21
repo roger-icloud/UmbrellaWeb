@@ -659,6 +659,10 @@
     let cling = null;          /* {hole,t0,until,x,y} while the ball
         clings to a wrong face — the refusal that costs time, not a
         bounce (Roger 2026-12-21: stickiness, edges meet, no buffer) */
+    const clingImmune = new Set(); /* holes that already refused THIS
+        ball — one offence counts once: a ball parked in the zone
+        isn't re-taken; immunity is spent only once the ball has left
+        the face's contact zone entirely */
     let penaltyMs = 0;         // cling time held THIS ball — excluded
                                // from ms so refusals cost the player,
                                // not the evidence (Roger 2026-12-21)
@@ -971,6 +975,7 @@
       ballTax = 1; slop = 0;
       ballBorn = now;
       penaltyMs = 0; cling = null;   // a fresh ball owes nothing
+      clingImmune.clear();
     }
 
     /* free pick with a live ball: the live ball flies back into the
@@ -1434,10 +1439,13 @@
           const cdx = ball.x - holeX(h), cdy = ball.y - cfy;
           const cd = Math.hypot(cdx, cdy);
           if (cd < FACE_R + BALL_R) {
-            clingTo(h, cd, cdx, cdy, cfy, now);
-            td.release();   /* the face takes it — grab broken */
+            if (!clingImmune.has(h)) {
+              clingTo(h, cd, cdx, cdy, cfy, now);
+              td.release();   /* the face takes it — grab broken */
+            }
             break;
           }
+          clingImmune.delete(h);
         }
       }
 
@@ -1448,6 +1456,7 @@
            lets go — the held second is the refusal's whole cost */
         if (now >= cling.until) {
           penaltyMs += now - cling.t0;
+          clingImmune.add(cling.hole);
           cling = null;
         } else {
           ball.x = cling.x; ball.y = cling.y; ball.vx = ball.vy = 0;
@@ -1577,9 +1586,10 @@
             const fdx = ball.x - holeX(h), fdy = ball.y - fcy;
             const fd = Math.hypot(fdx, fdy);
             if (fd < FACE_R + BALL_R) {
-              clingTo(h, fd, fdx, fdy, fcy, now);
-              break;
-            }
+              /* one offence counts once — a ball still in the zone is
+                 the same offence, not a new one */
+              if (!clingImmune.has(h)) { clingTo(h, fd, fdx, fdy, fcy, now); break; }
+            } else clingImmune.delete(h);
             continue;
           }
           /* the mouth is an ellipse — inside iff the normalised

@@ -170,6 +170,7 @@
   <div id="pauseVeil">
     <button id="playBtn" aria-label="play">▶ Play</button>
   </div>
+  <script src="palette.js?v=7"></script>
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
   <script src="evidence.js?v=1"></script>
@@ -1530,16 +1531,21 @@
             h.morphPending = false;
           }
         }
-        const hueOf = v => v === 0 ? 155 : (v * 31 + 200) % 360;
-        let hue = hueOf(h.v);
+        /* face cloth — true Cuisenaire rods via palette.js
+           (Roger 2026-12-21); "?" keeps its drifted teal.
+           ?dark on the URL falls back to the old rainbow for
+           comparison. */
+        const clothOf = v => v === 0
+          ? { a: 'hsl(155,28%,62%)', b: 'hsl(155,28%,30%)',
+              edge: 'hsl(155,28%,22%)', ink: '#14100a' }
+          : tableColour(v);
+        const cloth = clothOf(h.v);
+        let morphX = 0, clothFrom = null;
         if (h.morphFrom !== undefined) {
-          const x = Math.min((now - h.morphAt) / (MORPH_XFADE * 1000), 1);
-          let dh = hueOf(h.v) - hueOf(h.morphFrom);
-          if (dh > 180) dh -= 360; else if (dh < -180) dh += 360;
-          hue = hueOf(h.morphFrom) + dh * x;
-          if (x >= 1) delete h.morphFrom;
+          morphX = Math.min((now - h.morphAt) / (MORPH_XFADE * 1000), 1);
+          clothFrom = clothOf(h.morphFrom);
+          if (morphX >= 1) delete h.morphFrom;
         }
-        const sat = h.v === 0 ? 28 : 58;
         const faceR = FACE_R;
         /* the gulp — a correct sink sets gulpT; the mouth closes
            over the swallowed ball, holds a beat, then eases open */
@@ -1559,29 +1565,53 @@
            model: the whole mouth sits INSIDE the face circle — the
            face drops until the gullet is fully framed, no chin */
         const fcy = hy - faceR * 0.35;
-        const fg = ctx.createRadialGradient(
-          hx, fcy - faceR * 0.35, faceR * 0.2, hx, fcy, faceR);
-        fg.addColorStop(0, `hsl(${hue},${sat}%,62%)`);
-        fg.addColorStop(1, `hsl(${hue},${sat}%,30%)`);
-        ctx.fillStyle = fg;
-        ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
-        /* the eyes — the snake's own: blank black, up on the brow
-           (Roger 2026-11-23: no whites, no border — the rimmed mouth
-           read as a minstrel face and that is not our animal) */
+        const paintFace = (cc, al) => {
+          const fg = ctx.createRadialGradient(
+            hx, fcy - faceR * 0.35, faceR * 0.2, hx, fcy, faceR);
+          fg.addColorStop(0, cc.a);
+          fg.addColorStop(1, cc.b);
+          ctx.globalAlpha = al;
+          ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
+          ctx.globalAlpha = 1;
+        };
+        if (clothFrom) paintFace(clothFrom, 1);
+        paintFace(cloth, clothFrom ? morphX : 1);
+        /* face rim from the palette's edge colour — what lets white
+           rod-1 read on pale ground; uniform for every face */
+        ctx.strokeStyle = cloth.edge;
+        ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(hx, fcy, faceR - 2, 0, Math.PI * 2); ctx.stroke();
+        /* the eyes — the snake's own, up on the brow (Roger 2026-11-23:
+           no whites, no border). Dark everywhere except the four
+           genuinely dark rod cloths, which take a soft grey — light
+           enough to read, never white (Roger 2026-12-21) */
+        const eyeFill = (cloth.ink === '#ffffff' && h.v >= 6)
+          ? 'rgba(225,229,233,.92)' : '#14100a';
         for (const s of [-1, 1]) {
           const ex = hx + s * FACE_R * EYE_DX;
           const ey = fcy - FACE_R * 0.4;
-          ctx.fillStyle = '#14100a';
+          ctx.fillStyle = eyeFill;
           ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
         }
-        /* the mouth is the hole — a dark ellipse, wide and low, no
-           border; a refusal paints the whole mouth amber instead.
+        /* the mouth is the hole — a dark ellipse, wide and low; a
+           refusal paints the whole mouth amber instead.
            On a correct sink its height runs to a hairline and back */
         ctx.fillStyle = flashing ? '#e0a53a'
           : h.v === 0 ? '#141a14' : '#0a0d10';
         ctx.beginPath();
         ctx.ellipse(hx, hy, HOLE_R, mRY, 0, 0, Math.PI * 2);
         ctx.fill();
+        /* a cup rim in the face's own edge colour so the gullet reads
+           on dark cloth (rod-7) — a rimmed opening, not a lip line;
+           skipped while the amber flash owns the mouth */
+        if (!flashing) {
+          ctx.strokeStyle = cloth.edge;
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.ellipse(hx, hy, HOLE_R - 1, Math.max(1, mRY - 1), 0, 0, Math.PI * 2);
+          ctx.stroke();
+        }
         /* a soft halo inside the mouth — the numeral reads lit from
            within the gullet rather than painted on dark */
         const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, HOLE_R);

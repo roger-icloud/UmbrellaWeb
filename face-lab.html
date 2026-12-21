@@ -37,45 +37,45 @@
         edge: 'hsl(155,28%,22%)', ink: '#14100a' }
     : tableColour(v);
 
-  function face(hx, hy, v, scale, lit) {
+  function face(hx, hy, v, scale, mode) {
     const faceR = FACE_R * scale, holeR = HOLE_R * scale,
       mRY = MOUTH_RY * scale;
     const cloth = clothOf(v);
     const fcy = hy - faceR * 0.35;
 
-    /* lit: light from 10 o'clock, with a specular sheen on the lit
-       brow and the shadow deepened at 4 o'clock (Roger 2026-12-21 —
-       the gradient alone was too subtle to see) */
-    const gx = lit ? hx - faceR * 0.33 : hx;
-    const gy = lit ? fcy - faceR * 0.19 : fcy - faceR * 0.35;
+    /* all rows lit from 10 o'clock. 'old' rows: sheen .38, shadow .28,
+       light eyes on the dark cloths. 'new' rows (Roger 2026-12-21):
+       brighter sheen, lighter shadow so the white cloth stays clean,
+       and the snake's own dark eyes on EVERY face — the shading is
+       asked to do the separation work the light eyes were doing */
+    const gx = hx - faceR * 0.33, gy = fcy - faceR * 0.19;
     const fg = ctx.createRadialGradient(
-      gx, gy, faceR * (lit ? 0.12 : 0.2), hx, fcy, faceR);
+      gx, gy, faceR * (mode === 'new' ? 0.22 : 0.12), hx, fcy, faceR);
     fg.addColorStop(0, cloth.a);
     fg.addColorStop(1, cloth.b);
     ctx.fillStyle = fg;
     ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
-    if (lit) {
-      const sh = ctx.createRadialGradient(
-        hx + faceR * 0.35, fcy + faceR * 0.25, faceR * 0.3,
-        hx, fcy, faceR);
-      sh.addColorStop(0, 'rgba(0,0,0,0)');
-      sh.addColorStop(1, 'rgba(0,0,0,.28)');
-      ctx.fillStyle = sh;
-      ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
-      const spec = ctx.createRadialGradient(
-        gx, gy, 0, gx, gy, faceR * 0.55);
-      spec.addColorStop(0, 'rgba(255,255,255,.38)');
-      spec.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.fillStyle = spec;
-      ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
-    }
+    const sh = ctx.createRadialGradient(
+      hx + faceR * 0.35, fcy + faceR * 0.25, faceR * 0.3,
+      hx, fcy, faceR);
+    sh.addColorStop(0, 'rgba(0,0,0,0)');
+    sh.addColorStop(1, 'rgba(0,0,0,' + (mode === 'new' ? .16 : .28) + ')');
+    ctx.fillStyle = sh;
+    ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
+    const spec = ctx.createRadialGradient(
+      gx, gy, 0, gx, gy, faceR * (mode === 'new' ? 0.78 : 0.55));
+    spec.addColorStop(0, 'rgba(255,255,255,' + (mode === 'new' ? .5 : .38) + ')');
+    spec.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = spec;
+    ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
     ctx.strokeStyle = cloth.edge;
     ctx.lineWidth = 3 * scale;
     ctx.beginPath(); ctx.arc(hx, fcy, faceR - 2 * scale, 0, Math.PI * 2);
     ctx.stroke();
 
-    const eyeFill = (cloth.ink === '#ffffff' && v >= 6)
-      ? 'rgba(225,229,233,.92)' : '#14100a';
+    const eyeFill = mode === 'new' ? '#14100a'
+      : (cloth.ink === '#ffffff' && v >= 6)
+        ? 'rgba(225,229,233,.92)' : '#14100a';
     for (const s of [-1, 1]) {
       const ex = hx + s * faceR * EYE_DX;
       const ey = fcy - faceR * 0.4;
@@ -106,26 +106,26 @@
     ctx.fillText(v === 0 ? '?' : String(v), hx, hy);
   }
 
-  /* the committee at desktop and phone scale, plain rows interleaved
-     with lit rows so each face's two shadings sit adjacent */
+  /* the committee at desktop and phone scale, the two candidates
+     interleaved so each face's eyes and sheen sit adjacent */
   const rows = [
-    { vs: [1, 2, 3, 4, 5, 6, 7], y: 95, s: 1, lit: false },
-    { vs: [1, 2, 3, 4, 5, 6, 7], y: 235, s: 1, lit: true },
-    { vs: [8, 9, 10, 11, 12, 0], y: 390, s: 1, lit: false },
-    { vs: [8, 9, 10, 11, 12, 0], y: 530, s: 1, lit: true },
-    { vs: [1, 2, 3, 4, 5, 6, 7], y: 665, s: 0.55, lit: false },
-    { vs: [1, 2, 3, 4, 5, 6, 7], y: 745, s: 0.55, lit: true },
-    { vs: [8, 9, 10, 11, 12, 0], y: 840, s: 0.55, lit: false },
-    { vs: [8, 9, 10, 11, 12, 0], y: 920, s: 0.55, lit: true },
+    { vs: [1, 2, 3, 4, 5, 6, 7], y: 95, s: 1, mode: 'old' },
+    { vs: [1, 2, 3, 4, 5, 6, 7], y: 235, s: 1, mode: 'new' },
+    { vs: [8, 9, 10, 11, 12, 0], y: 390, s: 1, mode: 'old' },
+    { vs: [8, 9, 10, 11, 12, 0], y: 530, s: 1, mode: 'new' },
+    { vs: [1, 2, 3, 4, 5, 6, 7], y: 665, s: 0.55, mode: 'old' },
+    { vs: [1, 2, 3, 4, 5, 6, 7], y: 745, s: 0.55, mode: 'new' },
+    { vs: [8, 9, 10, 11, 12, 0], y: 840, s: 0.55, mode: 'old' },
+    { vs: [8, 9, 10, 11, 12, 0], y: 920, s: 0.55, mode: 'new' },
   ];
   ctx.font = '13px system-ui, sans-serif';
   for (const r of rows) {
     const gap = Math.min(150 * r.s + 30, innerWidth / (r.vs.length + 1));
     const x0 = (innerWidth - gap * (r.vs.length - 1)) / 2;
-    r.vs.forEach((v, i) => face(x0 + i * gap, r.y, v, r.s, r.lit));
+    r.vs.forEach((v, i) => face(x0 + i * gap, r.y, v, r.s, r.mode));
     ctx.fillStyle = '#8a8f95';
     ctx.textAlign = 'left';
-    ctx.fillText(r.lit ? '10 o\'clock + sheen' : 'plain', 10, r.y);
+    ctx.fillText(r.mode === 'new' ? 'brighter · all dark eyes' : 'as approved', 10, r.y);
     ctx.textAlign = 'center';
   }
 })();

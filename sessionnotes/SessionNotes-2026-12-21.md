@@ -30,6 +30,27 @@
 - `pyr` — 3-2-3-1 nested, lone apex below ("grape bunch")
 - `seven` — 2-2-3: two rows of two + one of three (Roger's 7-face
   test — much less overwhelming, still real choice)
+- `latt` — Roger's sketched lattice: 2-3-2 flat rows, no rack offsets,
+  easy and deep tables mixed rather than depth-graded ("no need for a
+  'rack' feel when we are spacing widely"). Row spacing needs ~0.28 of
+  table-height for clear air (a face is ~123 design-px in a 480px-tall
+  world — earlier attempts overlapped because 0.23 < a face).
+- **Whole-face rejection** (Roger): a non-fitting hole now refuses with
+  its ENTIRE face, not just the mouth — bounce when the ball has
+  intruded half a ball-diameter (d < FACE_R). Deliberately applies
+  during auto-drive too: a careless route to a tapped destination costs
+  refusals. Fitting holes still capture only at the mouth ellipse.
+- **face= dial**: `?face=80` or `0.8` scales the whole drawn head
+  (face+eyes+mouth); capture physics still uses HOLE_R so small heads
+  are slightly forgiving shots. Plus an ON-PAGE chip ("face 80% ▾"
+  under the nav icon, top-right) cycling 100→90→…→50 live — URL params
+  are near-impossible to edit on iPhone/iPad, on-page dials are the
+  rule for lab tunables from now on. Numeral is a separate dial:
+  shrinks at half the face rate so small heads keep legible answers.
+- iPad Air verdict (Roger): lattice at face=80 "a much more acceptable
+  feel for touch and tilt". Space was never the constraint — the
+  overwhelm is; smaller heads reduce the committee's stare without
+  destroying anything.
 - Constraint discovered: lab world is 375 design-px, a face ≈123px —
   max 3 faces per row; a true 4-wide pyramid can't fit. Mouths need
   ~a face-height of vertical clearance — they sit in the lower third,

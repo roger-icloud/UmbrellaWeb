@@ -144,6 +144,10 @@
 - **Bug: screen lost all faces + mouth** — left only snake menu chip,
   pause chip, status text. Needs reproduction; suspect an exception
   in the draw path (frame loop survived but holes vanished).
+- **Velocity loss as penalty — review** (Roger): the SLOP_TAX speed
+  bleed still runs alongside the cling's time cost — is the refusal
+  now double-taxed (time AND pace)? Decide whether the pause is the
+  WHOLE cost or the tax stays.
 - Day's verdict (Roger): "much debate progressed matters more than
   visible progress suggests — bad ideas cleared, decisions firmed."
 

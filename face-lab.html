@@ -64,7 +64,7 @@
     ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
     const spec = ctx.createRadialGradient(
       gx, gy, 0, gx, gy, faceR * (mode === 'new' ? 0.78 : 0.55));
-    spec.addColorStop(0, 'rgba(255,255,255,' + (mode === 'new' ? .5 : .38) + ')');
+    spec.addColorStop(0, 'rgba(255,255,255,' + (mode === 'new' ? .62 : .38) + ')');
     spec.addColorStop(1, 'rgba(255,255,255,0)');
     ctx.fillStyle = spec;
     ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();

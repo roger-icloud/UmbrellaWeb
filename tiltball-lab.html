@@ -425,6 +425,14 @@
         rackRows: 'seven',
         blurb: 'two rows of two, one of three — a look-test'
       },
+      latt: {
+        label: 'lattice 2-3-2', holes: [2, 3, 4, 5, 6, 7, 9],
+        rails: { 6: 'la', 4: 'la',
+                 2: 'lb', 9: 'lb', 5: 'lb',
+                 7: 'lc', 3: 'lc' },
+        rackRows: 'lattice',
+        blurb: 'Roger\'s lattice — flat rows, no diagonals, easy and deep mixed'
+      },
       pyr: {
         label: 'the pyramid', holes: [2, 3, 4, 5, 6, 7, 8, 9, 10],
         rails: { 3: 'pa', 7: 'pa', 8: 'pa',
@@ -518,6 +526,15 @@
                     xs: [[], [0.5], [0.35, 0.65]] };
         RAIL.sc = { y: 0.49, flat: true,
                     xs: [[], [], [], [0.26, 0.50, 0.74]] };
+      } else if (arr.rackRows === 'lattice') {
+        /* Roger's lattice 2026-12-21: 2-3-2 flat rows, no rack offsets,
+           easy and deep tables mixed rather than depth-graded */
+        RAIL.la = { y: 0.15, flat: true,
+                    xs: [[], [0.5], [0.37, 0.63]] };
+        RAIL.lb = { y: 0.40, flat: true,
+                    xs: [[], [], [], [0.22, 0.50, 0.78]] };
+        RAIL.lc = { y: 0.68, flat: true,
+                    xs: [[], [0.5], [0.37, 0.63]] };
       }
     }
     const TWINKLE_SECS = 0.7;    // glint on a correct-home sink

@@ -245,11 +245,11 @@
        for the overcrowding look-tests (Roger 2026-12-21: smaller heads
        may be useful without being destructive). Drawing only: capture
        still uses HOLE_R, so a small head is a slightly forgiving shot */
-    const FACE_SCALE = (() => {
+    let FACE_SCALE = (() => {
       const f = parseFloat(new URLSearchParams(location.search).get('face'));
       return isFinite(f) && f > 0 ? (f > 2 ? f / 100 : f) : 1;
     })();
-    const FACE_R = HOLE_R * 2.05 * FACE_SCALE; /* Roger 2026-11-23: the
+    let FACE_R = HOLE_R * 2.05 * FACE_SCALE; /* Roger 2026-11-23: the
        mouth sits
        where a mouth would be on a much larger head — a committee of
        great snake faces, just touching at the fullest rows */
@@ -1229,6 +1229,24 @@
       back.style.cssText = 'position:fixed;right:8px;top:15px;font-size:11px;' +
         'opacity:.45;z-index:40;color:inherit;text-decoration:none';
       document.body.appendChild(back);
+      /* Roger 2026-12-21: URL params are near-impossible to edit on a
+         phone — the face dial gets an on-page chip, tap cycles scale */
+      const fc = document.createElement('a');
+      fc.href = '#';
+      const fcLabel = () => fc.textContent =
+        'face ' + Math.round(FACE_SCALE * 100) + '% ▾';
+      fcLabel();
+      fc.style.cssText = 'position:fixed;right:8px;top:48px;font-size:11px;' +
+        'opacity:.45;z-index:40;color:inherit;text-decoration:none';
+      fc.addEventListener('click', e => {
+        e.preventDefault();
+        const stops = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
+        const i = stops.findIndex(s => Math.abs(s - FACE_SCALE) < 0.01);
+        FACE_SCALE = stops[(i + 1) % stops.length];
+        FACE_R = HOLE_R * 2.05 * FACE_SCALE;
+        fcLabel();
+      });
+      document.body.appendChild(fc);
     }
 
     // Non-iOS browsers expose no requestPermission; still offer the button as an OK.
@@ -1501,7 +1519,6 @@
         }
       } else if (!carrying) {
         for (const h of activeHoles()) {
-          if (auto && h !== auto.hole) continue;
           /* fleeting holes (the lab): open in windows — while shut the
              mouth simply isn't there. The cycle reads wall-clock, so a
              ball may legitimately wait out a closure for the reopening */
@@ -1515,20 +1532,13 @@
           if (h.shut) continue;
           const dx = ball.x - holeX(h), dy = ball.y - holeY(h);
           const d = Math.hypot(dx, dy);
-          /* the mouth is an ellipse — inside iff the normalised
-             distance clears the rim, minus the capture margin */
-          const capF = 1 - CAPTURE_IN / HOLE_R;
-          const q = (dx * dx) / (HOLE_R * HOLE_R) +
-                    (dy * dy) / (MOUTH_RY * MOUTH_RY);
-          if (q < capF * capF) {
-            /* the one honest rule: the hole takes the ball iff the
-               number divides. Any fitting hole accepts — "best fit"
-               was an invented ranking, retired 2026-10-28 */
-            if (holeFits(h, ballNum)) {
-              sink = { hole: h, k: 0 };
-              h.gulpT = now;   // the mouth closes over its catch
-              ball.vx = ball.vy = 0;
-            } else {
+          const fits = holeFits(h, ballNum);
+          /* Roger 2026-12-21: a hole that doesn't fit refuses with its
+             WHOLE FACE, not just its mouth — the ball may intrude half
+             a ball-diameter into the face's space, then the bounce
+             kicks in (d < FACE_R). Careless paths cost refusals */
+          if (!fits) {
+            if (d < FACE_R) {
               flashUntil = now + HOLE_FLASH * 1000;
               holeFlash = h;
               refused = true; auto = null;
@@ -1538,18 +1548,32 @@
                 const rh = roundHoles[h.v] || (roundHoles[h.v] = { fed: 0, ref: 0 });
                 rh.ref++;
               }
-              ballTax *= SLOP_TAX;   /* Roger 2026-11-18: each wrong-home
-                 bounce bleeds speed — chains die naturally, and careless
-                 steering costs pace rather than earning a scolding */
+              ballTax *= SLOP_TAX;
               if (++slop >= 3) { slop = 0; sloppyUntil = now + SLOP_HOLD * 1000; }
               ejectUntil = now + EJECT_SECS * 1000;
               const ux = dx / (d || 1), uy = dy / (d || 1);
               const sp = Math.max(Math.hypot(ball.vx, ball.vy), HOLE_PUSH);
               ball.vx = ux * sp; ball.vy = uy * sp;
-              const es = (capF + 0.05) / Math.sqrt(q || 1);
+              const es = (FACE_R + BALL_R) / (d || 1);
               ball.x = holeX(h) + dx * es;
               ball.y = holeY(h) + dy * es;
+              break;
             }
+            continue;
+          }
+          if (auto && h !== auto.hole) continue;
+          /* the mouth is an ellipse — inside iff the normalised
+             distance clears the rim, minus the capture margin */
+          const capF = 1 - CAPTURE_IN / HOLE_R;
+          const q = (dx * dx) / (HOLE_R * HOLE_R) +
+                    (dy * dy) / (MOUTH_RY * MOUTH_RY);
+          if (q < capF * capF) {
+            /* the one honest rule: the hole takes the ball iff the
+               number divides. Any fitting hole accepts — "best fit"
+               was an invented ranking, retired 2026-10-28 */
+            sink = { hole: h, k: 0 };
+            h.gulpT = now;   // the mouth closes over its catch
+            ball.vx = ball.vy = 0;
             break;
           }
         }
@@ -1736,8 +1760,11 @@
         ctx.fill();
         ctx.globalAlpha = Math.min(1, gs * 1.5);
         ctx.fillStyle = flashing ? '#e0a53a' : '#cfd8e0';
-        ctx.font = (h.v === 0 ? '600 ' + Math.round(13 * FACE_SCALE) + 'px'
-          : '600 ' + Math.round(18 * FACE_SCALE) + 'px') +
+        /* numeral is its own dial (Roger 2026-12-21): shrinks at half
+           the face's rate so small heads keep a legible answer */
+        const numS = 0.5 + 0.5 * FACE_SCALE;
+        ctx.font = (h.v === 0 ? '600 ' + Math.round(13 * numS) + 'px'
+          : '600 ' + Math.round(18 * numS) + 'px') +
           ' Andika, -apple-system, system-ui, sans-serif';
         ctx.fillText(h.label || String(h.v), hx, hy);
         ctx.globalAlpha = 1;

@@ -1566,12 +1566,30 @@
            face drops until the gullet is fully framed, no chin */
         const fcy = hy - faceR * 0.35;
         const paintFace = (cc, al) => {
+          /* face-lab winner (Roger 2026-12-21): light from 10 o'clock
+             — bright core upper-left, specular sheen on the lit brow,
+             shadow settling at 4 o'clock. The shading does the
+             separation work, so every cloth takes the same dark eyes */
+          const gx = hx - faceR * 0.33, gy = fcy - faceR * 0.19;
           const fg = ctx.createRadialGradient(
-            hx, fcy - faceR * 0.35, faceR * 0.2, hx, fcy, faceR);
+            gx, gy, faceR * 0.22, hx, fcy, faceR);
           fg.addColorStop(0, cc.a);
           fg.addColorStop(1, cc.b);
           ctx.globalAlpha = al;
           ctx.fillStyle = fg;
+          ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
+          const sh = ctx.createRadialGradient(
+            hx + faceR * 0.35, fcy + faceR * 0.25, faceR * 0.3,
+            hx, fcy, faceR);
+          sh.addColorStop(0, 'rgba(0,0,0,0)');
+          sh.addColorStop(1, 'rgba(0,0,0,.16)');
+          ctx.fillStyle = sh;
+          ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
+          const spec = ctx.createRadialGradient(
+            gx, gy, 0, gx, gy, faceR * 0.78);
+          spec.addColorStop(0, 'rgba(255,255,255,.5)');
+          spec.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = spec;
           ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
           ctx.globalAlpha = 1;
         };
@@ -1582,16 +1600,13 @@
         ctx.strokeStyle = cloth.edge;
         ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(hx, fcy, faceR - 2, 0, Math.PI * 2); ctx.stroke();
-        /* the eyes — the snake's own, up on the brow (Roger 2026-11-23:
-           no whites, no border). Dark everywhere except the four
-           genuinely dark rod cloths, which take a soft grey — light
-           enough to read, never white (Roger 2026-12-21) */
-        const eyeFill = (cloth.ink === '#ffffff' && h.v >= 6)
-          ? 'rgba(225,229,233,.92)' : '#14100a';
+        /* the eyes — the snake's own, blank dark on every cloth
+           (Roger 2026-11-23: no whites, no border; 2026-12-21: the
+           sheen carries the separation, light eyes read vacant) */
         for (const s of [-1, 1]) {
           const ex = hx + s * FACE_R * EYE_DX;
           const ey = fcy - FACE_R * 0.4;
-          ctx.fillStyle = eyeFill;
+          ctx.fillStyle = '#14100a';
           ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
         }
         /* the mouth is the hole — a dark ellipse, wide and low; a

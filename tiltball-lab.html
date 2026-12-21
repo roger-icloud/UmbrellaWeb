@@ -241,7 +241,16 @@
          pool (11, 13, 17, 19, 23… become askable).
        · capture feel: HOLE_R vs BALL_R gap, PUSH strength. */
     const HOLE_R = 30;        // hole rim radius — the open mouth
-    const FACE_R = HOLE_R * 2.05; /* Roger 2026-11-23: the mouth sits
+    /* ?face=80 (or 0.8) shrinks the whole head — face, eyes, mouth —
+       for the overcrowding look-tests (Roger 2026-12-21: smaller heads
+       may be useful without being destructive). Drawing only: capture
+       still uses HOLE_R, so a small head is a slightly forgiving shot */
+    const FACE_SCALE = (() => {
+      const f = parseFloat(new URLSearchParams(location.search).get('face'));
+      return isFinite(f) && f > 0 ? (f > 2 ? f / 100 : f) : 1;
+    })();
+    const FACE_R = HOLE_R * 2.05 * FACE_SCALE; /* Roger 2026-11-23: the
+       mouth sits
        where a mouth would be on a much larger head — a committee of
        great snake faces, just touching at the fullest rows */
     const MOUTH_RY = HOLE_R * 0.68;  // an open mouth is wide, not tall
@@ -1648,7 +1657,8 @@
             else { const t = (g - 0.55) / 0.45; gs = 0.04 + 0.96 * t * t * (3 - 2 * t); }
           }
         }
-        const mRY = Math.max(1.5, MOUTH_RY * gs);
+        const mRY = Math.max(1.5, MOUTH_RY * FACE_SCALE * gs),
+          mRX = HOLE_R * FACE_SCALE;
         /* Roger 2026-11-23, taking the arrived honeycomb head as the
            model: the whole mouth sits INSIDE the face circle — the
            face drops until the gullet is fully framed, no chin */
@@ -1695,7 +1705,7 @@
           const ex = hx + s * FACE_R * EYE_DX;
           const ey = fcy - FACE_R * 0.4;
           ctx.fillStyle = '#14100a';
-          ctx.beginPath(); ctx.arc(ex, ey, 11, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.arc(ex, ey, 11 * FACE_SCALE, 0, Math.PI * 2); ctx.fill();
         }
         /* the mouth is the hole — a dark ellipse, wide and low; a
            refusal paints the whole mouth amber instead.
@@ -1703,7 +1713,7 @@
         ctx.fillStyle = flashing ? '#e0a53a'
           : h.v === 0 ? '#141a14' : '#0a0d10';
         ctx.beginPath();
-        ctx.ellipse(hx, hy, HOLE_R, mRY, 0, 0, Math.PI * 2);
+        ctx.ellipse(hx, hy, mRX, mRY, 0, 0, Math.PI * 2);
         ctx.fill();
         /* a cup rim in the face's own edge colour so the gullet reads
            on dark cloth (rod-7) — a rimmed opening, not a lip line;
@@ -1712,21 +1722,22 @@
           ctx.strokeStyle = cloth.edge;
           ctx.lineWidth = 2;
           ctx.beginPath();
-          ctx.ellipse(hx, hy, HOLE_R - 1, Math.max(1, mRY - 1), 0, 0, Math.PI * 2);
+          ctx.ellipse(hx, hy, mRX - 1, Math.max(1, mRY - 1), 0, 0, Math.PI * 2);
           ctx.stroke();
         }
         /* a soft halo inside the mouth — the numeral reads lit from
            within the gullet rather than painted on dark */
-        const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, HOLE_R);
+        const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, mRX);
         hg.addColorStop(0, 'rgba(255,244,214,0.20)');
         hg.addColorStop(1, 'rgba(255,244,214,0)');
         ctx.fillStyle = hg;
         ctx.beginPath();
-        ctx.ellipse(hx, hy, HOLE_R, mRY, 0, 0, Math.PI * 2);
+        ctx.ellipse(hx, hy, mRX, mRY, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = Math.min(1, gs * 1.5);
         ctx.fillStyle = flashing ? '#e0a53a' : '#cfd8e0';
-        ctx.font = (h.v === 0 ? '600 13px' : '600 18px') +
+        ctx.font = (h.v === 0 ? '600 ' + Math.round(13 * FACE_SCALE) + 'px'
+          : '600 ' + Math.round(18 * FACE_SCALE) + 'px') +
           ' Andika, -apple-system, system-ui, sans-serif';
         ctx.fillText(h.label || String(h.v), hx, hy);
         ctx.globalAlpha = 1;

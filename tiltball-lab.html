@@ -154,7 +154,7 @@
 
   <div id="overlay">
     <div style="font-size:22px">Tilt Ball</div>
-    <div class="sub">Tap the hole the ball belongs in —
+    <div class="sub">Roll the ball into the hole it belongs in —
       or steer it with a tilt or a finger.</div>
     <button id="go">Start</button>
     <div class="sub" id="why"></div>
@@ -184,8 +184,7 @@
        Steering matches the tilt-snake head: tilt (or a dragged finger)
        sets a target heading, the ball turns toward it proportionally
        capped by TURN_RATE, and speed scales with tilt magnitude.
-       A tap on a hole sends the ball there itself (autopilot); any
-       manual steering retakes control. */
+       No autopilot (2026-12-21): the steering IS the game. */
     const SMOOTHING = 0.18;   // low-pass on gravity input (0=none … 1=frozen)
     const BALL_SPEED = 200;   // design-px/s at full drive (was 150 — felt sluggish, Roger 2026-10-28)
     const SPEED_STAGE = 0.07; // +7% per stage — the table livelens as the player proves themselves
@@ -198,18 +197,15 @@
         // Roger 2026-12-16: at 0.15 the resting ball wandered and bounced
         // off the cushions perpetually, reading as urgency if not
         // impatience; at a quiet roll it simply idles
-    const TOUCH_FULL = 120;   // drag distance (design-px) giving full speed
-    const AUTO_DRIVE = 1.0;   // top drive while homing on a tapped hole
-    /* drive falls to IDLE_DRIVE on arrival — a floor above it left the
-       ball orbiting just outside the capture radius: turn radius at
-       cruising speed exceeds HOLE_R - CAPTURE_IN, a limit cycle.
-       Slowing into the hole reads as "rolling in", billiards-style */
-    const MANUAL_TILT = 1.5;  /* gravity change since the tap that retakes
-        control — the tilt-snake rule: only a real lean overrides */
+    /* tap-to-send removed entirely 2026-12-21 (Roger: dump it — a
+       guesswork laziness the target learner doesn't need; steering IS
+       the game). TOUCH_FULL/AUTO_DRIVE/MANUAL_TILT died with it */
     const TAP_MS = 260;       // a down-up this quick is a tap, not a steer
     const TAP_MOVE = 14;      // design-px of travel that makes it a drag
     const TAP_SNAP = 1.8;     // hole-tap forgiveness (× HOLE_R)
-    const EJECT_SECS = 0.45;  // coast after a refusal before steering resumes
+    const CLING_SECS = 1.0;   /* a wrong face holds the ball this long —
+        Roger 2026-12-21: an inappropriate collision costs TIME (the
+        tilt-snake grammar), not velocity */
     const FRICTION = 0.35;    // eject-coast damping per second
     const RESTITUTION = 0.55;   // wall bounciness 0..1
     const BALL_R = 26;
@@ -281,7 +277,7 @@
        vertically within a row so neighbouring faces don't overlap —
        the mouth moves with its head, so the aim stays honest */
     const CAPTURE_IN = 14;    // ball centre must come this far inside the rim
-    const HOLE_PUSH = 300;    // refusal ejection speed
+    /* HOLE_PUSH retired with the bounce — clings, not ejections */
     const HOLE_FLASH = 0.6;   // s of rim flash on refusal
     const SINK_SECS = 0.55;   // right-hole sink animation
     const BALL_FADE = 0.8;    // s for a dealt ball to fade in
@@ -660,9 +656,12 @@
     let flight = null;         // {x0,y0,x1,y1,t0,dur,mode,v,home,idx}
     let launchAt = 0;          // timestamp the next ball may feed
     let pendingPick = -1;      // rack index chosen during the feed gap
-    let auto = null;           // {x,y,hole} tapped destination
-    let queuedAuto = null;     // destination tapped while a ball is in flight
-    let tiltBase = null;       // gravity snapshot when the tap landed
+    let cling = null;          /* {hole,t0,until,x,y} while the ball
+        clings to a wrong face — the refusal that costs time, not a
+        bounce (Roger 2026-12-21: stickiness, edges meet, no buffer) */
+    let penaltyMs = 0;         // cling time held THIS ball — excluded
+                               // from ms so refusals cost the player,
+                               // not the evidence (Roger 2026-12-21)
     let cleanSinks = 0;        // balls homed first-try this round
     let dealtCount = 0;        // rack size this round
     let roundT0 = 0;           // when this round's table was set
@@ -971,7 +970,7 @@
       refused = false; sink = null;
       ballTax = 1; slop = 0;
       ballBorn = now;
-      auto = null;
+      penaltyMs = 0;
     }
 
     /* free pick with a live ball: the live ball flies back into the
@@ -987,7 +986,7 @@
         mode: 'return', v: ballNum, home: ballHome, idx,
         pickV: pick.v, pickHome: pick.home
       };
-      auto = null; sink = null;
+      sink = null;
     }
 
     /* a tap (not a drag): rack ball first, then a hole sends the
@@ -1138,7 +1137,8 @@
     let tiltOn = false;
     let touch = null;                // {x,y} while dragging
     let heading = -Math.PI / 2;      // direction of travel
-    let ejectUntil = 0;              // timestamp: refusal coast ends
+    /* ejectUntil retired with the bounce — clings hold the ball, they
+       don't throw it (2026-12-21) */
     let paused = false;              // true while rotated out of portrait
 
     /* the cheap pause (Roger 2026-12-18): a quiet button, a still table,
@@ -1280,15 +1280,18 @@
        the finger, exactly as the snake's head does. While carried the
        table's rules are suspended — no captures, no refusals: the
        finger holds the ball, and releasing it inside a mouth is the
-       dunk. A quick still down-up is a TAP — rack ball picks, hole
-       sends, bare table cancels. */
+       dunk. A quick still down-up is a TAP — rack picks only
+       (hole sends retired 2026-12-21). */
     const td = TouchDrag.attach(cv, {
       objectDiameter: () => BALL_R * 2,
       getPos: () => ({ x: ball.x, y: ball.y }),
       toBoard: (cx, cy) => ({ x: cx / K, y: cy / K }),
       tapMove: TAP_MOVE,
       tapMs: TAP_MS,
-      onGrab: () => { auto = null; },
+      /* a finger on a clung ball is a rescue — pays only the cling
+         time already held, carries it free of the rest */
+      onGrab: () => { if (cling) {
+        penaltyMs += performance.now() - cling.t0; cling = null; } },
       onTap: (x, y) => handleTap(x, y, performance.now())
     });
 
@@ -1324,8 +1327,8 @@
        Same steering model as tilt-snake's head: tilt (or a dragged
        finger) names a target heading, the ball turns toward it
        proportionally capped by TURN_RATE, and speed scales with
-       tilt magnitude / drag distance. A refusal ejection coasts the
-       ball out under FRICTION for EJECT_SECS, then steering resumes. */
+       tilt magnitude / drag distance. A wrong-face refusal CLINGS the
+       ball for CLING_SECS — time is the penalty, never a bounce. */
     let lastT = performance.now();
 
     function wrapAngle(d) {
@@ -1363,8 +1366,7 @@
             ballBorn = now - BALL_FADE * 1000;   // the slide WAS the
                 // entrance — skip the deal fade or the ball flashes
                 // away and re-appears (Roger, 2026-10-28)
-            if (queuedAuto) { auto = queuedAuto; queuedAuto = null;
-              tiltBase = { x: smX, y: smY }; }
+            if (cling) { penaltyMs += now - cling.t0; cling = null; }
           } else { // 'return' — the live ball lands in the tapped
             // slot; the picked value launches out in its place
             const s = rackSlots()[f.idx];
@@ -1403,25 +1405,21 @@
 
       if (carrying) {
         /* held — no steering, no physics */
-      } else if (now < ejectUntil || now < sloppyUntil) {
+      } else if (cling) {
+        /* stuck to a wrong face at the contact point until the face
+           lets go — the held second is the refusal's whole cost */
+        if (now >= cling.until) {
+          penaltyMs += now - cling.t0;
+          cling = null;
+        } else {
+          ball.x = cling.x; ball.y = cling.y; ball.vx = ball.vy = 0;
+        }
+      } else if (now < sloppyUntil) {
         const damp = Math.exp(-FRICTION * dt);
         ball.vx *= damp; ball.vy *= damp;
       } else {
         let target = null, drive = IDLE_DRIVE;
-        if (auto) {
-          /* tapped destination: cruise to it; a real lean retakes
-             control (the tilt-snake tiltBase rule) */
-          if (tiltOn && tiltBase &&
-            Math.hypot(smX - tiltBase.x, smY - tiltBase.y) > MANUAL_TILT) {
-            auto = null;
-          } else {
-            const dx = auto.x - ball.x, dy = auto.y - ball.y;
-            target = Math.atan2(dy, dx);
-            drive = Math.max(IDLE_DRIVE,
-              Math.min(Math.hypot(dx, dy) / TOUCH_FULL, AUTO_DRIVE));
-          }
-        }
-        if (target === null && tiltOn) {
+        if (tiltOn) {
           // portrait assumption: gravity.x → screen right, gravity.y →
           // up-screen, so tilt top-of-device away → roll down ⇒ use -y
           const mag = Math.hypot(smX, smY);
@@ -1467,9 +1465,8 @@
       if (ball.y > playH() - BALL_R) { ball.y = playH() - BALL_R; heading = -heading; ball.vy = -Math.abs(ball.vy) * RESTITUTION; }
       }
 
-      /* holes: the ball sinks only where its number belongs.
-         While autopiloted, only the tapped hole can take it — a sent
-         ball rolls past holes it wasn't aimed at. */
+      /* holes: the ball sinks only where its number belongs — every
+         live ball is steered or carried; there is no autopilot */
       if (sink) {
         const hx = holeX(sink.hole), hy = holeY(sink.hole);
         sink.k = Math.min(sink.k + dt / SINK_SECS, 1);
@@ -1483,7 +1480,8 @@
           sunk.push({ v: ballNum, hole: sink.hole });
           logEvt({ type: 'sink', n: ballNum, hole: sink.hole.v,
             others: fitsSet(ballNum).filter(h => h !== sink.hole && h.v !== 0).map(h => h.v),
-            ms: Math.round(now - liveSince), first: !refused });
+            ms: Math.round(now - liveSince - penaltyMs),
+            first: !refused });
           if (sink.hole.v) {
             roundFed.add(sink.hole.v);
             const rh = roundHoles[sink.hole.v] || (roundHoles[sink.hole.v] = { fed: 0, ref: 0 });
@@ -1509,7 +1507,7 @@
           const fs = fitsSet(ballNum).filter(h => h.v !== 0);
           if (fs.length > 1 &&
               sink.hole.depth === Math.max(...fs.map(h => h.depth))) chime();
-          ballNum = 0; ballHome = null; sink = null; auto = null;
+          ballNum = 0; ballHome = null; sink = null;
           if (LAB.arr && ARRANGEMENTS[LAB.arr].bonusHole) {
             const host = HOLES.find(h => h.morphed);
             if (host) { host.v = host.morphed; host.morphed = 0; }
@@ -1517,7 +1515,7 @@
           if (rack.length) launchAt = now + LAUNCH_GAP;
           else endRound(now);
         }
-      } else if (!carrying) {
+      } else if (!carrying && !cling) {
         for (const h of activeHoles()) {
           /* fleeting holes (the lab): open in windows — while shut the
              mouth simply isn't there. The cycle reads wall-clock, so a
@@ -1534,34 +1532,34 @@
           const d = Math.hypot(dx, dy);
           const fits = holeFits(h, ballNum);
           /* Roger 2026-12-21: a hole that doesn't fit refuses with its
-             WHOLE FACE, not just its mouth — the ball may intrude half
-             a ball-diameter into the face's space, then the bounce
-             kicks in (d < FACE_R). Careless paths cost refusals */
+             WHOLE FACE — contact at edges, no buffer (d < FACE_R +
+             BALL_R). And no bounce: the ball CLINGS for CLING_SECS then
+             drops dead — an inappropriate collision costs time (the
+             tilt-snake grammar), and the held time is compensated out
+             of the diary's ms so it taxes the player, not the evidence */
           if (!fits) {
-            if (d < FACE_R) {
+            if (d < FACE_R + BALL_R) {
               flashUntil = now + HOLE_FLASH * 1000;
               holeFlash = h;
-              refused = true; auto = null;
+              refused = true;
               logEvt({ type: 'refusal', n: ballNum, hole: h.v,
-                ms: Math.round(now - liveSince) });
+                ms: Math.round(now - liveSince - penaltyMs) });
               if (h.v) {
                 const rh = roundHoles[h.v] || (roundHoles[h.v] = { fed: 0, ref: 0 });
                 rh.ref++;
               }
               ballTax *= SLOP_TAX;
               if (++slop >= 3) { slop = 0; sloppyUntil = now + SLOP_HOLD * 1000; }
-              ejectUntil = now + EJECT_SECS * 1000;
-              const ux = dx / (d || 1), uy = dy / (d || 1);
-              const sp = Math.max(Math.hypot(ball.vx, ball.vy), HOLE_PUSH);
-              ball.vx = ux * sp; ball.vy = uy * sp;
+              /* clamp the contact point onto the face's edge — a ball
+                 carried INTO a face releases at its rim, not inside it */
               const es = (FACE_R + BALL_R) / (d || 1);
-              ball.x = holeX(h) + dx * es;
-              ball.y = holeY(h) + dy * es;
+              cling = { hole: h, t0: now, until: now + CLING_SECS * 1000,
+                x: holeX(h) + dx * es, y: holeY(h) + dy * es };
+              ball.vx = ball.vy = 0;
               break;
             }
             continue;
           }
-          if (auto && h !== auto.hole) continue;
           /* the mouth is an ellipse — inside iff the normalised
              distance clears the rim, minus the capture margin */
           const capF = 1 - CAPTURE_IN / HOLE_R;
@@ -1793,16 +1791,9 @@
       }
       glints = glints.filter(g => now - g.at < g.s * 1000 + 500);
 
-      /* a tapped destination holds a soft ring while the ball is on
-         its way — "going there" stays legible */
-      if (auto) {
-        const p = 0.5 + 0.5 * Math.sin(now / 300);
-        ctx.strokeStyle = `rgba(142,201,255,${0.35 + 0.25 * p})`;
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.arc(auto.x, auto.y, HOLE_R + 5 + 3 * p, 0, Math.PI * 2);
-        ctx.stroke();
-      }
+      /* a clung ball reads held: the offending face keeps its amber
+         flash for the whole cling */
+      if (cling) { flashUntil = now + HOLE_FLASH * 1000; holeFlash = cling.hole; }
 
       /* the table-rest warm glow is retired (Roger 2026-11-18):
          the round's pause is now silent — the holes just change. */
@@ -2015,21 +2006,8 @@
              STAGES[stage].holes.filter(v => v !== 0).every(v => made.has(v))) stage++;
     }
     startRound(performance.now());
-    // ?demo=1 — menu-card attract loop: the game plays itself, tapping
-    // a fitting hole for each ball via the ordinary tap path
-    if (qs.get('demo') === '1') {
-      overlay.classList.add('hidden');
-      setInterval(() => {
-        const now = performance.now();
-        if (paused || flight || sink || roundInterlude || encore) return;
-        if (!ballNum) { if (rack.length && pendingPick < 0) pendingPick = 0; return; }
-        const fs = fitsSet(ballNum).filter(h => h.v !== 0);
-        if (fs.length) {
-          const h = fs[Math.floor(Math.random() * fs.length)];
-          handleTap(holeX(h), holeY(h), now);
-        }
-      }, 1400);
-    }
+    /* ?demo=1 retired 2026-12-21 — it attracted via tap-sends, which
+       no longer exist (and hadn't since taps retired as steering) */
     requestAnimationFrame(frame);
   </script>
 

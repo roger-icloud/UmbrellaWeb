@@ -51,6 +51,35 @@
   feel for touch and tilt". Space was never the constraint — the
   overwhelm is; smaller heads reduce the committee's stare without
   destroying anything.
+
+## The refusal debate — settled design (Roger, after much to-and-fro)
+
+- **Whole-face bounce rejected as "pinball machine"** (Roger's verdict
+  on the first build). Replaced by **stickiness**: contact at edges
+  (d < FACE_R + BALL_R, no buffer) → ball CLINGS to the face ~1s →
+  drops dead, zero velocity. An inappropriate collision costs TIME —
+  the tilt-snake grammar — never dignity or pinball physics.
+- **Travel-time compensation**: cling time accumulates into penaltyMs,
+  subtracted from the diary's `ms` — the refusal taxes the player's
+  wall-clock, not the thinking+steering evidence.
+- **Tap-to-send REMOVED ENTIRELY** (Roger: "dump it"). Was already
+  dead code since taps retired as steering on the 18th — the sweep
+  removed auto/queuedAuto/tiltBase/AUTO_DRIVE/MANUAL_TILT/TOUCH_FULL/
+  HOLE_PUSH/ejectUntil, the destination ring, and the broken ?demo
+  loop. Rationale: it was a dev shortcut that shipped by accident, a
+  guesswork-laziness oracle (tap-and-hope), and it deleted the
+  thinking-while-travelling section that IS the pedagogy. Audience is
+  the wandering learner, not the instantly-fluent (→TTRS). Taps
+  remain for rack picks only.
+- A finger grab on a clung ball is a RESCUE — pays only the held
+  portion of the penalty (open thread: is rescue too cheap an escape?).
+- Design rule that emerged: the measurement is OURS not theirs —
+  instrument cheaply now (events logged), judge the metrics later
+  once the activity's shape settles.
+- Open evidence thread carried: refusal ambiguity (aimed wrong vs
+  steered careless) is reduced but not zero — a graze while routing to
+  the right home still reads as a refusal. Route-directness analysis
+  is a later question.
 - Constraint discovered: lab world is 375 design-px, a face ≈123px —
   max 3 faces per row; a true 4-wide pyramid can't fit. Mouths need
   ~a face-height of vertical clearance — they sit in the lower third,

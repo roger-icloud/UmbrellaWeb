@@ -970,7 +970,7 @@
       refused = false; sink = null;
       ballTax = 1; slop = 0;
       ballBorn = now;
-      penaltyMs = 0;
+      penaltyMs = 0; cling = null;   // a fresh ball owes nothing
     }
 
     /* free pick with a live ball: the live ball flies back into the
@@ -1288,11 +1288,10 @@
       toBoard: (cx, cy) => ({ x: cx / K, y: cy / K }),
       tapMove: TAP_MOVE,
       tapMs: TAP_MS,
-      /* a finger on a clung ball is a rescue — pays only the cling
-         time already held, carries it free of the rest */
-      onGrab: () => { if (cling) {
-        penaltyMs += performance.now() - cling.t0; cling = null; } },
       onTap: (x, y) => handleTap(x, y, performance.now())
+      /* no onGrab: a clung ball can't be picked up at all (Roger
+         2026-12-21 — no finger rescue; the face owns it till it lets
+         go), and grabbing a live ball needs no other bookkeeping */
     });
 
     /* ---------- orientation guard ---------- */
@@ -1330,6 +1329,30 @@
        tilt magnitude / drag distance. A wrong-face refusal CLINGS the
        ball for CLING_SECS — time is the penalty, never a bounce. */
     let lastT = performance.now();
+
+    /* a wrong face takes the ball (Roger 2026-12-21): amber flash, the
+       refusal logged with cling time excluded, the speed-tax paid —
+       then the ball sticks at the contact edge until CLING_SECS is up
+       and drops dead. The +3px clearance keeps the released ball from
+       re-touching the boundary next frame (float slop re-stuck it) */
+    function clingTo(h, d, dx, dy, fcy, now) {
+      flashUntil = now + HOLE_FLASH * 1000;
+      holeFlash = h;
+      refused = true;
+      logEvt({ type: 'refusal', n: ballNum, hole: h.v,
+        ms: Math.round(now - liveSince - penaltyMs) });
+      if (h.v) {
+        const rh = roundHoles[h.v] || (roundHoles[h.v] = { fed: 0, ref: 0 });
+        rh.ref++;
+      }
+      ballTax *= SLOP_TAX;
+      if (++slop >= 3) { slop = 0; sloppyUntil = now + SLOP_HOLD * 1000; }
+      const es = (FACE_R + BALL_R + 3) / (d || 1);
+      cling = { hole: h, t0: now, until: now + CLING_SECS * 1000,
+        x: holeX(h) + dx * es, y: fcy + dy * es };
+      ball.x = cling.x; ball.y = cling.y;
+      ball.vx = ball.vy = 0;
+    }
 
     function wrapAngle(d) {
       while (d > Math.PI) d -= 2 * Math.PI;
@@ -1394,13 +1417,28 @@
       if (!ballNum) return;
 
       /* the carry: a finger down holds the ball, mirrored 1:1 above it.
-         No physics, no captures — the table's rules resume on release */
+         No physics, no captures — the table's rules resume on release.
+         Two exceptions (Roger 2026-12-21): a CLUNG ball can't be picked
+         up (the face owns it till it lets go — no finger rescue), and
+         a carried ball meeting a wrong face is TAKEN from the hand —
+         carrying ghosts nothing */
       const want = td.update(now);
-      const carrying = want !== null && !sink && !flight;
+      const carrying = want !== null && !sink && !flight && !cling;
       if (carrying) {
         ball.x = Math.max(BALL_R, Math.min(Wd - BALL_R, want.x));
         ball.y = Math.max(BALL_R, Math.min(playH() - BALL_R, want.y));
         ball.vx = ball.vy = 0;
+        for (const h of activeHoles()) {
+          if (h.shut || holeFits(h, ballNum)) continue;
+          const cfy = holeY(h) - FACE_R * 0.35;
+          const cdx = ball.x - holeX(h), cdy = ball.y - cfy;
+          const cd = Math.hypot(cdx, cdy);
+          if (cd < FACE_R + BALL_R) {
+            clingTo(h, cd, cdx, cdy, cfy, now);
+            td.release();   /* the face takes it — grab broken */
+            break;
+          }
+        }
       }
 
       if (carrying) {
@@ -1515,7 +1553,7 @@
           if (rack.length) launchAt = now + LAUNCH_GAP;
           else endRound(now);
         }
-      } else if (!carrying && !cling) {
+      } else if (!carrying && !cling && !flight) {
         for (const h of activeHoles()) {
           /* fleeting holes (the lab): open in windows — while shut the
              mouth simply isn't there. The cycle reads wall-clock, so a
@@ -1532,30 +1570,14 @@
           const d = Math.hypot(dx, dy);
           const fits = holeFits(h, ballNum);
           /* Roger 2026-12-21: a hole that doesn't fit refuses with its
-             WHOLE FACE — contact at edges, no buffer (d < FACE_R +
-             BALL_R). And no bounce: the ball CLINGS for CLING_SECS then
-             drops dead — an inappropriate collision costs time (the
-             tilt-snake grammar), and the held time is compensated out
-             of the diary's ms so it taxes the player, not the evidence */
+             WHOLE FACE — contact at edges, no buffer, measured from the
+             FACE'S centre (fcy sits 0.35·faceR above the mouth) */
           if (!fits) {
-            if (d < FACE_R + BALL_R) {
-              flashUntil = now + HOLE_FLASH * 1000;
-              holeFlash = h;
-              refused = true;
-              logEvt({ type: 'refusal', n: ballNum, hole: h.v,
-                ms: Math.round(now - liveSince - penaltyMs) });
-              if (h.v) {
-                const rh = roundHoles[h.v] || (roundHoles[h.v] = { fed: 0, ref: 0 });
-                rh.ref++;
-              }
-              ballTax *= SLOP_TAX;
-              if (++slop >= 3) { slop = 0; sloppyUntil = now + SLOP_HOLD * 1000; }
-              /* clamp the contact point onto the face's edge — a ball
-                 carried INTO a face releases at its rim, not inside it */
-              const es = (FACE_R + BALL_R) / (d || 1);
-              cling = { hole: h, t0: now, until: now + CLING_SECS * 1000,
-                x: holeX(h) + dx * es, y: holeY(h) + dy * es };
-              ball.vx = ball.vy = 0;
+            const fcy = holeY(h) - FACE_R * 0.35;
+            const fdx = ball.x - holeX(h), fdy = ball.y - fcy;
+            const fd = Math.hypot(fdx, fdy);
+            if (fd < FACE_R + BALL_R) {
+              clingTo(h, fd, fdx, fdy, fcy, now);
               break;
             }
             continue;

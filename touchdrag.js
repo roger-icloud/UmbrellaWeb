@@ -113,7 +113,10 @@ window.TouchDrag = (function () {
       ctx.strokeStyle = 'rgba(255,255,255,.55)';
       ctx.stroke();
     }
-    return { state: st, update: update, draw: draw };
+    /* the game may take the object out of the hand (a face grabbing a
+       ball mid-drag, 2026-12-21) — ends the drag without a tap */
+    function release() { st.active = false; }
+    return { state: st, update: update, draw: draw, release: release };
   }
   return { attach: attach };
 })();

@@ -401,6 +401,14 @@
         strays: true,
         blurb: 'some balls fit nothing — the ? stands alone in the middle row, not a bin but a place'
       },
+      rack: {
+        label: 'the rack', holes: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+        rails: { 3: 'ra', 7: 'ra', 8: 'ra',
+                 4: 'rb', 6: 'rb', 9: 'rb',
+                 2: 'rc', 5: 'rc', 10: 'rc' },
+        rackRows: true,
+        blurb: 'three rows of three, offset like racked balls — a look-test'
+      },
     };
     const arrName = new URLSearchParams(location.search).get('arr');
     const LAB = { arr: arrName && ARRANGEMENTS[arrName] ? arrName : null };
@@ -447,6 +455,18 @@
       if (arr.strays) {
         RAIL.solo = { y: 0.38, xs: [[], [0.5]] };
         HOLES.find(h => h.v === 0).rail = 'solo';
+      }
+      /* the rack rows (Roger 2026-12-21): three regimented rows of
+         three — B nested half a step right of A like a snooker rack,
+         flat (no head-stagger) and compressed so faces near-touch.
+         Look-test only; aspect ratios not yet vetted */
+      if (arr.rackRows) {
+        RAIL.ra = { y: 0.16, flat: true,
+                    xs: [[], [], [], [0.36, 0.50, 0.64]] };
+        RAIL.rb = { y: 0.30, flat: true,
+                    xs: [[], [], [], [0.43, 0.57, 0.71]] };
+        RAIL.rc = { y: 0.44, flat: true,
+                    xs: [[], [], [], [0.36, 0.50, 0.64]] };
       }
     }
     const TWINKLE_SECS = 0.7;    // glint on a correct-home sink
@@ -623,7 +643,7 @@
           const footroom = Math.max(0, playH() - fyPx - FACE_R - 6);
           /* offY lives in row-fraction units like h.fy — a pixel value
              added here flung the head ~30k px off screen (2026-11-23) */
-          h.offY = row.length < 2 ? 0
+          h.offY = (row.length < 2 || r.flat) ? 0
             : i % 2 ? Math.min(HEAD_STAG, footroom) / playH()
                     : -Math.min(HEAD_STAG, headroom) / playH();
           if (now !== undefined && h.fx !== undefined &&

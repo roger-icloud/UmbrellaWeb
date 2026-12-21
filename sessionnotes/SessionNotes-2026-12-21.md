@@ -71,8 +71,19 @@
   thinking-while-travelling section that IS the pedagogy. Audience is
   the wandering learner, not the instantly-fluent (→TTRS). Taps
   remain for rack picks only.
-- A finger grab on a clung ball is a RESCUE — pays only the held
-  portion of the penalty (open thread: is rescue too cheap an escape?).
+- Field report fixes (same day, after Roger played it): contact was
+  measured from the mouth centre not the face centre — the face sits
+  0.35·faceR above hy, so the trigger ring hung ~30px below the
+  visible face. Clings could also fire MID-FLIGHT (collision loop
+  wasn't gated on flight) → balls stuck on launch. Released balls sat
+  exactly on the boundary → float-slop re-stuck them instantly. And
+  carried balls ghosted through faces while finger-rescue freed clung
+  ones — zero resistance for touch players.
+- New grammar that closed it: **the face takes the ball from the
+  hand** — a carried ball meeting a wrong face is clung and the grab
+  is broken (new `TouchDrag.release()`); a clung ball CANNOT be picked
+  up (the face owns it till it lets go). Same terrain rules for
+  finger and tilt.
 - Design rule that emerged: the measurement is OURS not theirs —
   instrument cheaply now (events logged), judge the metrics later
   once the activity's shape settles.

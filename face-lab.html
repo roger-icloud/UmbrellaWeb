@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Face lab — the committee at rest</title>
+<style>
+  html, body { margin: 0; background: #f2f2f0; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="cv"></canvas>
+<script src="palette.js?v=7"></script>
+<script>
+/* face-lab — a stills bench for the hole faces (Roger 2026-12-21).
+   Draws every rod face at desktop and phone scale so face experiments
+   can be judged from a PNG before any game code moves.
+   The draw recipe is copied from tiltball-lab.html — keep them in step
+   deliberately, or a lab result will lie about the game. */
+(function () {
+  const HOLE_R = 30;
+  const FACE_R = HOLE_R * 2.05;
+  const MOUTH_RY = HOLE_R * 0.68;
+  const EYE_DX = 0.38;
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  cv.width = innerWidth * devicePixelRatio;
+  cv.height = innerHeight * devicePixelRatio;
+  ctx.scale(devicePixelRatio, devicePixelRatio);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const clothOf = v => v === 0
+    ? { a: 'hsl(155,28%,62%)', b: 'hsl(155,28%,30%)',
+        edge: 'hsl(155,28%,22%)', ink: '#14100a' }
+    : tableColour(v);
+
+  function face(hx, hy, v, scale) {
+    const faceR = FACE_R * scale, holeR = HOLE_R * scale,
+      mRY = MOUTH_RY * scale;
+    const cloth = clothOf(v);
+    const fcy = hy - faceR * 0.35;
+
+    const fg = ctx.createRadialGradient(
+      hx, fcy - faceR * 0.35, faceR * 0.2, hx, fcy, faceR);
+    fg.addColorStop(0, cloth.a);
+    fg.addColorStop(1, cloth.b);
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = cloth.edge;
+    ctx.lineWidth = 3 * scale;
+    ctx.beginPath(); ctx.arc(hx, fcy, faceR - 2 * scale, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const eyeFill = (cloth.ink === '#ffffff' && v >= 6)
+      ? 'rgba(225,229,233,.92)' : '#14100a';
+    for (const s of [-1, 1]) {
+      const ex = hx + s * faceR * EYE_DX;
+      const ey = fcy - faceR * 0.4;
+      ctx.fillStyle = eyeFill;
+      ctx.beginPath();
+      ctx.arc(ex, ey, 11 * scale, 0, Math.PI * 2); ctx.fill();
+    }
+
+    ctx.fillStyle = v === 0 ? '#141a14' : '#0a0d10';
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, holeR, mRY, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = cloth.edge;
+    ctx.lineWidth = 2 * scale;
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, holeR - scale, Math.max(1, mRY - scale), 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, holeR);
+    hg.addColorStop(0, 'rgba(255,244,214,0.20)');
+    hg.addColorStop(1, 'rgba(255,244,214,0)');
+    ctx.fillStyle = hg;
+    ctx.beginPath();
+    ctx.ellipse(hx, hy, holeR, mRY, 0, 0, Math.PI * 2); ctx.fill();
+
+    ctx.fillStyle = '#cfd8e0';
+    ctx.font = '600 ' + (v === 0 ? 13 : 18) * scale +
+      'px Andika, -apple-system, system-ui, sans-serif';
+    ctx.fillText(v === 0 ? '?' : String(v), hx, hy);
+  }
+
+  /* two rows of the committee at desktop scale, two at phone scale,
+     plus the "?" face */
+  const rows = [
+    { vs: [1, 2, 3, 4, 5, 6, 7], y: 110, s: 1 },
+    { vs: [8, 9, 10, 11, 12, 0], y: 270, s: 1 },
+    { vs: [1, 2, 3, 4, 5, 6, 7], y: 470, s: 0.55 },
+    { vs: [8, 9, 10, 11, 12, 0], y: 590, s: 0.55 },
+  ];
+  for (const r of rows) {
+    const gap = Math.min(150 * r.s + 30, innerWidth / (r.vs.length + 1));
+    const x0 = (innerWidth - gap * (r.vs.length - 1)) / 2;
+    r.vs.forEach((v, i) => face(x0 + i * gap, r.y, v, r.s));
+  }
+})();
+</script>
+</body>
+</html>

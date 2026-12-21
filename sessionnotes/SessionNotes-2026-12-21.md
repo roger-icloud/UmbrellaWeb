@@ -1,0 +1,83 @@
+# Session notes — 2026-12-21
+
+## Faces: the committee gets its portrait
+
+- **True Cuisenaire rods adopted for lab hole-faces** via palette.js —
+  kills the drifted-rainbow green trio (old 8·9·10 ≈ hues 88/119/150,
+  now brown/blue/orange). `?dark` on the lab URL keeps the old rainbow
+  for comparison. Rod-1 white wears the palette's edge rim to read on
+  pale ground.
+- **The approved shading (face-lab winner)**: light from 10 o'clock —
+  bright core upper-left, specular sheen (alpha .62) on the lit brow,
+  soft shadow (.16) at 4 o'clock. Uniform dark eyes on EVERY cloth —
+  the shading does the separation light eyes once did (light eyes read
+  "vacant/spectre"). Mouth stays the dark gullet + a thin cup-rim in
+  the face's own edge colour — a rimmed opening, never lips.
+- **face-lab.html** built — the committee rendered at desktop + phone
+  scale on demand. New workflow: face experiments render there FIRST,
+  judged as PNGs, ported to games only on approval. Its draw recipe is
+  a copy of the game's — keep in step or the lab lies.
+- Eye spacing widened as tunable `EYE_DX` (0.30→0.38 of FACE_R).
+- Morph (fed-transformation) now alpha-crossfades cloths rather than
+  sweeping the hue wheel.
+
+## Arrangements: the rack family (look-tests, all live via ?arr=)
+
+- `rack` — 3 rows × 3, compressed, B offset (snooker huddle; too dense
+  on phone portrait — mouths occluded)
+- `wide` — 3×3 spread to margins + deeper row separation (Roger's
+  "extra depth" = MORE separation) — the promising one
+- `pyr` — 3-2-3-1 nested, lone apex below ("grape bunch")
+- `seven` — 2-2-3: two rows of two + one of three (Roger's 7-face
+  test — much less overwhelming, still real choice)
+- Constraint discovered: lab world is 375 design-px, a face ≈123px —
+  max 3 faces per row; a true 4-wide pyramid can't fit. Mouths need
+  ~a face-height of vertical clearance — they sit in the lower third,
+  so rows may only overlap the top third before answers get buried.
+- Z-order quirk found by Roger's eye: faces paint in HOLES declaration
+  order (2,10,5,3,4,6,8,9,7), so overlaps stack accidentally — not a
+  defect, but if it ever wants to be deliberate the painter's rule is
+  "back row first, front row last".
+
+## The "?" — verdict (Roger, decided)
+
+- Parked. A stray-catcher "?" teaches "there's always a bin" — worse
+  than nothing. Rule: the deal simply never serves a ball no open hole
+  fits (orphan-redeal already keeps this through morphs).
+- ?'s true future: **the primes/sets lesson** — "why does 7 have no
+  friends?" It must REFUSE balls that have homes... no — Roger ruled
+  even that out: a refusing ? becomes a lazy child's oracle ("does it
+  fit anywhere?" check for free). And ?'s only real value is
+  inspectable contents (his x-ray/tongue idea — the belly you can
+  read); that's where it earns a place. Parked with a named future.
+- Rejected mid-path: ?-as-stray-home (Devin's suggestion; Roger saw
+  the bin lesson), refusal-as-lesson (oracle hazard).
+
+## Crazy golf — LOGGED, not built (Roger 2026-12-21, verbatim-ish)
+
+- "Designing holes as a reward activity to complement the flag/machine
+  assembly or even replace it." — a mini-golf hole DESIGNER as the
+  cumulative reward: each success adds a component to a growing course
+  the child plays. Fits the pose-lab "construction accumulates across
+  rounds" axis (the flower +petal, machine +piece idea). Crazy golf =
+  the child's own hazard vocabulary returned to them as authorship.
+- Devin's homework (assigned, in progress): think about hazards —
+  mushrooms/pegs, barriers, other-holes-as-traffic. Early threads:
+  hazards must divert never punish (refusal-by-terrain, never a ball
+  eaten); they only matter under tilt (touch-drag is too surgical);
+  a guarded easy hole could make "route vs reach" a real decision —
+  evidence of strategy, not just aim. Bar-billiards grammar corrected
+  by Roger: same-size holes; value = remoteness + mushroom guards.
+
+## Open threads carried forward
+
+- Which hole-set for a working 7-face board (mine is a placeholder:
+  2·3·4·5·6·7·9).
+- Smaller-faces dial: floor is touch-target + numeral legibility.
+- Variable size = difficulty channel (size carries meaning; shape is
+  still unassigned — reserved for the sets game, "tilt rectangle"
+  ruled out by Roger).
+- Duo softlock (from yesterday's notes) still parked.
+- Adaptive: decision-time noise; the three-sitting experiment read
+  well (fluent/clumsy/hesitant distinguishable, B-vs-C genuinely
+  ambiguous — error intent isn't in the transcript yet).

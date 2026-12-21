@@ -406,8 +406,33 @@
         rails: { 3: 'ra', 7: 'ra', 8: 'ra',
                  4: 'rb', 6: 'rb', 9: 'rb',
                  2: 'rc', 5: 'rc', 10: 'rc' },
-        rackRows: true,
+        rackRows: 'rack',
         blurb: 'three rows of three, offset like racked balls — a look-test'
+      },
+      wide: {
+        label: 'the wide rack', holes: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+        rails: { 3: 'wa', 7: 'wa', 8: 'wa',
+                 4: 'wb', 6: 'wb', 9: 'wb',
+                 2: 'wc', 5: 'wc', 10: 'wc' },
+        rackRows: 'wide',
+        blurb: 'three rows spread to the margins and deepened — a look-test'
+      },
+      seven: {
+        label: 'the seven', holes: [2, 3, 4, 5, 6, 7, 9],
+        rails: { 7: 'sa', 9: 'sa',
+                 4: 'sb', 6: 'sb',
+                 2: 'sc', 3: 'sc', 5: 'sc' },
+        rackRows: 'seven',
+        blurb: 'two rows of two, one of three — a look-test'
+      },
+      pyr: {
+        label: 'the pyramid', holes: [2, 3, 4, 5, 6, 7, 8, 9, 10],
+        rails: { 3: 'pa', 7: 'pa', 8: 'pa',
+                 4: 'pb', 6: 'pb',
+                 2: 'pc', 9: 'pc', 10: 'pc',
+                 5: 'pd' },
+        rackRows: 'pyr',
+        blurb: 'nested rows with an apex below — a look-test'
       },
     };
     const arrName = new URLSearchParams(location.search).get('arr');
@@ -456,17 +481,43 @@
         RAIL.solo = { y: 0.38, xs: [[], [0.5]] };
         HOLES.find(h => h.v === 0).rail = 'solo';
       }
-      /* the rack rows (Roger 2026-12-21): three regimented rows of
-         three — B nested half a step right of A like a snooker rack,
-         flat (no head-stagger) and compressed so faces near-touch.
-         Look-test only; aspect ratios not yet vetted */
-      if (arr.rackRows) {
+      /* the rack family (Roger 2026-12-21): flat (no head-stagger)
+         rows — 'rack' compressed and offset like racked balls;
+         'wide' spread to the margins with deeper row separation;
+         'pyr' nested pairs in the gaps, single apex below.
+         Look-tests only; aspect ratios not yet vetted */
+      if (arr.rackRows === 'rack') {
         RAIL.ra = { y: 0.16, flat: true,
                     xs: [[], [], [], [0.36, 0.50, 0.64]] };
         RAIL.rb = { y: 0.30, flat: true,
                     xs: [[], [], [], [0.43, 0.57, 0.71]] };
         RAIL.rc = { y: 0.44, flat: true,
                     xs: [[], [], [], [0.36, 0.50, 0.64]] };
+      } else if (arr.rackRows === 'wide') {
+        RAIL.wa = { y: 0.12, flat: true,
+                    xs: [[], [], [], [0.28, 0.50, 0.72]] };
+        RAIL.wb = { y: 0.30, flat: true,
+                    xs: [[], [], [], [0.39, 0.61, 0.83]] };
+        RAIL.wc = { y: 0.48, flat: true,
+                    xs: [[], [], [], [0.28, 0.50, 0.72]] };
+      } else if (arr.rackRows === 'pyr') {
+        RAIL.pa = { y: 0.12, flat: true,
+                    xs: [[], [], [], [0.28, 0.50, 0.72]] };
+        RAIL.pb = { y: 0.25, flat: true,
+                    xs: [[], [0.5], [0.39, 0.61]] };
+        RAIL.pc = { y: 0.40, flat: true,
+                    xs: [[], [], [], [0.28, 0.50, 0.72]] };
+        RAIL.pd = { y: 0.54, flat: true,
+                    xs: [[], [0.5]] };
+      } else if (arr.rackRows === 'seven') {
+        /* two rows of two, one of three (Roger 2026-12-21): pairs
+           nested in the gaps of the row of three, deep separation */
+        RAIL.sa = { y: 0.13, flat: true,
+                    xs: [[], [0.5], [0.41, 0.59]] };
+        RAIL.sb = { y: 0.31, flat: true,
+                    xs: [[], [0.5], [0.35, 0.65]] };
+        RAIL.sc = { y: 0.49, flat: true,
+                    xs: [[], [], [], [0.26, 0.50, 0.74]] };
       }
     }
     const TWINKLE_SECS = 0.7;    // glint on a correct-home sink

@@ -163,3 +163,22 @@
 - Adaptive: decision-time noise; the three-sitting experiment read
   well (fluent/clumsy/hesitant distinguishable, B-vs-C genuinely
   ambiguous — error intent isn't in the transcript yet).
+
+## 2026-12-22 follow-up — corridor findings (parked, not solved)
+
+- World width is NOT 375 design-px everywhere: K_MAX=1.8 caps the
+  scale, so iPhone 8 → 375, iPad Air portrait → ~455, desktop
+  landscape → wider still. Corridors grow with world width — Roger's
+  three-device screenshots showed real variance.
+- latt middle row (lb): faces at 0.22/0.50/0.78 → 105 design-px apart
+  on 375. Refusal ring = 61.5·faceScale + 26. At face=60 the rings
+  OVERLAP ~21px — no straight-through slot exists; the ball only
+  passes diagonally (~35px vertical air needed at the midpoint).
+  "Just scrapes" is literally a squeeze, not a gate.
+- Options tabled: true slot via wider xs (0.14/0.50/0.86 → ~9px at
+  60%); wider squeeze via more row separation; or 2-face middle row.
+  A parameterised "corridor in ball-widths" rule could derive xs at
+  layOut time so all devices get the same ball-width gate — parked.
+- Frame loop armoured + flight recorder added (error → transcript +
+  localStorage uw-lab-lasterr); NaN-positioned holes skipped/parked.
+  Vanished-faces cause still unproven — awaiting recurrence.

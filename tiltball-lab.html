@@ -714,7 +714,10 @@
         let row = hs.filter(h => rowOf(h) === name);
         if (LAYOUT !== 'classic') row = row.sort((a, b) => a.v - b.v);
         row.forEach((h, i) => {
-          const fx = r.xs[row.length][i], fy = r.y;
+          /* a row fuller than its xs list once could have thrown
+             mid-layOut — spread extras evenly instead of dying */
+          const xs = r.xs[row.length];
+          const fx = xs ? xs[i] : (i + 1) / (row.length + 1), fy = r.y;
           /* the stagger: alternate heads rise and sink; the same phase
              every row so stacked rows move together, amplitude trimmed
              by the headroom each row actually has */
@@ -734,6 +737,14 @@
           h.fx = fx; h.fy = fy;
         });
       }
+      /* a live hole with no position must never blank the table
+         (2026-12-21) — park strays on a fallback row, leave a note */
+      const lost = hs.filter(h => !isFinite(h.fx) || !isFinite(h.fy));
+      lost.forEach((h, i) => {
+        h.fx = (i + 1) / (lost.length + 1); h.fy = 0.1; h.offY = 0;
+      });
+      if (lost.length) logEvt({ type: 'error',
+        msg: 'holes without positions: ' + lost.map(h => h.v).join(',') });
     }
     /* a hole that changed rows slides there, eased */
     function holeAt(h, now) {

@@ -1622,6 +1622,9 @@
           : Math.min((now - h.born) / (HOLE_FADE * 1000), 1);
         ctx.globalAlpha = appear * (h.shut ? 0.18 : 1);
         const hx = holeX(h), hy = holeY(h);
+        /* a hole with no position must not blank the table — draw the
+           rest (one NaN arc once killed every face, 2026-12-21) */
+        if (!isFinite(hx) || !isFinite(hy)) continue;
         /* new arrivals — a soft neutral halo that holds until the
            hole takes its first ball: wordless "this one is new",
            cool slate-blue so it never reads as refusal amber */
@@ -2021,9 +2024,25 @@
     function frame(now) {
       const dt = Math.min((now - lastT) / 1000, 0.05);
       lastT = now;
-      step(dt);
-      draw(now);
-      if (window.Anim && Anim.mclock) Anim.mclock(ctx);
+      try {
+        step(dt);
+        draw(now);
+        if (window.Anim && Anim.mclock) Anim.mclock(ctx);
+      } catch (err) {
+        /* flight recorder (2026-12-22): a bad frame once blanked the
+           whole board and killed the loop — now the error is captured
+           for the transcript reader and the loop survives a transient */
+        try {
+          localStorage.setItem('uw-lab-lasterr',
+            JSON.stringify({ at: Math.round(now), msg: String(err),
+              stack: err && err.stack }));
+        } catch (_) {}
+        /* log each distinct message once — a persistent fault would
+           otherwise fill the transcript at frame rate */
+        const m = String(err);
+        if (m !== frame.lastErr) { frame.lastErr = m;
+          logEvt({ type: 'error', msg: m }); }
+      }
       requestAnimationFrame(frame);
     }
     layOut();

@@ -276,7 +276,8 @@
     const HEAD_STAG = FACE_R * 0.7;  /* Roger 2026-11-23: heads stagger
        vertically within a row so neighbouring faces don't overlap —
        the mouth moves with its head, so the aim stays honest */
-    const CAPTURE_IN = 14;    // ball centre must come this far inside the rim
+    /* CAPTURE_IN retired (2026-12-22): the whole face claims, the
+       mouth no longer needs a margin of its own */
     /* HOLE_PUSH retired with the bounce — clings, not ejections */
     const HOLE_FLASH = 0.6;   // s of rim flash on refusal
     const SINK_SECS = 0.55;   // right-hole sink animation
@@ -289,7 +290,9 @@
     const RACK_R = 19;        // waiting-ball radius
     const RACK_GAP = 8;       // spacing between waiting balls
     const RACK_H = 108;       // design-px reserved at the bottom for the rack
-    const LAUNCH_SECS = 0.32; // rack → table slide
+    const LAUNCH_SECS = 0.9;  /* rack → table slide (Roger 2026-12-22:
+        0.32 read "very energetic" — this is a gentle roll across,
+        noticed as available and catchable on landing, not a zip) */
     const LAUNCH_GAP = 300;   // ms after a sink before the next ball feeds
     const CLEAN_FRAC = 0.6;   /* share of balls homed first-try that
         advances the stage — every dealt ball has a true home, so the
@@ -1445,15 +1448,20 @@
         ball.y = Math.max(BALL_R, Math.min(playH() - BALL_R, want.y));
         ball.vx = ball.vy = 0;
         for (const h of activeHoles()) {
-          if (h.shut || holeFits(h, ballNum)) continue;
+          if (h.shut) continue;
           const cfy = holeY(h) - FACE_R * 0.35;
           const cdx = ball.x - holeX(h), cdy = ball.y - cfy;
           const cd = Math.hypot(cdx, cdy);
           if (cd < FACE_R + BALL_R) {
-            if (!clingImmune.has(h)) {
+            if (holeFits(h, ballNum)) {
+              /* fed by hand — a fitting face takes the ball from the
+                 fingers too and the mouth claims it (Roger 2026-12-22) */
+              sink = { hole: h, k: 0 };
+              h.gulpT = now;
+            } else if (!clingImmune.has(h)) {
               clingTo(h, cd, cdx, cdy, cfy, now);
-              td.release();   /* the face takes it — grab broken */
             }
+            td.release();   /* the face takes it — grab broken */
             break;
           }
           clingImmune.delete(h);
@@ -1586,16 +1594,17 @@
             }
           }
           if (h.shut) continue;
-          const dx = ball.x - holeX(h), dy = ball.y - holeY(h);
-          const d = Math.hypot(dx, dy);
           const fits = holeFits(h, ballNum);
-          /* Roger 2026-12-21: a hole that doesn't fit refuses with its
-             WHOLE FACE — contact at edges, no buffer, measured from the
-             FACE'S centre (fcy sits 0.35·faceR above the mouth) */
+          /* one measurement, two answers (Roger 2026-12-22): contact
+             is read from the FACE'S centre (fcy sits 0.35·faceR above
+             the mouth), edges only, no buffer — a face that doesn't
+             fit refuses; a face that fits CLAIMS wherever it is
+             touched. The sink's pull slides the catch to the mouth;
+             a deeper fit declined is "better declined", never a wrong */
+          const fcy = holeY(h) - FACE_R * 0.35;
+          const fdx = ball.x - holeX(h), fdy = ball.y - fcy;
+          const fd = Math.hypot(fdx, fdy);
           if (!fits) {
-            const fcy = holeY(h) - FACE_R * 0.35;
-            const fdx = ball.x - holeX(h), fdy = ball.y - fcy;
-            const fd = Math.hypot(fdx, fdy);
             if (fd < FACE_R + BALL_R) {
               /* one offence counts once — a ball still in the zone is
                  the same offence, not a new one */
@@ -1603,12 +1612,7 @@
             } else clingImmune.delete(h);
             continue;
           }
-          /* the mouth is an ellipse — inside iff the normalised
-             distance clears the rim, minus the capture margin */
-          const capF = 1 - CAPTURE_IN / HOLE_R;
-          const q = (dx * dx) / (HOLE_R * HOLE_R) +
-                    (dy * dy) / (MOUTH_RY * MOUTH_RY);
-          if (q < capF * capF) {
+          if (fd < FACE_R + BALL_R) {
             /* the one honest rule: the hole takes the ball iff the
                number divides. Any fitting hole accepts — "best fit"
                was an invented ranking, retired 2026-10-28 */
@@ -1761,10 +1765,18 @@
         };
         if (clothFrom) paintFace(clothFrom, 1);
         paintFace(cloth, clothFrom ? morphX : 1);
+        /* the refusal belongs to the FACE (Roger 2026-12-22): the amber
+           once painted only the mouth, but the offence is contact with
+           the whole head — an amber veil over the cloth and an amber
+           rim say whose space was invaded; the gullet keeps its dark */
+        if (flashing) {
+          ctx.fillStyle = 'rgba(224,165,58,0.55)';
+          ctx.beginPath(); ctx.arc(hx, fcy, faceR, 0, Math.PI * 2); ctx.fill();
+        }
         /* face rim from the palette's edge colour — what lets white
            rod-1 read on pale ground; uniform for every face */
-        ctx.strokeStyle = cloth.edge;
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = flashing ? '#e0a53a' : cloth.edge;
+        ctx.lineWidth = flashing ? 4 : 3;
         ctx.beginPath(); ctx.arc(hx, fcy, faceR - 2, 0, Math.PI * 2); ctx.stroke();
         /* the eyes — the snake's own, blank dark on every cloth
            (Roger 2026-11-23: no whites, no border; 2026-12-21: the
@@ -1775,24 +1787,21 @@
           ctx.fillStyle = '#14100a';
           ctx.beginPath(); ctx.arc(ex, ey, 11 * FACE_SCALE, 0, Math.PI * 2); ctx.fill();
         }
-        /* the mouth is the hole — a dark ellipse, wide and low; a
-           refusal paints the whole mouth amber instead.
-           On a correct sink its height runs to a hairline and back */
-        ctx.fillStyle = flashing ? '#e0a53a'
-          : h.v === 0 ? '#141a14' : '#0a0d10';
+        /* the mouth is the hole — a dark ellipse, wide and low; the
+           refusal amber now lives on the face above, so the gullet
+           keeps its dark through a flash. On a correct sink its
+           height runs to a hairline and back */
+        ctx.fillStyle = h.v === 0 ? '#141a14' : '#0a0d10';
         ctx.beginPath();
         ctx.ellipse(hx, hy, mRX, mRY, 0, 0, Math.PI * 2);
         ctx.fill();
         /* a cup rim in the face's own edge colour so the gullet reads
-           on dark cloth (rod-7) — a rimmed opening, not a lip line;
-           skipped while the amber flash owns the mouth */
-        if (!flashing) {
-          ctx.strokeStyle = cloth.edge;
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.ellipse(hx, hy, mRX - 1, Math.max(1, mRY - 1), 0, 0, Math.PI * 2);
-          ctx.stroke();
-        }
+           on dark cloth (rod-7) — a rimmed opening, not a lip line */
+        ctx.strokeStyle = cloth.edge;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(hx, hy, mRX - 1, Math.max(1, mRY - 1), 0, 0, Math.PI * 2);
+        ctx.stroke();
         /* a soft halo inside the mouth — the numeral reads lit from
            within the gullet rather than painted on dark */
         const hg = ctx.createRadialGradient(hx, hy, 1, hx, hy, mRX);
@@ -1803,7 +1812,7 @@
         ctx.ellipse(hx, hy, mRX, mRY, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = Math.min(1, gs * 1.5);
-        ctx.fillStyle = flashing ? '#e0a53a' : '#cfd8e0';
+        ctx.fillStyle = '#cfd8e0';
         /* numeral is its own dial (Roger 2026-12-21): shrinks at half
            the face's rate so small heads keep a legible answer */
         const numS = 0.5 + 0.5 * FACE_SCALE;

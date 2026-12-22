@@ -42,6 +42,7 @@ window.TouchDrag = (function () {
       st.downT = performance.now();
       st.lastT = 0;
       st.vx = st.vy = 0;   /* the lead starts life empty-handed */
+      st.plx = st.ply = undefined; st.plift = 0;   /* livePos anchors */
       if (opts.onGrab) opts.onGrab(p.x, p.y);
     }
     function move(evt) {
@@ -90,16 +91,34 @@ window.TouchDrag = (function () {
       const lx = st.sx + st.vx * leadS, ly = st.sy + st.vy * leadS;
       /* the lift engages only as the finger TRAVELS (Roger 2026-12-18):
          a mere tap must not hop the object — the rise is earned by
-         movement, fading in over the first tapMove of travel */
+         movement, fading in over the first liftRamp of travel
+         (liftRamp defaults to tapMove; tiltball spreads it wider so
+         the hop can't jerk the ball up into a face, 2026-12-22) */
       const dist = Math.hypot(st.sx - st.grabX, st.sy - st.grabY);
-      const liftFrac = Math.max(0, Math.min(1, (dist - tapMove) / tapMove));
+      const ramp = opts.liftRamp !== undefined ? opts.liftRamp : tapMove;
+      const liftFrac = Math.max(0, Math.min(1, (dist - tapMove) / ramp));
       const lift = opts.objectDiameter() * liftShare * liftFrac;
-      /* the lift and the mirror measure from the smoothed finger as
-         before; only the aim is led */
-      st.want = {
-        x: st.objX + (lx - st.grabX),
-        y: st.objY + (ly - st.grabY) - lift
-      };
+      if (opts.livePos) {
+        /* self-anchoring carry (tiltball 2026-12-22): the object moves
+           by the finger's per-frame delta and the lift's delta, never
+           snapped to the grab-time anchor — a touch that lands while
+           the object can't be held (mid-flight, clung, sinking) no
+           longer teleports it the frame the hand becomes able */
+        const o = opts.getPos();
+        st.want = {
+          x: o.x + (lx - (st.plx === undefined ? lx : st.plx)),
+          y: o.y + (ly - (st.ply === undefined ? ly : st.ply))
+               - (lift - st.plift)
+        };
+        st.plx = lx; st.ply = ly; st.plift = lift;
+      } else {
+        /* the lift and the mirror measure from the smoothed finger as
+           before; only the aim is led */
+        st.want = {
+          x: st.objX + (lx - st.grabX),
+          y: st.objY + (ly - st.grabY) - lift
+        };
+      }
       return { x: st.want.x, y: st.want.y, dtMs: dtMs };
     }
     /* the doughnut, riding with the carried object where it is being

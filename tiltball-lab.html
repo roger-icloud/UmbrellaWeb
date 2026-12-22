@@ -1307,6 +1307,13 @@
       toBoard: (cx, cy) => ({ x: cx / K, y: cy / K }),
       tapMove: TAP_MOVE,
       tapMs: TAP_MS,
+      /* Roger 2026-12-22: the drag's opening hop jerked the ball — a
+         full-diameter lift inside ~20px of travel, plus a stale grab
+         anchor snapping it when a touch landed mid-flight/cling.
+         livePos self-anchors (the ball moves by finger delta only);
+         the wider ramp spreads the rise over ~70px of travel */
+      livePos: true,
+      liftRamp: TAP_MOVE * 4,
       onTap: (x, y) => handleTap(x, y, performance.now())
       /* no onGrab: a clung ball can't be picked up at all (Roger
          2026-12-21 — no finger rescue; the face owns it till it lets
@@ -1911,33 +1918,34 @@
       }
       const dx = x - roll.x, dy = y - roll.y, d = Math.hypot(dx, dy);
       roll.x = x; roll.y = y;
+      /* the presenting ease — "kindly theatre" (Roger 2026-12-18 /
+         12-22): spot and up are blended toward the viewer and
+         re-squared; gentle (e small), never a snap. Real balls don't
+         self-orient, but ours is a creature and creatures present
+         themselves. */
+      const present = e => {
+        roll.spot = [
+          roll.spot[0] + (0 - roll.spot[0]) * e,
+          roll.spot[1] + (0 - roll.spot[1]) * e,
+          roll.spot[2] + (1 - roll.spot[2]) * e
+        ];
+        const ls2 = Math.hypot(...roll.spot) || 1;
+        roll.spot = roll.spot.map(q => q / ls2);
+        roll.up = [
+          roll.up[0] + (0 - roll.up[0]) * e,
+          roll.up[1] + (-1 - roll.up[1]) * e,
+          roll.up[2] + (0 - roll.up[2]) * e
+        ];
+        /* keep up square to spot */
+        const dt2 = roll.up[0] * roll.spot[0] + roll.up[1] * roll.spot[1] + roll.up[2] * roll.spot[2];
+        const uu = roll.up.map((q, i) => q - dt2 * roll.spot[i]);
+        const lu2 = Math.hypot(...uu) || 1;
+        roll.up = uu.map(q => q / lu2);
+      };
       if (d < 1e-3) {
-        /* the presenting rest (Roger 2026-12-18, chosen over shadow
-           and extra print): a ball left truly alone for a moment
-           quietly settles a number round to face the viewer — no
-           extra numerals anywhere, the paint just comes home. Not
-           honest physics, kindly theatre: real balls don't self-orient,
-           but ours is a creature and creatures present themselves. */
-        if (restT && performance.now() - restT > 600) {
-          const e = 0.045;   // gentle — a settle, never a snap
-          roll.spot = [
-            roll.spot[0] + (0 - roll.spot[0]) * e,
-            roll.spot[1] + (0 - roll.spot[1]) * e,
-            roll.spot[2] + (1 - roll.spot[2]) * e
-          ];
-          const ls2 = Math.hypot(...roll.spot) || 1;
-          roll.spot = roll.spot.map(q => q / ls2);
-          roll.up = [
-            roll.up[0] + (0 - roll.up[0]) * e,
-            roll.up[1] + (-1 - roll.up[1]) * e,
-            roll.up[2] + (0 - roll.up[2]) * e
-          ];
-          /* keep up square to spot */
-          const dt2 = roll.up[0] * roll.spot[0] + roll.up[1] * roll.spot[1] + roll.up[2] * roll.spot[2];
-          const uu = roll.up.map((q, i) => q - dt2 * roll.spot[i]);
-          const lu2 = Math.hypot(...uu) || 1;
-          roll.up = uu.map(q => q / lu2);
-        }
+        /* the presenting rest: a ball left truly alone for a moment
+           quietly settles a number round to face the viewer */
+        if (restT && performance.now() - restT > 350) present(0.045);
         return;
       }
       if (d > BALL_R * 3) return;   // a jump, not a roll
@@ -1951,6 +1959,10 @@
       const dot = up[0] * roll.spot[0] + up[1] * roll.spot[1] + up[2] * roll.spot[2];
       const u = up.map((q, i) => q - dot * roll.spot[i]), lu = Math.hypot(...u);
       roll.up = u.map(q => q / lu);
+      /* coast-down present (Roger 2026-12-22): as the roll dies the
+         number is already easing home — a gentle halt arrives with
+         the number face-out, not left showing a blank cheek */
+      if (d < 1.2) present(0.05);
     }
     /* the 6/9 discriminator test: a numeral needs its base marked iff
        rotating it 180° yields a DIFFERENT valid reading — 6↔9, 16↔91,

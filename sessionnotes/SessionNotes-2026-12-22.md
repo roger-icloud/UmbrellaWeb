@@ -1,0 +1,51 @@
+# Session notes — 2026-12-22
+
+## Implemented (all live on mix-demo / tunnel)
+
+- **Whole-face capture (grammar 3, Roger's choice)**: a fitting face
+  claims the ball on ANY face contact, not just the mouth — the
+  sink's pull slides the catch to the gullet. One measurement
+  (face centre, edges, no buffer), two answers: wrong fit clings,
+  right fit claims. CAPTURE_IN retired. A multi-home ball caught by a
+  shallow fit is a valid home — "better declined", never a wrong;
+  deeper options are offered as nearer, no extra incentive yet.
+- **Fed by hand**: a carried ball meeting a fitting face is taken
+  from the fingers and eaten — the take-the-ball rule runs both ways.
+  Feeding a face by hand is now a real gesture.
+- **Refusal amber moves to the FACE**: veil over the cloth + amber
+  rim; the gullet keeps its dark. The offence is contact with the
+  head's space, so the head owns the flash.
+- **Gentler spawn**: LAUNCH_SECS 0.32→0.9 — the rack-pick entrance
+  was a cross-table zip; now a gentle roll, noticed and catchable on
+  landing. (Mid-flight interception by finger remains unbuilt — a
+  possible follow-up if catching on the wing is wanted.)
+- **Vanished-faces armour** (cause still unproven): frame loop
+  try/catch + flight recorder (error → transcript event once per
+  distinct message + localStorage 'uw-lab-lasterr'); a NaN-positioned
+  hole is skipped, not fatal; layOut can't die — over-full rows
+  spread evenly, strays parked on a fallback row and logged.
+
+## Parked
+
+- **Corridor question**: geometry findings logged in the 12-21 file
+  (K_MAX=1.8 → world is 375 design-px only on narrow phones; iPad
+  ~455, desktop wider — corridors DO vary). Options tabled; Roger is
+  resigned to it being a longer thread, not a quick fix.
+- **Obstacle walls** (Roger's knob): if sizing/distributing can't
+  open fair gaps, walls/obstacles could fill dead side-space and
+  discourage shortcuts. Idea logged, nothing built.
+- **Velocity-tax review**: Roger — "double penalty whammy, leave on
+  the shelf for now." The cling's time cost and the SLOP_TAX speed
+  bleed BOTH remain live; deferred deliberately.
+- **Welcoming glow** (fitting face hints as a fitting ball nears):
+  "keep it simple" — not now.
+
+## Device access settled
+
+- **anynumberoftimes.com/lab** — permanent redirect stub on main
+  (public site) → today's tunnel URL; forwards all params. Update
+  TARGET each morning after restarting the tunnel. Bookmark once per
+  device; ~10min Cloudflare lag per retarget.
+- QR codes via python3 -m segno; iPad lacks QR camera scan — Control
+  Center Code Scanner or Universal Control paste work; DuckDuckGo is
+  the iPad's browser and lab runs fine in it.

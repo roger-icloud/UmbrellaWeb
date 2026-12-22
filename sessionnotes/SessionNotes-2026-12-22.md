@@ -49,3 +49,18 @@
 - QR codes via python3 -m segno; iPad lacks QR camera scan — Control
   Center Code Scanner or Universal Control paste work; DuckDuckGo is
   the iPad's browser and lab runs fine in it.
+
+## Later additions (same day)
+
+- **Ball readability at rest**: the presenting ease now runs during
+  the coast-down (d < 1.2px/frame) — a gentle roll arrives at rest
+  face-out. Parked wait 600→350ms. Spawn itself already presents
+  face-first (flight holds the number to the viewer).
+- **Drag jerk fixed — two sources**: (a) the lift rose a full diameter
+  in ~20px of finger travel — a short drag hopped the ball up into
+  faces for undeserved clings; new `liftRamp` opt (tiltball = 4×
+  tapMove). (b) stale grab anchor: a touch landing mid-flight/cling
+  teleported the ball when it became holdable; `livePos` mode moves
+  it by per-frame finger delta instead. touchdrag.js stays
+  backward-compatible — snake-puzzle gets neither change.
+- **Obstacle walls** logged above as the corridor-thread knob.

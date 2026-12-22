@@ -64,3 +64,20 @@
   it by per-frame finger delta instead. touchdrag.js stays
   backward-compatible — snake-puzzle gets neither change.
 - **Obstacle walls** logged above as the corridor-thread knob.
+
+## Evening design talk (unbuilt)
+
+- **Roger's verdict**: likes the lattice, the faces, the gameplay and
+  the "mild rebukes" — the game may outrank tilt-snake for players,
+  though milking it for subtle measurement may be harder (esp. if
+  hole values ever morph).
+- **face= dial as single adaptation lever** — promising at first
+  sight; wants a proper chat + detailed plan before committing.
+- **Animated reward for the BEST hole** (Roger's idea): a correctly
+  swallowed ball should earn a more animated response — lip-lick,
+  blink, eye-roll — *varied*, so the child anticipates which one
+  comes. Fits the animation grammar's feedback register and the
+  "honest reward" rule (the face itself reacts; no coins/confetti).
+  Rarity keeps it wanted — like the deepest-choice chime, perhaps
+  not every sink. Candidate workflow: build the reaction vocabulary
+  in face-lab first, judge as stills/auditions, port on approval.

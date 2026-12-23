@@ -157,3 +157,25 @@ rendering (border + asleep rail). Full handover eyeball: on Roger.
   to catch POSTs) — Cmd+A/C/V into the cloud session, as before.
 - Cloud session: clone repo, work on main (== mix-demo now); durable
   context lives in AGENTS.md + sessionnotes/ + THREADS.md as always.
+
+## Late evening — iPad tilt root cause (cloud session)
+
+- Roger's iPad screenshot showed `motion:y ask:y grant:- events:0` on a
+  fresh tunnel origin. Not a cached denial this time: the ball pages were
+  still listening to `devicemotion` / `DeviceMotionEvent`, while the lean
+  angles arrive as `beta`/`gamma` on `deviceorientation` — the exact
+  zeros lesson of 2026-12-12 had not been ported into Tilt Ball.
+- Fixed in both `tiltball-lab.html` and `tilt-ball.html`: permission now
+  asks `DeviceOrientationEvent.requestPermission`; steering reads
+  `deviceorientation`; TILT_DEAD/FULL_TILT are degrees (4/25, matching
+  the snake). The main game's tap-override threshold became 9° (the old
+  1.5 m/s² equivalent). Scripted spec-shaped events verified the chain:
+  lean values reach `smX/smY`, heading follows, and the ball velocity
+  goes right/down for positive gamma/beta.
+- Separate curtain fault found the same evening: the trycloudflare
+  exemption compared `slice(-17)` with `.trycloudflare.com`, which is 18
+  characters — fresh tunnel hosts were never exempt. Fixed; keyed URLs
+  still belt-and-braces while any already-running server is stale.
+- Roger is evaluating on an iPad, not an iPhone 8. Editing URL query
+  strings there is hard; hand him one complete URL with parameters
+  already attached.

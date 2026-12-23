@@ -184,14 +184,14 @@
        capped by TURN_RATE, and speed scales with tilt magnitude.
        A tap on a hole sends the ball there itself (autopilot); any
        manual steering retakes control. */
-    const SMOOTHING = 0.18;   // low-pass on gravity input (0=none … 1=frozen)
+    const SMOOTHING = 0.18;   // low-pass on lean input (0=none … 1=frozen)
     const BALL_SPEED = 200;   // design-px/s at full drive (was 150 — felt sluggish, Roger 2026-10-28)
     const SPEED_STAGE = 0.07; // +7% per stage — the table livelens as the player proves themselves
     const SPEED_CAP = 1.5;    // ceiling on the stage multiplier
     const TURN_RATE = 5.0;    // rad/s hard cap on heading change
     const TURN_RESPOND = 6;   // /s proportional approach to target heading
-    const TILT_DEAD = 0.4;    // gravity magnitude below which heading holds
-    const FULL_TILT = 3.5;    // gravity magnitude giving full speed
+    const TILT_DEAD = 4;      // degrees of lean below which heading holds
+    const FULL_TILT = 25;     // degrees of lean giving full speed
     const IDLE_DRIVE = 0.05;  // fraction of speed while level / holding —
         // Roger 2026-12-16: at 0.15 the resting ball wandered and bounced
         // off the cushions perpetually, reading as urgency if not
@@ -202,8 +202,9 @@
        ball orbiting just outside the capture radius: turn radius at
        cruising speed exceeds HOLE_R - CAPTURE_IN, a limit cycle.
        Slowing into the hole reads as "rolling in", billiards-style */
-    const MANUAL_TILT = 1.5;  /* gravity change since the tap that retakes
-        control — the tilt-snake rule: only a real lean overrides */
+    const MANUAL_TILT = 9;    /* degrees of lean since the tap that retakes
+        control — the tilt-snake rule: only a real lean overrides
+        (9° matches the old 1.5 m/s² gravity-change threshold) */
     const TAP_MS = 260;       // a down-up this quick is a tap, not a steer
     const TAP_MOVE = 14;      // design-px of travel that makes it a drag
     const TAP_SNAP = 1.8;     // hole-tap forgiveness (× HOLE_R)
@@ -473,7 +474,7 @@
     let pendingPick = -1;      // rack index chosen during the feed gap
     let auto = null;           // {x,y,hole} tapped destination
     let queuedAuto = null;     // destination tapped while a ball is in flight
-    let tiltBase = null;       // gravity snapshot when the tap landed
+    let tiltBase = null;       // lean snapshot when the tap landed
     let cleanSinks = 0;        // balls homed first-try this round
     let dealtCount = 0;        // rack size this round
     let roundInterlude = null; // {t0, secs, adv} during the table-rest
@@ -900,7 +901,7 @@
       pendingPick = -1;
       launchAt = now + 700;   // let the rack fade in before the feed
     }
-    let smX = 0, smY = 0;            // smoothed gravity
+    let smX = 0, smY = 0;            // smoothed lean, degrees
     let tiltOn = false;
     let touch = null;                // {x,y} while dragging
     let heading = -Math.PI / 2;      // direction of travel
@@ -930,8 +931,8 @@
     const whyEl = document.getElementById('why');
 
     function motionNeedsPermission() {
-      return typeof DeviceMotionEvent !== 'undefined'
-        && typeof DeviceMotionEvent.requestPermission === 'function';
+      return typeof DeviceOrientationEvent !== 'undefined'
+        && typeof DeviceOrientationEvent.requestPermission === 'function';
     }
 
     document.getElementById('go').addEventListener('click', async () => {
@@ -946,7 +947,7 @@
            inside it silently; granted or not, the game begins, and touch
            carries any slack */
         if (motionNeedsPermission() && wantTilt) {
-          const res = await DeviceMotionEvent.requestPermission().catch(() => 'denied');
+          const res = await DeviceOrientationEvent.requestPermission().catch(() => 'denied');
           if (window._motionGrant) _motionGrant(res);
         }
         overlay.classList.add('hidden');
@@ -984,11 +985,14 @@
       location.href = 'index.html';
     });
 
-    window.addEventListener('devicemotion', (e) => {
-      const g = e.accelerationIncludingGravity;
-      if (!g || g.x === null) return;
-      const gx = AXIS_FLIP ? -g.x : g.x;
-      const gy = AXIS_FLIP ? -g.y : g.y;
+    /* beta/gamma are the lean angles and live on deviceorientation —
+       devicemotion carries acceleration instead (the zeros bug,
+       2026-12-12). gamma leans right/left, beta forward/back; screen
+       coordinates take positive y downhill. */
+    window.addEventListener('deviceorientation', (e) => {
+      if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
+      const gx = AXIS_FLIP ? -e.gamma : e.gamma;
+      const gy = AXIS_FLIP ? -e.beta : e.beta;
       smX += (gx - smX) * SMOOTHING;
       smY += (gy - smY) * SMOOTHING;
     });
@@ -1142,11 +1146,11 @@
           }
         }
         if (target === null && tiltOn) {
-          // portrait assumption: gravity.x → screen right, gravity.y →
-          // up-screen, so tilt top-of-device away → roll down ⇒ use -y
+          // portrait assumption: gamma leans screen-right, beta leans
+          // down-screen — the same sign convention the tilt snake uses
           const mag = Math.hypot(smX, smY);
           if (mag > TILT_DEAD) {
-            target = Math.atan2(-smY, smX);
+            target = Math.atan2(smY, smX);
             drive = Math.max(IDLE_DRIVE, Math.min(mag / FULL_TILT, 1));
           }
         }
@@ -1689,13 +1693,13 @@
           'font:10px/1.2 system-ui;color:#888;z-index:99;pointer-events:none';
         let n = 0, grant = '-';
         function show() {
-          const d = typeof DeviceMotionEvent !== 'undefined';
-          const p = d && typeof DeviceMotionEvent.requestPermission === 'function';
+          const d = typeof DeviceOrientationEvent !== 'undefined';
+          const p = d && typeof DeviceOrientationEvent.requestPermission === 'function';
           el.textContent = 'motion:' + (d ? 'y' : 'n') + ' ask:' +
             (p ? 'y' : 'n') + ' grant:' + grant + ' events:' + n;
         }
         window._motionGrant = r => { grant = r; show(); };
-        window.addEventListener('devicemotion',
+        window.addEventListener('deviceorientation',
           () => { n++; if (n < 8 || !(n % 60)) show(); });
         show();
       })();

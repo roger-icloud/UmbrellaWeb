@@ -490,6 +490,18 @@
       STAGES.push({ holes: arr.holes.slice() });
       const rr = arr.rails || {};
       for (const h of HOLES) if (rr[h.v]) h.rail = rr[h.v];
+      /* a layout override: rail spreads for the arrangement (Roger
+         2026-12-23 — the symmetric seven spreads full-width so the
+         ball, 52 design-px across, threads faces shrunk to face=40) */
+      if (arr.layout) {
+        for (const row of ['near', 'mid', 'far']) {
+          if (!arr.layout[row]) continue;
+          const xs = [[]];
+          for (let n = 1; n <= arr.layout[row].length; n++)
+            xs.push(arr.layout[row].slice(0, n));
+          RAIL[row].xs = xs.concat(RAIL[row].xs.slice(xs.length));
+        }
+      }
       /* the question mark stands alone (Roger 2026-12-19): not a bin at
          the rail's end but a place of its own, centre-table, away from
          the crowd — somewhere a ball is deliberately CARRIED to */
@@ -528,12 +540,12 @@
       } else if (arr.rackRows === 'seven') {
         /* two rows of two, one of three (Roger 2026-12-21): pairs
            nested in the gaps of the row of three, deep separation */
-        RAIL.sa = { y: 0.13, flat: true,
-                    xs: [[], [0.5], [0.41, 0.59]] };
+        RAIL.sa = { y: 0.08, flat: true,
+                    xs: [[], [0.5], [0.28, 0.72]] };
         RAIL.sb = { y: 0.31, flat: true,
-                    xs: [[], [0.5], [0.35, 0.65]] };
-        RAIL.sc = { y: 0.49, flat: true,
-                    xs: [[], [], [], [0.26, 0.50, 0.74]] };
+                    xs: [[], [0.5], [0.32, 0.68]] };
+        RAIL.sc = { y: 0.51, flat: true,
+                    xs: [[], [], [], [0.12, 0.50, 0.88]] };
       } else if (arr.rackRows === 'lattice') {
         /* Roger's lattice 2026-12-21: 2-3-2 flat rows, no rack offsets,
            easy and deep tables mixed rather than depth-graded */
@@ -748,6 +760,10 @@
       });
       if (lost.length) logEvt({ type: 'error',
         msg: 'holes without positions: ' + lost.map(h => h.v).join(',') });
+      if (LAB.arr && hs.length && !layOut._logged) {
+        layOut._logged = true;
+        logEvt({ type: 'layout', holes: hs.map(h => h.v + '@' + (h.fx || 0).toFixed(2) + ',' + (h.fy || 0).toFixed(2) + ' r:' + h.rail) });
+      }
     }
     /* a hole that changed rows slides there, eased */
     function holeAt(h, now) {

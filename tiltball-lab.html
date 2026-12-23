@@ -1301,19 +1301,23 @@
       catch (e) { tiltOn = true; }
     }
 
-    /* the permission ask rides any touch, once, until iOS answers —
-       the auto-start path has no Start tap to carry it */
-    let motionResolved = false;
+    /* the permission ask rides the end of a touch, once, until iOS
+       answers — the auto-start path has no Start tap to carry it.
+       WebKit counts touchend/mousedown as activation, not touchstart */
+    let motionResolved = false, motionAsking = false;
     function motionAsk() {
-      if (motionResolved || !motionNeedsPermission()) return;
+      if (motionResolved || motionAsking || !motionNeedsPermission()) return;
       try {
         if (JSON.parse(localStorage.getItem('uw-settings') || '{}').tilt === false) return;
       } catch (e) { }
+      motionAsking = true;
       DeviceOrientationEvent.requestPermission()
         .then(r => { motionResolved = true; if (window._motionGrant) _motionGrant(r); })
-        .catch(() => { });
+        .catch(() => { })
+        .finally(() => { motionAsking = false; });
     }
-    addEventListener('touchstart', motionAsk, { passive: true });
+    addEventListener('touchend', motionAsk, { passive: true });
+    addEventListener('mousedown', motionAsk);
 
     /* the encore's landing: a quiet "another game?" — Yes resets the
        whole curriculum fresh (stage, racks, the earned-balls list) */
@@ -2158,7 +2162,8 @@
         }
         window._motionGrant = r => { grant = r; show(); };
         window.addEventListener('deviceorientation',
-          () => { n++; if (n < 8 || !(n % 60)) show(); });
+          (e) => { if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
+            n++; if (n < 8 || !(n % 60)) show(); });
         show();
       })();
     </script>

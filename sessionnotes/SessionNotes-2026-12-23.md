@@ -172,6 +172,15 @@ rendering (border + asleep rail). Full handover eyeball: on Roger.
   1.5 m/s² equivalent). Scripted spec-shaped events verified the chain:
   lean values reach `smX/smY`, heading follows, and the ball velocity
   goes right/down for positive gamma/beta.
+- The auto-starting lab had a second silent gate: it asked on
+  `touchstart`, but WebKit's transient activation counts `touchend`
+  (or mouse down), not `touchstart`; the request was rejected before any
+  dialog, leaving `grant:-`. It now asks on `touchend` and mouse down,
+  with a re-entrancy guard. `tilt-snake.html`'s retry listener moved to
+  `touchend` too (its pause-button ask had already proven the activation
+  difference). CDP touch input verified the request fires and the
+  diagnostic reaches `grant:granted`; the event counter only counts
+  events carrying finite beta/gamma.
 - Separate curtain fault found the same evening: the trycloudflare
   exemption compared `slice(-17)` with `.trycloudflare.com`, which is 18
   characters — fresh tunnel hosts were never exempt. Fixed; keyed URLs

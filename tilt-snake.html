@@ -1067,19 +1067,20 @@ if (uwSettings.joystick) {
     const needsTap = typeof DeviceOrientationEvent !== 'undefined' &&
         typeof DeviceOrientationEvent.requestPermission === 'function';
     if (needsTap && tiltEnabled) {
-        /* retry on every touch until the permission resolves — the ask
-           must ride inside a gesture, and not every touch qualifies
-           (home-screen web apps are fussier than Safari). A single-shot
+        /* retry on every completed touch until the permission resolves —
+           the ask must ride inside activation, and WebKit counts
+           touchend/mousedown rather than touchstart (canvas touches
+           never raised the dialog, Roger 2026-12-19). A single-shot
            listener left tilt permanently dead when its one try didn't */
         const ask = () => {
             if (tilt.permitted) {
-                window.removeEventListener('touchstart', ask);
+                window.removeEventListener('touchend', ask);
                 window.removeEventListener('mousedown', ask);
                 return;
             }
             enableTilt();
         };
-        window.addEventListener('touchstart', ask, { passive: true });
+        window.addEventListener('touchend', ask, { passive: true });
         window.addEventListener('mousedown', ask);
     } else {
         tilt.permitted = true;

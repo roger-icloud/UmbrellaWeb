@@ -1700,7 +1700,8 @@
         }
         window._motionGrant = r => { grant = r; show(); };
         window.addEventListener('deviceorientation',
-          () => { n++; if (n < 8 || !(n % 60)) show(); });
+          (e) => { if (!Number.isFinite(e.beta) || !Number.isFinite(e.gamma)) return;
+            n++; if (n < 8 || !(n % 60)) show(); });
         show();
       })();
     </script>

@@ -183,6 +183,12 @@ rendering (border + asleep rail). Full handover eyeball: on Roger.
   events carrying finite beta/gamma. The diagnostic now shows `asking`
   synchronously and the rejection name if WebKit refuses the gesture;
   pointerup/click are belt-and-braces listener paths.
+- Once Pages caught up, the stable audition address became the public
+  one: `https://anynumberoftimes.com/tiltball-lab.html?arr=seven&face=40&key=mika&v=tiltfix3`.
+  Prefer that over further quick tunnels: one origin, no curtain churn,
+  and any existing motion permission for the live site can carry over.
+  The visible nav stamp was also advanced to `2026-12-23b` and the three
+  tilt pages to `nav.js?v=49` after the repair series.
 - Separate curtain fault found the same evening: the trycloudflare
   exemption compared `slice(-17)` with `.trycloudflare.com`, which is 18
   characters — fresh tunnel hosts were never exempt. Fixed; keyed URLs

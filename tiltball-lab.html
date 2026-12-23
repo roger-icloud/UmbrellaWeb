@@ -1295,7 +1295,28 @@
     /* Roger 2026-12-23: a lab URL carrying arr= lands IN the arrangement —
        the Start gate is only for the unpicked game; tilt permission
        retries on every touch, so nothing is lost by skipping it */
-    if (LAB.arr) overlay.classList.add('hidden');
+    if (LAB.arr) {
+      overlay.classList.add('hidden');
+      try { tiltOn = JSON.parse(localStorage.getItem('uw-settings') || '{}').tilt !== false; }
+      catch (e) { tiltOn = true; }
+    }
+
+    /* the permission ask rides any touch, once, until iOS answers —
+       the auto-start path has no Start tap to carry it */
+    let motionResolved = false;
+    function motionAsk() {
+      if (motionResolved || !motionNeedsPermission()) return;
+      try {
+        if (JSON.parse(localStorage.getItem('uw-settings') || '{}').tilt === false) return;
+      } catch (e) { }
+      DeviceMotionEvent.requestPermission()
+        .then(r => { motionResolved = true; if (window._motionGrant) _motionGrant(r); })
+        .catch(() => { });
+      if (typeof DeviceOrientationEvent !== 'undefined' &&
+          typeof DeviceOrientationEvent.requestPermission === 'function')
+        DeviceOrientationEvent.requestPermission().catch(() => { });
+    }
+    addEventListener('touchstart', motionAsk, { passive: true });
 
     /* the encore's landing: a quiet "another game?" — Yes resets the
        whole curriculum fresh (stage, racks, the earned-balls list) */

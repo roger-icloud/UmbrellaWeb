@@ -45,7 +45,7 @@
   /* palette-aware chrome (2026-12-05): pages that include palette.js
      get light chips on the daylight scheme; unmigrated pages keep the
      dark set — one nav, two coats, same rule as the scenes */
-  const NAVSTAMP = '2026-12-20a';
+  const NAVSTAMP = '2026-12-23a';
   const lite = true;   /* the light coat always (Roger 2026-12-19) */
   const chip = lite ? 'rgba(255,255,255,.72)' : 'rgba(20, 28, 36, .65)';
   const chipEdge = lite ? '#8a97a1' : '#3a4a58';

@@ -53,7 +53,7 @@
          and unreachable once the tunnel stops, so the curtain has no
          stranger there either. Saves re-keying on small screens at
          every fresh tunnel URL (each is a new origin to localStorage) */
-      h.slice(-17) === '.trycloudflare.com' || h === 'trycloudflare.com';
+      h.slice(-18) === '.trycloudflare.com' || h === 'trycloudflare.com';
     if (local && !strict) return;
 
     /* hide the body the moment this file parses (before first paint),

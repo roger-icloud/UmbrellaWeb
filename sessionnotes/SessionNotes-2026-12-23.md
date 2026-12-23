@@ -180,7 +180,9 @@ rendering (border + asleep rail). Full handover eyeball: on Roger.
   `touchend` too (its pause-button ask had already proven the activation
   difference). CDP touch input verified the request fires and the
   diagnostic reaches `grant:granted`; the event counter only counts
-  events carrying finite beta/gamma.
+  events carrying finite beta/gamma. The diagnostic now shows `asking`
+  synchronously and the rejection name if WebKit refuses the gesture;
+  pointerup/click are belt-and-braces listener paths.
 - Separate curtain fault found the same evening: the trycloudflare
   exemption compared `slice(-17)` with `.trycloudflare.com`, which is 18
   characters — fresh tunnel hosts were never exempt. Fixed; keyed URLs

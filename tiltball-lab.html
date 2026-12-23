@@ -1311,13 +1311,18 @@
         if (JSON.parse(localStorage.getItem('uw-settings') || '{}').tilt === false) return;
       } catch (e) { }
       motionAsking = true;
+      if (window._motionGrant) _motionGrant('asking');
       DeviceOrientationEvent.requestPermission()
         .then(r => { motionResolved = true; if (window._motionGrant) _motionGrant(r); })
-        .catch(() => { })
+        .catch(err => {
+          if (window._motionGrant) _motionGrant(err && err.name ? err.name : 'error');
+        })
         .finally(() => { motionAsking = false; });
     }
     addEventListener('touchend', motionAsk, { passive: true });
     addEventListener('mousedown', motionAsk);
+    addEventListener('pointerup', motionAsk);
+    addEventListener('click', motionAsk);
 
     /* the encore's landing: a quiet "another game?" — Yes resets the
        whole curriculum fresh (stage, racks, the earned-balls list) */

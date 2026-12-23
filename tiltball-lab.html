@@ -1280,7 +1280,7 @@
         'opacity:.45;z-index:40;color:inherit;text-decoration:none';
       fc.addEventListener('click', e => {
         e.preventDefault();
-        const stops = [1, 0.9, 0.8, 0.7, 0.6, 0.5];
+        const stops = [1, 0.9, 0.8, 0.7, 0.6, 0.5, 0.4, 0.3];
         const i = stops.findIndex(s => Math.abs(s - FACE_SCALE) < 0.01);
         FACE_SCALE = stops[(i + 1) % stops.length];
         FACE_R = HOLE_R * 2.05 * FACE_SCALE;
@@ -1292,6 +1292,10 @@
     // Non-iOS browsers expose no requestPermission; still offer the button as an OK.
 
     if (qs.has('peek')) overlay.classList.add('hidden');   // stills diagnostic
+    /* Roger 2026-12-23: a lab URL carrying arr= lands IN the arrangement —
+       the Start gate is only for the unpicked game; tilt permission
+       retries on every touch, so nothing is lost by skipping it */
+    if (LAB.arr) overlay.classList.add('hidden');
 
     /* the encore's landing: a quiet "another game?" — Yes resets the
        whole curriculum fresh (stage, racks, the earned-balls list) */

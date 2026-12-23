@@ -177,6 +177,48 @@
       display: none !important;
     }
 
+    /* the show controls (Roger, 2026-12-23): quiet circles, bottom-
+       right — the lab's corner. Family rule: top-right is doors
+       (nav), bottom-right controls the show (pause, watch) */
+    #pauseBtn, #eyeBtn {
+      position: fixed; bottom: 10px; width: 36px; height: 36px;
+      border-radius: 50%; border: 1px solid rgba(128,128,128,.5);
+      background: rgba(128,128,128,.12); color: inherit;
+      font: 14px -apple-system, sans-serif; z-index: 45;
+      cursor: pointer; display: flex; align-items: center;
+      justify-content: center; opacity: .55;
+    }
+    #pauseBtn { right: 10px; }
+    #eyeBtn { right: 54px; }
+    #pauseBtn:disabled, #eyeBtn:disabled {
+      opacity: .18; pointer-events: none;
+    }
+    #pauseVeil {
+      position: fixed; inset: 0; z-index: 44; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(20,24,28,.28);
+    }
+    #pauseVeil.show { display: flex; }
+    #playBtn {
+      font: 600 26px Andika, -apple-system, sans-serif;
+      padding: 14px 30px; border-radius: 16px;
+      border: 2px solid rgba(255,255,255,.45);
+      background: transparent; color: #fff; cursor: pointer;
+    }
+    /* the breathing frame — "a show is on, the page is alive";
+       strictly demo-scoped, green (refusal's amber is never borrowed) */
+    #demoRing {
+      position: fixed; inset: 8px; z-index: 40; display: none;
+      border: 2px solid rgba(53,199,149,.5); border-radius: 14px;
+      pointer-events: none;
+      animation: ringPulse 2.4s ease-in-out infinite;
+    }
+    #demoRing.on { display: block; }
+    @keyframes ringPulse {
+      0%, 100% { opacity: .18; }
+      50% { opacity: .75; }
+    }
+
   </style>
   <link rel="preload" href="fonts/andika-400.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/andika-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -200,6 +242,19 @@
     <button id="againYes">Yes</button>
     <button class="quiet" id="againNo">No</button>
   </div>
+
+  <button id="pauseBtn" aria-label="pause">❚❚</button>
+  <button id="eyeBtn" aria-label="watch the show">
+    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+      <path d="M2 12 Q12 3.5 22 12 Q12 20.5 2 12 Z"
+        fill="none" stroke="currentColor" stroke-width="1.7"/>
+      <circle cx="14.5" cy="12" r="3" fill="currentColor"/>
+    </svg>
+  </button>
+  <div id="pauseVeil">
+    <button id="playBtn" aria-label="play">▶ Play</button>
+  </div>
+  <div id="demoRing"></div>
 
   <script src="snake.js?v=2"></script>
   <script src="anim.js?v=37"></script>
@@ -306,8 +361,18 @@
     const DEMO_WRIG = 2.2;      // s of completion wriggle in the pause
                                 // — the only wiggle the opening plays
                                 // (Roger, 2026-11-17)
-    const DEMO_DARK = 1.1;      // s fade out
+    const DEMO_DARK = 1.1;      // s fade out (heads-off fallback only)
     const DEMO_UP = 1.1;        // s fade up to the fresh puzzle
+    /* the handover (Roger, 2026-12-23): the show ends like a round —
+       the snake goes home, the breathing frame drops and the rail
+       wakes head by head; then everything awaits the child */
+    const DEMO_RING = true;     // the breathing frame — "a show is on"
+    const BREATH_SECS = 2.4;    // the breath's period
+    const WAKE_TWINKLE = true;  // the rail greets every arrival home
+    const TWINKLE_SECS = 0.55;  // s each head holds the light
+    const TWINKLE_CYCLES = 2;   // sweeps per wake — "two cycles just
+                              // in case user is mystified" (Roger)
+    const WAKE_IDLE = 14;       // s of stillness → another twinkle round
     /* the opening's number floats; a child's drag stays plain */
     const FLOAT_RISE = 0.35;    // × segment: how high it lifts before moving
     const SHADOW = 0.8;         // shadow strength under it; 0 = none
@@ -847,10 +912,20 @@
       const offer = av ? [...av.active, ...av.topped]
         : [2, 5, 10];   /* fail closed */
       const n = offer.length;
+      /* the span keeps its right edge clear of the bottom-right
+         chrome corner — the pause/watch circles live there */
       offer.forEach((t, i) =>
         out.push({ t, x: n === 1 ? W / 2
-          : W * 0.07 + i * (W * 0.86 / (n - 1)), y, r }));
+          : W * 0.07 + i * (W * 0.79 / (n - 1)), y, r }));
       return out;
+    }
+    /* a table at play always needs somewhere to travel — if it sits
+       outside the rail's offer, park it mid-rail rather than crash
+       (the post-demo round deals the kept default ×3, which a fresh
+       record doesn't offer: the leave-throw froze the celebration) */
+    function stationOf(st, tv) {
+      return st.find(o => o.t === tv) ||
+        { t: tv, x: W * 0.5, y: st.length ? st[0].y : H * 0.9, r: headR() };
     }
     /* the path a snake travels: station → its pose's tail, then along
        its own spine to the head. Each segment rides the same path at
@@ -890,7 +965,7 @@
       const st = stations();
       /* stations() is the restricted offer — find by table value,
          not by index (the ×5-never-came-home bug, 2026-12-09) */
-      const stOf = tv => st.find(o => o.t === tv);
+      const stOf = tv => stationOf(st, tv);
       moves = duoOn
         ? [{ list: segs,  path: buildPath(segs,  stOf(table)) },
            { list: segs2, path: buildPath(segs2, stOf(table2)) }]
@@ -956,7 +1031,7 @@
     }
     function beginLeave() {
       const st = stations();
-      const stOf = tv => st.find(o => o.t === tv);   // as enter — see there
+      const stOf = tv => stationOf(st, tv);   // as enter — see there
       moves = duoOn
         ? [{ list: segs,  path: buildPathHome(segs,  stOf(table)) },
            { list: segs2, path: buildPathHome(segs2, stOf(table2)) }]
@@ -1007,6 +1082,18 @@
           pendingReveal = 0;
         }
         state = 'choose';
+        /* the show parked itself home — the handover (Roger
+           2026-12-23): the frame drops, the rail wakes, and the
+           board is the child's. No deal follows — they choose */
+        if (demo && demo.phase === 'home') {
+          table = demo.keep;
+          duoNext = demo.duoKeep;
+          demo = null;
+          window.UW_SPECTATOR = false;
+          demoRing.classList.remove('on');
+          syncChips();
+        }
+        if (WAKE_TWINKLE) wakeT = { t0: now + 350 };
       }
     }
     /* the rail itself — dormant heads with their numerals; made
@@ -1034,6 +1121,15 @@
       if (pm)
         offerMid = (Math.min(...offer.map(o => o.x)) +
           Math.max(...offer.map(o => o.x))) / 2;
+      /* the wake sweep — one head at a time carries the light as the
+         rail returns, two circuits, then all await (Roger 2026-12-23) */
+      let wakeIdx = -1, wakeK = 0;
+      if (wakeT && !isOut && st.length) {
+        const k = (now - wakeT.t0) / (TWINKLE_SECS * 1000);
+        const step = Math.floor(k);
+        if (step >= st.length * TWINKLE_CYCLES) wakeT = null;
+        else { wakeIdx = step % st.length; wakeK = k - step; }
+      }
       ctx.save();
       st.forEach(h => {
         /* unearned heads are simply absent — the row grows by
@@ -1100,6 +1196,16 @@
             ',65%,60%,' + pk.toFixed(3) + ')';
           ctx.lineWidth = 2; ctx.stroke();
         }
+        if (wakeIdx >= 0 && h.t === st[wakeIdx].t) {
+          /* the sweep's light — a breathing ring in the table's hue */
+          const p = Math.sin(wakeK * Math.PI);
+          ctx.globalAlpha = 1;
+          ctx.beginPath();
+          ctx.arc(h.x, h.y, h.r * (1.08 + 0.22 * p), 0, 7);
+          ctx.strokeStyle = 'hsla(' + ((h.t * 31 + 200) % 360) +
+            ',65%,62%,' + (0.9 * p).toFixed(3) + ')';
+          ctx.lineWidth = 2.5; ctx.stroke();
+        }
         const m = MADE_RING > 0 && made.includes(h.t);
         if (m) {
           ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
@@ -1129,6 +1235,7 @@
       lastAct = performance.now();
       /* a dormant head tapped on the rail: blink, and stretch out */
       if (HEADS && state === 'choose' && !demo) {
+        wakeT = null;              // answered — the sweep stands down
         const p = pt(e);
         const st = stations();
         const offer = partnerMode() ? st.filter(o =>
@@ -1416,6 +1523,12 @@
           : HEADS ? 'tap a snake' : 'pick a table',
           bX + bW / 2, bY + bH / 2);
         if (HEADS) drawRail(now, false);
+        /* no choice after a long wait — another round of twinkles
+           (Roger 2026-12-23), once per stillness */
+        if (!demo && !wakeT && (now - lastAct) / 1000 > WAKE_IDLE) {
+          wakeT = { t0: now };
+          lastAct = now;
+        }
         return;
       }
       /* entering or leaving: the snake rides its path; positions get
@@ -1841,15 +1954,22 @@
     if (qs.get('demo') === 'cameo') setTimeout(snakeCameo, 1000);
     let demo = null;                   // {phase, t0, keep, idx, from}
     let darkA = 0;                     // fade-to-dark level at the ending
+    let wakeT = null;                  // {t0} — the rail's wake sweep
 
     function startDemo() {
-      demo = { phase: 'wait', t0: 0, keep: table, idx: -1, from: null };
+      /* a duet at first sight would teach the wrong lesson — the
+         show always plays solo; the duet rung resumes after it */
+      demo = { phase: 'wait', t0: 0, keep: table, idx: -1, from: null,
+               duoKeep: duoNext };
+      duoNext = false;
       /* the machine is about to play itself — the diary must not
          mistake the performance for the child (spectator rule) */
       window.UW_SPECTATOR = true;
       table = DEMO_TABLE; syncChips(); deal(DEMO_BLANKS);
       if (spawned) spawned.born = performance.now() + DEMO_START * 1000;
       chipRow.classList.add('locked');
+      if (DEMO_RING) demoRing.classList.add('on');
+      wakeT = null;
       demoSeen(true);
     }
 
@@ -1886,13 +2006,32 @@
           d.phase = spawned ? 'wait' : 'pause'; d.t0 = now;
         }
       } else if (d.phase === 'pause') {
-        if (now - d.t0 >= DEMO_PAUSE * 1000) { d.phase = 'dark'; d.t0 = now; }
+        if (now - d.t0 >= DEMO_PAUSE * 1000) {
+          /* the show ends the way a round does — the finished snake
+             travels home; erasing it was the old mistake */
+          if (HEADS) { beginLeave(); d.phase = 'home'; }
+          else d.phase = 'dark';
+          d.t0 = now;
+        }
+      } else if (d.phase === 'home') {
+        /* stepMove drives the journey; the handover hooks in where a
+           real leave completes (the rail wakes as it parks) */
       } else if (d.phase === 'dark') {
+        /* heads-off keeps the lights-down exit */
         darkA = Math.min(1, (now - d.t0) / 1000 / DEMO_DARK);
         if (darkA >= 1) {
-          table = d.keep; syncChips();
-          window.UW_SPECTATOR = false;   // the child's board deals now
-          deal();
+          table = d.keep;
+          duoNext = d.duoKeep;
+          segs = []; rail = []; segs2 = []; rail2 = [];
+          spawned = null; remaining = []; duoOn = false;
+          hasInteracted = false;
+          state = 'choose';       /* awaits the child — no auto-deal
+                                     (the ×3-needs-a-station trap is
+                                     retired by design) */
+          syncChips();
+          chipRow.classList.remove('hidden', 'locked');
+          window.UW_SPECTATOR = false;
+          demoRing.classList.remove('on');
           d.phase = 'up'; d.t0 = now;
         }
       } else if (d.phase === 'up') {
@@ -1901,17 +2040,72 @@
       }
     }
 
-    /* a real touch ends the opening — the fresh puzzle at once */
+    /* a real touch ends the show early — the pieces jump to their
+       seats, then the snake still takes the familiar way home */
     window.addEventListener('pointerdown', () => {
       if (!demo) return;
-      const fresh = demo.phase === 'up';
-      table = demo.keep; demo = null; darkA = 0;
-      window.UW_SPECTATOR = false;
-      if (!fresh) { syncChips(); deal(); }
+      const d = demo;
+      if (d.phase === 'home' || d.phase === 'dark'
+          || d.phase === 'up') return;          // already ending
+      segs.forEach(s => {
+        if (s.blank) { s.filled = true; s.blank = false; }
+      });
+      spawned = null; remaining = [];
+      if (HEADS) { beginLeave(); d.phase = 'home'; }
+      else d.phase = 'dark';
+      d.t0 = performance.now();
     }, true);
 
+    /* ---------- the show controls (pause + watch — bottom-right) */
+    let manualPause = false, pauseT0 = 0;
+    const pauseBtn = document.getElementById('pauseBtn');
+    const eyeBtn = document.getElementById('eyeBtn');
+    const pauseVeil = document.getElementById('pauseVeil');
+    const demoRing = document.getElementById('demoRing');
+    demoRing.style.animationDuration = BREATH_SECS + 's';
+    /* resume after a pause: every live clock base slides forward, so
+       the tableau froze rather than aged — a parked second is not a
+       second of playing */
+    function shiftClocks(dt) {
+      if (demo) demo.t0 += dt;
+      if (spawned) spawned.born += dt;
+      if (revealT) revealT.t0 += dt;
+      if (headFade) headFade.t0 += dt;
+      if (ghost) { ghost.t0 += dt; if (ghost.t1) ghost.t1 += dt; }
+      if (wakeT) wakeT.t0 += dt;
+      if (moves) moveT0 += dt;
+      cheerT += dt; nextBlinkAt += dt;
+      if (blinkT0 >= 0) blinkT0 += dt;
+      lastAct += dt; startT += dt;
+    }
+    function setPause(v) {
+      if (v === manualPause) return;
+      manualPause = v;
+      pauseVeil.classList.toggle('show', v);
+      pauseBtn.textContent = v ? '▶' : '❚❚';
+      if (v) pauseT0 = performance.now();
+      else shiftClocks(performance.now() - pauseT0);
+    }
+    pauseBtn.addEventListener('click', () => setPause(!manualPause));
+    document.getElementById('playBtn')
+      .addEventListener('click', () => setPause(false));
+    eyeBtn.addEventListener('click', () => {
+      /* watch the show again — only from the rail; a round in
+         flight belongs to the child */
+      if (state === 'choose' && !demo) startDemo();
+    });
+    document.addEventListener('keydown', e => {
+      if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
+    });
+
     function frame(now) {
-      try { draw(now); } catch (e) { /* a bad frame must not kill the loop */ }
+      try {
+        if (!manualPause) draw(now);
+      } catch (e) { /* a bad frame must not kill the loop */ }
+      /* the controls keep their edge — nothing to pause on a waiting
+         rail, nothing to watch while a round is in flight */
+      pauseBtn.disabled = state === 'choose' && !demo && !manualPause;
+      eyeBtn.disabled = state !== 'choose' || !!demo;
       requestAnimationFrame(frame);
     }
 

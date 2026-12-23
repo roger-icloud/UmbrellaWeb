@@ -1238,7 +1238,12 @@
         'style="color:inherit">read the transcript</a></div>';
       overlay.querySelectorAll('.arrPick').forEach(b =>
         b.addEventListener('click', () => {
-          location.href = 'tiltball-lab.html?arr=' + b.dataset.arr;
+          /* the door's other parameters ride along — a ?face=40
+             dialled at the door must survive the pick (Roger,
+             2026-12-23: menu taps were resetting face to default) */
+          const q = new URLSearchParams(location.search);
+          q.set('arr', b.dataset.arr);
+          location.href = 'tiltball-lab.html?' + q;
         }));
     } else {
       /* a quiet way back to the menu, top-right beside the version tag */

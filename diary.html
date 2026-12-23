@@ -33,6 +33,7 @@
     landed · <b>took</b>: thinking time · <b>notes</b>: retries, alternatives that also
     fit, help shown. The machine playing itself never writes here.</div>
   <button onclick="localStorage.removeItem('uw-diary');location.reload()">clear the diary</button>
+  <button onclick="sendRaw(this)">send it to Devin</button>
   <button onclick="copyRaw(this)">copy it for Devin</button>
   <button onclick="location.href='tiltball-lab-log.html'">the lab transcript</button>
   <div id="out">nothing yet — play a wired game first</div>
@@ -165,6 +166,27 @@
     /* hand the RAW lines to the agent: the table is a view, the store
        is the evidence — a round summary is a re-reading of these,
        never a trip back to the game */
+    /* send it to Devin: POST the diary to the dev server (uw-serve),
+       which files it under SessionArchive/diary/ on the Mac. Works
+       wherever this page is served from the tunnel; anywhere else it
+       quietly falls back to the clipboard route */
+    function sendRaw(btn) {
+      const who = prompt('who is playing? (a tag for the file)',
+        localStorage.getItem('uw-diary-who') || '');
+      if (who === null) return;
+      localStorage.setItem('uw-diary-who', who);
+      const done = (msg, ms) => {
+        btn.textContent = msg;
+        setTimeout(() => { btn.textContent = 'send it to Devin'; }, ms || 2500);
+      };
+      fetch('/diary-drop', { method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ who: who || 'device',
+          diary: JSON.parse(localStorage.getItem('uw-diary') || '[]') }) })
+        .then(r => { if (r.ok) done('sent — file on the Mac');
+                     else { done('send failed — copied instead', 4000); copyRaw({ textContent: '' }); } })
+        .catch(() => { done('send failed — copied instead', 4000); copyRaw({ textContent: '' }); });
+    }
     function copyRaw(btn) {
       const txt = localStorage.getItem('uw-diary') || '[]';
       const done = ok => {

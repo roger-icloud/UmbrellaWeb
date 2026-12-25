@@ -47,3 +47,18 @@ from its displayed size directly to the travelling head's exact diameter
 — growing on iPad, potentially shrinking on a small phone — and its
 numeral scales and travels with the head during the handover. Verified
 with fast-forwarded iPad-sized completion stills.
+
+## 11:40 — one size, not a sequence of size changes
+
+Roger saw the intermediate morphs and suggested the simpler grammar:
+on selection the chip should go straight to the travelling snake-head
+size; it is simply bigger while chosen and smaller again after the
+snake's return is complete. This exposed a small-screen complication:
+on iPhone 8 the existing completion head could be smaller than the
+unchosen rail chips. The resolution under test is therefore to give the
+travelling snake itself a minimum head diameter (`TRAVEL_HEAD_MIN = 50`)
+while leaving larger iPad/desktop sizes untouched. Selection then jumps
+straight to the exact animation size; there is no later swelling or
+shrinking during the merge. Fast-forwarded iPhone-8 stills show the
+grammar working; the completion snakes are necessarily chunkier there,
+and Roger should judge whether that is a benefit or too much theatre.

@@ -201,7 +201,7 @@
     // glow (Roger 2026-11-25): the number simply appears
     const CLEAR_FADE = 0.9;      // the created numerals' shared fade-out
     const RAIL_RIPPLE = 0.9;     // invitation ripple's sweep along the rail
-    const SELECT_GROW = 1.22;    // a picked head simply grows — no ring, no bounce
+    const TRAVEL_HEAD_MIN = 50;  // smallest travelling head diameter — large enough to read as chosen
     const HOLD_SECS = 5.0;       // s to hold the isolated snakes before the end-card
 
     /* ---------- canvas ----------
@@ -834,15 +834,15 @@
     });
 
     /* Non-overlapping resting spots + segment size for 1, 2 or 3 coils */
-    function coilPlan() {
+    function coilPlan(count) {
       const availW = W - 2 * BOARD_PAD;
       const availH = H - TOP_RESERVE - BOT_RESERVE;
       const cx = BOARD_PAD + availW / 2;
       const cy = TOP_RESERVE + availH / 2;
-      const n = tables.length;
+      const n = count || tables.length;
       if (n === 1) {
         const sd = Math.min(pitch * 1.15, Math.min(availW, availH) / 4.6);
-        return { segD: sd, spots: [{ x: cx, y: cy }] };
+        return { segD: Math.max(sd, TRAVEL_HEAD_MIN), spots: [{ x: cx, y: cy }] };
       }
       if (n === 2) {
         const spots = availH >= availW * 0.85
@@ -856,7 +856,7 @@
           ];
         const dPair = Math.hypot(spots[1].x - spots[0].x, spots[1].y - spots[0].y);
         const sd = Math.min(pitch * 1.05, dPair / 4.3, Math.min(availW, availH) / 4.8);
-        return { segD: sd, spots };
+        return { segD: Math.max(sd, TRAVEL_HEAD_MIN), spots };
       }
       const spots = [
         { x: cx, y: cy - availH * 0.27 },
@@ -869,15 +869,14 @@
       );
       const edgeClear = Math.min(availW * 0.24, availH * 0.23);
       const sd = Math.min(pitch * 1.0, dPair / 4.3, edgeClear / 2.05);
-      return { segD: sd, spots };
+      return { segD: Math.max(sd, TRAVEL_HEAD_MIN), spots };
     }
 
-    /* the receiving station head swells to meet its returning snake
-       (Roger 2026-11-23): without it the standing head and the larger
-       arriving head overlap — two sets of eyes at right angles. The
-       receiver grows opaque over the flight so there is only ever one
-       set, then settles back down on completion */
-    let recvTab = -1, recvSegD = 0; const recvK = {};
+    /* the receiving station head is already the travelling snake's
+       size: selection put it there. recvK only tracks which station is
+       receiving, so that chip can cover the docking head while the body
+       feeds in and then settle back into the rail */
+    let recvTab = -1; const recvK = {};
 
     /* the celebration, revised (Roger 2026-11-25 — "instead of
        curling, glowing and revealing the number"): each found path's
@@ -912,7 +911,7 @@
           return { x: c.x, y: c.y, expected: tables[ti] * (i + 1), filled: true, blank: false };
         })
       ];
-      recvTab = tables[ti]; recvSegD = sd;
+      recvTab = tables[ti];
       const st = headSt.find(h => h.t === tables[ti]);
       Anim.begin({
         ctx, W, H,
@@ -950,6 +949,10 @@
          riff resumes — "your turn again" said once, not nagged */
       const rpT = railRiffT0 ? (now - railRiffT0) / 1000 / RAIL_RIPPLE : -1;
       if (rpT > 1) railRiffT0 = 0;
+      /* chosen heads go straight to the diameter their travelling
+         snake will have, so the homecoming is a meeting of equals —
+         no intermediate swelling or shrinking (Roger 2026-12-25) */
+      const snakeD = coilPlan(tables.length || MAX_TABLES).segD;
       for (const h of headSt) {
         const on = selected.includes(h.t);
         const cap = !on && selected.length >= MAX_TABLES;
@@ -967,14 +970,7 @@
               (rpT - (h.t - 2) / (headSt.length - 1)) * 5, 2)) : 0;
         const riff = state === 'idle' && !on && !h.reach
           ? Math.max((Math.sin(now / 320 + h.t * 1.3) + 1) / 2, wave) : 0;
-        const selK = on ? SELECT_GROW : 1;
-        /* the receiver starts from its displayed size — selected heads
-           included — then morphs exactly to the travelling head's
-           diameter. At the handover the two heads are one size, whether
-           that means growing on iPad or shrinking on a small phone. */
-        const homeD = h.r * 2 * (1 + 0.09 * riff) * selK;
-        const sd = rk > 0.01
-          ? homeD + (recvSegD - homeD) * rk : homeD;
+        const sd = on ? snakeD : h.r * 2 * (1 + 0.09 * riff);
         const hp = rk > 0.01 && dp ? dp : { x: h.x, y: h.y };
         Anim.stationHead(ctx, sd, hp, null, h.t,
           now, 0, undefined,
@@ -986,10 +982,10 @@
           ctx.arc(hp.x, hp.y, h.r * (1 + 0.09 * riff) + 4, 0, Math.PI * 2);
           ctx.stroke();
         }
-        /* selection grammar (Roger 2026-12-25): the picked head simply
-           grows. No coloured ring and no bounce — both competed with
-           the numeral rather than clarifying the choice. Unpicked heads
-           still carry only the invitation riff. */
+        /* selection grammar (Roger 2026-12-25): the picked head takes
+           its travelling-snake size at once. No coloured ring, bounce,
+           or later size morph. Unpicked heads still carry only the
+           invitation riff. */
         const sizeK = sd / (h.r * 2);
         ctx.fillStyle = LIGHT ? PAL.tableColour(h.t).ink : 'rgba(240,246,255,0.85)';
         ctx.font = '600 ' + Math.round(h.r * 0.55 * sizeK) +

@@ -98,3 +98,44 @@ The replacement of the arbitrary `TRAVEL_HEAD_MIN = 50` is important:
 the floor is now derived from the dormant rail head rather than a fixed
 pixel number. This is the grammar Tilt Snake should inherit when its
 family appearance and completion are rebuilt.
+
+## 12:55 — Tilt Snake receives the family grammar
+
+The grammar established in the morning has now been applied to Tilt
+Snake in one pass rather than as another sequence of local adjustments.
+The old DOM chips are retired. The picker is drawn inside the board's
+bottom strip, using the same dormant/awake proportion as the other
+decorated pages: dormant heads are smaller, the chosen head is exactly
+the moving snake-head diameter, and the `×n` numeral scales with it.
+There is no ring and no bounce.
+
+The board itself now reserves that strip honestly: balls are dealt above
+it and the moving snake is clamped above it. This means the rail can be
+part of the creature's world without becoming part of the obstacle
+field. A table in play always has a home in the rail, including a `?t=`
+audition outside the ordinary offer.
+
+Completion is no longer absent. On the twelfth collection the snake's
+existing body is handed to `anim.js`; the reinforcement beat runs, then
+the new `homeDirect` script swims directly home. There is deliberately
+no victory lap — this snake has been swimming throughout play, so the
+lap would be repetition rather than revelation. The returning head meets
+its station at one size. The restless glance is treated as part of the
+return; only when the engine reaches `gone` does the head become small
+and dormant. Re-selecting a rail head afterwards starts the next round,
+verified by synthetic mouse input.
+
+One engine repair came out of the audit stills: a hidden home seek could
+turn beyond the canvas edge and vanish before docking. Home seeks now
+respect the same bounded world as play; they may brush a wall and turn
+along it, but do not swim out of view. The audit hook itself was also
+made to wait until the resize ladder has settled before completing, so
+fast-forwarded stills are not measuring a mid-layout artefact.
+
+Verified locally with phone-sized stills at 375×667 and iPad-sized
+stills at 768×1024: initial play shows the chosen rail head at moving
+snake size; completion travels home; the receiver remains large through
+the glance; and after `gone` it becomes dormant. The remaining known
+design difference is that wrong balls are still inert rather than
+refusing amber, so Tilt Snake's `clear` evidence remains structural
+rather than discriminatory.

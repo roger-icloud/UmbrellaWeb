@@ -164,6 +164,12 @@ window.Anim = (function () {
       { laptrack: true, calm: true, laps: 1, speed: 1.6 },
       { seek: true, calm: true, speed: 1.15 },
     ],
+    /* a snake that has been swimming throughout play needs no victory
+       circuit: reinforcement beat, then straight home into the same
+       roosting collapse (Tilt Snake, 2026-12-25) */
+    homeDirect: [
+      { seek: true, calm: true, speed: 1.15 },
+    ],
   };
   // the pool 'random' draws from — one engine, varied goodbyes
   const EXITS = ['tour', 'lap', 'spin', 'dive'];
@@ -503,10 +509,10 @@ window.Anim = (function () {
     hole = null; holeArc = null;
     ring = null; glowT0 = -1; stillK = 1;
     spinning = false; whirlpool = false; spinProg = 0;
-    run.roost = kind === 'home';
+    run.roost = kind === 'home' || kind === 'homeDirect';
     // 'den'/'home' seek a given point (opts.target), not a hole — hide
     // marks it so the sandy burrow isn't drawn; no target → corner
-    if (kind === 'den' || kind === 'home') {
+    if (kind === 'den' || kind === 'home' || kind === 'homeDirect') {
       const t = coilTarget || { x: bX + segD * 1.2, y: bY + bH - segD * 1.2 };
       hole = { x: t.x, y: t.y, hide: true };
     }
@@ -955,10 +961,20 @@ window.Anim = (function () {
          the rate itself so each joint is an S-bend, not a corner */
       run.wSm += (w - run.wSm) * Math.min(1, dt * 6);
       heading += run.wSm * dtStep;
+      const preX = headPos.x, preY = headPos.y;
       headPos.x += Math.cos(heading) * step;
       headPos.y += Math.sin(heading) * step;
-      tipArc += step;
-      phraseArc += step;
+      /* a homecoming target lives inside the same bounded world the
+         game did: the seek may brush a wall and turn along it, but it
+         must never swim out of the canvas and vanish before docking */
+      if (ph && ph.seek && hole && hole.hide) {
+        const pad = segD * 0.55;
+        headPos.x = Math.max(pad, Math.min(W - pad, headPos.x));
+        headPos.y = Math.max(pad, Math.min(H - pad, headPos.y));
+      }
+      const moved = Math.hypot(headPos.x - preX, headPos.y - preY);
+      tipArc += moved;
+      phraseArc += moved;
       budget -= dtStep;
       if (ph && !ph.seek && phraseArc >= ph.arc - 1e-6) {
         script.shift(); phraseArc = 0;

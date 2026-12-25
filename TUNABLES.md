@@ -799,3 +799,19 @@ circle diameter into the living snake over the ordinary settle-in, so
 size is an explicit coming-alive transformation rather than a replacement
 jump. Tilt Snake should inherit this grammar whole rather than inventing
 its own selection or completion sizes.
+
+## 2026-12-25 — Tilt Snake inherits the grammar
+Tilt Snake's picker is now drawn in the board's own bottom rail rather
+than as DOM chips above it. The rail is proportional to the snake the
+child is already steering: dormant heads are `living diameter / 1.22`,
+the chosen head is exactly the living diameter, and the active table is
+always present even when a `?t=` audition lies outside the record's
+ordinary offer. Balls and the moving head stay out of the reserved rail
+strip.
+
+Completion uses `anim.js`'s new `homeDirect` script: reinforcement beat,
+then straight home — no victory lap, because this snake has already been
+swimming throughout play. The roosting glance counts as part of the
+return; only when the engine reaches `gone` does the chosen head become
+dormant. Hidden home seeks are confined to the canvas wall rather than
+being allowed to swim out of view before docking.

@@ -8,6 +8,8 @@
 
     <title>Tilt Snake — Any Number of Times</title>
     <script src="gate.js?v=3"></script>
+    <script src="palette.js?v=7"></script>
+    <script src="anim.js?v=39"></script>
     <script src="progress.js?v=1"></script>
     <script src="guest.js?v=7"></script>
     <script src="touchdrag.js?v=1"></script>
@@ -44,12 +46,10 @@ h1 {
     color: #333;
 }
 
+/* the DOM chips are retired: the picker is drawn in the board's own
+   bottom rail, where the homecoming can meet it (2026-12-25) */
 .table-row {
-    display: flex;
-    gap: 6px;
-    flex-wrap: wrap;
-    justify-content: center;
-    max-width: 340px;
+    display: none;
 }
 
 .table-chip {
@@ -72,9 +72,9 @@ h1 {
 }
 
 .game-container {
-    background: #e8e8e8;
-    border-radius: 24px;
-    border: 4px solid rgba(52, 199, 89, 0.6);
+    background: #f8f8f6;
+    border-radius: 18px;
+    border: 2px solid rgba(90, 110, 125, 0.28);
     overflow: hidden;
 }
 
@@ -300,6 +300,9 @@ class GameModel {
         this.movementSpeed = 600;
         this.collisionPadding = 6;
         this.targetBallCount = 12;
+        this.heading = -Math.PI / 2;
+        this.snakeHome = false;
+        this.railReserve = 0;
         
         this.boardSize = { width: 0, height: 0 };
         this.headHistory = [];
@@ -336,6 +339,10 @@ class GameModel {
         this.segmentSpacing = 50 * this.scale;
         this.collisionPadding = 6 * this.scale;
         this.movementSpeed = 600 * this.scale;
+        /* the picker lives inside the board's bottom strip. Its height
+           follows the living snake rather than a fixed pixel rail, so
+           phone and desktop keep one proportional grammar */
+        this.railReserve = this.snakeRadius * 2 * 1.2;
         
         if ((oldSize.width === 0 && oldSize.height === 0) || this.balls.length === 0) {
             this.reset();
@@ -355,6 +362,8 @@ class GameModel {
         this.nextActiveAt = performance.now();
         this.isComplete = false;
         this._recorded = false;
+        this.snakeHome = false;
+        this.heading = -Math.PI / 2;
         this.tailSegments = [];
         this.headHistory = [{ ...this.snakePosition }];
         
@@ -378,6 +387,8 @@ class GameModel {
     update(movementVector, deltaTime) {
         if (this.isComplete || this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
         
+        if (Math.hypot(movementVector.x, movementVector.y) > 0.04)
+            this.heading = Math.atan2(movementVector.y, movementVector.x);
         const dx = movementVector.x * this.movementSpeed * deltaTime;
         const dy = movementVector.y * this.movementSpeed * deltaTime;
         const proposed = {
@@ -426,6 +437,7 @@ class GameModel {
             if (window.UW) UW.completed('snake', [this.table]);
         }
         this.updateTailPositions();
+        if (this.isComplete) startCompletion();
     }
     
     recordHeadPosition() {
@@ -518,7 +530,8 @@ class GameModel {
             ),
             y: Math.min(
                 Math.max(position.y, this.snakeRadius),
-                Math.max(this.snakeRadius, this.boardSize.height - this.snakeRadius)
+                Math.max(this.snakeRadius,
+                  this.boardSize.height - this.railReserve - this.snakeRadius)
             )
         };
     }
@@ -528,7 +541,8 @@ class GameModel {
         const minX = margin;
         const maxX = Math.max(margin, this.boardSize.width - margin);
         const minY = margin;
-        const maxY = Math.max(margin, this.boardSize.height - margin);
+        const maxY = Math.max(margin,
+            this.boardSize.height - this.railReserve - margin);
         
         for (let i = 0; i < 100; i++) {
             const candidate = {
@@ -901,6 +915,79 @@ const TOUCH_LIFT = 1.0;     /* head-diameters the head rides above the
 const TOUCH_RING = 0.95;    /* the doughnut ring radius, head-diameters —
    drawn while the finger is down, exactly as the puzzle draws it */
 
+/* ---------- the in-board table rail ----------
+   Tilt Snake's living creature size already exists: the snake the child
+   has been steering. The rail therefore derives from it — dormant heads
+   are smaller by the family proportion, the chosen head is exactly the
+   living head size, and the homecoming is a meeting of equals. */
+const LIVING_HEAD_SCALE = 1.22;
+let tableAwake = true;       // false once the completed snake is home
+let celebrating = false;
+let railHeads = [];
+
+function layoutRail() {
+    if (game.boardSize.width <= 0) return railHeads;
+    const offer = offeredTables().slice();
+    /* a table in play must always have its home in the rail, even when
+       the rotation would not newly offer it (a ?t= audition, or a round
+       started before the record moved on) */
+    if (!offer.includes(game.table)) offer.unshift(game.table);
+    const n = Math.max(1, offer.length);
+    const edge = Math.max(6, 10 * game.scale);
+    const spacing = (game.boardSize.width - edge * 2) / n;
+    const dormantD = game.snakeRadius * 2 / LIVING_HEAD_SCALE;
+    const r = Math.min(dormantD / 2, spacing / 2 - 1.5);
+    const y = game.boardSize.height - game.railReserve / 2;
+    railHeads = offer.map((t, i) => ({
+        t,
+        x: edge + spacing * (i + 0.5),
+        y,
+        r
+    }));
+    return railHeads;
+}
+
+function selectRailTable(t) {
+    if (celebrating) return;
+    if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
+    tableAwake = true;
+    if (t === game.table) game.reset();
+    else game.setTable(t);
+}
+
+function startCompletion() {
+    if (celebrating || game.snakeHome) return;
+    celebrating = true;
+    td.release();
+    layoutRail();
+    const st = railHeads.find(h => h.t === game.table);
+    const segs = [
+        { x: game.snakePosition.x, y: game.snakePosition.y,
+          expected: 0, filled: true, blank: false },
+        ...game.tailSegments.map(s => ({
+            x: s.position.x, y: s.position.y,
+            expected: s.number, filled: true, blank: false
+        }))
+    ];
+    Anim.begin({
+        ctx,
+        W: canvas.width,
+        H: canvas.height,
+        board: {
+            x: 0, y: 0,
+            w: canvas.width,
+            h: Math.max(1, canvas.height - game.railReserve)
+        },
+        segD: game.snakeRadius * 2,
+        table: game.table,
+        segs,
+        kind: 'homeDirect',
+        target: st ? { x: st.x, y: st.y }
+                   : { x: canvas.width / 2, y: canvas.height - game.railReserve / 2 },
+        clear: false
+    });
+}
+
 /* the shared family grammar lives in touchdrag.js (Roger 2026-12-16);
    the snake keeps only its own vector shell here */
 const touch = {
@@ -925,8 +1012,15 @@ const td = TouchDrag.attach(canvas, {
     objectDiameter: () => game.snakeRadius * 2,
     ringWidth: () => 2.5 * game.scale * game.sizeKnob,
     getPos: () => game.snakePosition,
-    enabled: () => true,
-    onGrab: () => {},
+    enabled: () => !celebrating,
+    onGrab: (x, y) => {
+        const h = layoutRail().find(h =>
+            Math.hypot(x - h.x, y - h.y) <= h.r * 1.6);
+        if (h) {
+            td.release();
+            selectRailTable(h.t);
+        }
+    },
     toBoard: (cx, cy) => {
         const rect = canvas.getBoundingClientRect();
         return {
@@ -1122,6 +1216,33 @@ function combineMovementVectors() {
 }
 
 
+function shade(t) {
+    if (window.PAL && PAL.tableColour) return PAL.tableColour(t);
+    const h = (t * 31 + 200) % 360;
+    return {
+        a: 'hsl(' + h + ',62%,56%)',
+        b: 'hsl(' + h + ',55%,42%)',
+        edge: 'hsl(' + h + ',45%,30%)',
+        ink: 'rgba(255,255,255,.95)'
+    };
+}
+
+let nextHeadBlinkAt = 0, headBlinkT0 = -1;
+function headBlinkSq(now) {
+    if (!nextHeadBlinkAt) nextHeadBlinkAt = now + 1800 + Math.random() * 2600;
+    if (headBlinkT0 < 0 && now >= nextHeadBlinkAt) headBlinkT0 = now;
+    if (headBlinkT0 >= 0) {
+        const k = (now - headBlinkT0) / 280;
+        if (k >= 1) {
+            headBlinkT0 = -1;
+            nextHeadBlinkAt = now + 2400 + Math.random() * 3600;
+            return 1;
+        }
+        return 1 - Math.sin(k * Math.PI) * 0.88;
+    }
+    return 1;
+}
+
 function drawBall(ball) {
     const isActive = ball.ordinal === game.nextNumber;
     const hintDue = isActive && performance.now() - game.nextActiveAt > game.hintDelayMs;
@@ -1136,21 +1257,17 @@ function drawBall(ball) {
         ctx.stroke();
     }
     
-    // Ball circle
+    // numeral-bearing object — the family's quiet surface, not a blue marble
     ctx.beginPath();
     ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0, 122, 255, 0.45)';
+    ctx.fillStyle = window.PAL ? PAL.surf : '#fff';
     ctx.fill();
-    
-    // White border
-    ctx.beginPath();
-    ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = 'white';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = window.PAL ? PAL.surfEdge : 'rgba(90,100,110,.45)';
+    ctx.lineWidth = Math.max(1.2, 2.2 * game.scale);
     ctx.stroke();
     
     // Number
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = window.PAL ? PAL.ink : '#26313c';
     ctx.font = 'bold ' + Math.round(20 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1158,21 +1275,17 @@ function drawBall(ball) {
 }
 
 function drawTailSegment(segment) {
-    // Segment circle
+    const sh = shade(game.table);
     ctx.beginPath();
     ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(52, 199, 89, 0.72)';
+    ctx.fillStyle = sh.a;
     ctx.fill();
-    
-    // White border
-    ctx.beginPath();
-    ctx.arc(segment.position.x, segment.position.y, game.ballRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
-    ctx.lineWidth = 3;
+    ctx.strokeStyle = sh.edge;
+    ctx.lineWidth = Math.max(1, 1.6 * game.scale);
     ctx.stroke();
     
     // Number
-    ctx.fillStyle = 'white';
+    ctx.fillStyle = sh.ink;
     ctx.font = 'bold ' + Math.round(18 * game.scale * game.sizeKnob) + 'px -apple-system, sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
@@ -1180,29 +1293,10 @@ function drawTailSegment(segment) {
 }
 
 function drawSnake() {
-    // Snake circle with gradient
-    const gradient = ctx.createRadialGradient(
-        game.snakePosition.x - game.snakeRadius,
-        game.snakePosition.y - game.snakeRadius,
-        4,
-        game.snakePosition.x,
-        game.snakePosition.y,
-        game.snakeRadius * 2
-    );
-    gradient.addColorStop(0, '#34c759');
-    gradient.addColorStop(1, '#30d158');
-    
-    ctx.beginPath();
-    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
-    ctx.fillStyle = gradient;
-    ctx.fill();
-    
-    // White border
-    ctx.beginPath();
-    ctx.arc(game.snakePosition.x, game.snakePosition.y, game.snakeRadius, 0, Math.PI * 2);
-    ctx.strokeStyle = 'white';
-    ctx.lineWidth = 3;
-    ctx.stroke();
+    if (game.snakeHome) return;
+    const now = performance.now();
+    Anim.stationHead(ctx, game.snakeRadius * 2, game.snakePosition,
+        null, game.table, now, 0, undefined, game.heading, headBlinkSq(now));
 }
 
 function drawTouchDoughnut() {
@@ -1210,23 +1304,55 @@ function drawTouchDoughnut() {
     td.draw(ctx);
 }
 
-function render() {
-    // Clear canvas
+function drawRail(now) {
+    const heads = layoutRail();
+    if (!heads.length) return;
+    const dp = celebrating && Anim.dockPos ? Anim.dockPos() : null;
+    const locked = game.nextNumber > 1 && !game.isComplete;
+    for (const h of heads) {
+        const on = tableAwake && h.t === game.table;
+        const sd = on ? game.snakeRadius * 2 : h.r * 2;
+        const hp = celebrating && h.t === game.table && dp
+            ? dp : { x: h.x, y: h.y };
+        ctx.save();
+        ctx.globalAlpha = on ? 1 : locked ? 0.42 : 1;
+        Anim.stationHead(ctx, sd, hp, null, h.t,
+            now, 0, undefined, -Math.PI / 2, 1);
+        const sizeK = sd / (h.r * 2);
+        ctx.fillStyle = shade(h.t).ink;
+        ctx.font = '600 ' + Math.round(Math.max(10, h.r * 0.55 * sizeK)) +
+            'px Andika, -apple-system, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('×' + h.t, hp.x, hp.y + h.r * 0.42 * sizeK);
+        ctx.restore();
+    }
+}
+
+let renderTimeOffset = 0;
+function render(nowArg) {
+    const now = nowArg !== undefined ? nowArg : performance.now() + renderTimeOffset;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
-    
-    // Draw tail segments
-    game.tailSegments.forEach(drawTailSegment);
-    
-    // Draw balls
-    game.balls.forEach(ball => {
-        if (!ball.isCollected) {
-            drawBall(ball);
+
+    if (celebrating) {
+        Anim.frame(now);
+        if (Anim.state === 'gone') {
+            /* the glance is part of the return: only now does the
+               living head become a dormant rail head */
+            celebrating = false;
+            tableAwake = false;
+            game.snakeHome = true;
+            game.tailSegments = [];
         }
-    });
-    
-    // Draw snake
-    drawSnake();
-    drawTouchDoughnut();
+    } else {
+        game.tailSegments.forEach(drawTailSegment);
+        game.balls.forEach(ball => {
+            if (!ball.isCollected) drawBall(ball);
+        });
+        drawSnake();
+        drawTouchDoughnut();
+    }
+    drawRail(now);
 }
 
 
@@ -1259,30 +1385,16 @@ function gameLoop(currentTime) {
     const deltaTime = (currentTime - lastTime) / 1000;
     lastTime = currentTime;
     
-    if (!orientationPaused() && !manualPause) {
+    const frozen = orientationPaused() || manualPause;
+    if (!frozen) {
         const movementVector = combineMovementVectors();
         game.update(movementVector, deltaTime);
+        render();
     }
-    
-    render();
     
     requestAnimationFrame(gameLoop);
 }
 
-// the table chips: choose between rounds — once a ball is collected
-// the round belongs to its table (the family convention), and the
-// choice reopens at completion or reset
-const tableRow = document.getElementById('tableRow');
-function refreshChips() {
-    buildChips();
-    const locked = game.nextNumber > 1 && !game.isComplete;
-    const made = window.UW ? new Set(UW.done('snake')) : new Set();
-    tableRow.querySelectorAll('button').forEach(b => {
-        b.classList.toggle('active', +b.dataset.t === game.table);
-        b.classList.toggle('uw-made', made.has(+b.dataset.t));
-        b.style.opacity = locked && +b.dataset.t !== game.table ? '0.35' : '1';
-    });
-}
 /* the rail is the guest record's offer (Roger 2026-12-18): the active
    three plus any topped table, unlocking never blocks; unearned tables
    are simply absent — never padlocked, never grey (the puzzle's rule).
@@ -1295,34 +1407,6 @@ function offeredTables() {
     }
     return [2, 5, 10];
 }
-let chipOffer = [];
-function buildChips() {
-    const offer = offeredTables();
-    if (offer.join(',') === chipOffer.join(',')) return;
-    chipOffer = offer;
-    tableRow.innerHTML = '';
-    for (const t of offer) {
-        const b = document.createElement('button');
-        b.className = 'table-chip';
-        b.textContent = t;
-        b.dataset.t = t;
-        b.addEventListener('click', () => {
-            if (+b.dataset.t === game.table) {
-                /* re-tapping the active table restarts its round — the
-                   reset button retired into this (Roger 2026-12-15) */
-                game.reset();
-                refreshChips();
-                return;
-            }
-            if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
-            game.setTable(t);
-            refreshChips();
-        });
-        tableRow.appendChild(b);
-    }
-    refreshChips();
-}
-buildChips();
 const sizeParam = +new URLSearchParams(location.search).get('size');
 if (sizeParam >= 0.5 && sizeParam <= 1.6) {
     game.sizeKnob = sizeParam;
@@ -1331,11 +1415,7 @@ if (sizeParam >= 0.5 && sizeParam <= 1.6) {
 }
 if (window.UW) UW.boot('snake');
 const startT = +new URLSearchParams(location.search).get('t');
-if (startT >= 2 && startT <= 12) game.table = startT;
-
-// keep the chips honest as the round progresses
-const origUpdate = game.update.bind(game);
-game.update = (v, dt) => { origUpdate(v, dt); refreshChips(); };
+if (startT >= 2 && startT <= 12) game.setTable(startT);
 
 // Initialize
 /* rotation on iOS reports transitional dimensions at the instant of
@@ -1355,12 +1435,43 @@ function scheduleResize() {
 window.addEventListener('resize', scheduleResize);
 window.addEventListener('orientationchange', scheduleResize);
 if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleResize);
-refreshChips();
-
 // Start
 resizeCanvas();
 keyboard.init();
 joystick.init('joystick');
+
+/* ?done&advance=N — audit hook in the family pattern: collect through
+   the real collision path, then bake the completion forward for
+   stills. Never part of play. */
+const auditQs = new URLSearchParams(location.search);
+if (auditQs.has('done')) {
+    setTimeout(() => {
+        resizeCanvas();   // audit after the rotation ladder, never mid-measure
+        for (let o = 1; o <= game.targetBallCount; o++) {
+            const b = game.balls.find(x => x.ordinal === o);
+            if (!b) continue;
+            const from = { ...game.snakePosition };
+            const dist = Math.hypot(b.position.x - from.x, b.position.y - from.y);
+            const steps = Math.max(1, Math.ceil(dist / 8));
+            for (let k = 1; k <= steps; k++) {
+                game.snakePosition = {
+                    x: from.x + (b.position.x - from.x) * k / steps,
+                    y: from.y + (b.position.y - from.y) * k / steps
+                };
+                game.recordHeadPosition();
+                game.updateTailPositions();
+            }
+            game.collectIfNeeded();
+        }
+        const adv = parseFloat(auditQs.get('advance'));
+        if (adv > 0) {
+            const t0 = performance.now();
+            const steps = Math.ceil(adv / 0.016);
+            for (let k = 1; k <= steps; k++) render(t0 + k * 16);
+            renderTimeOffset = adv * 1000;
+        }
+    }, 520);
+}
 requestAnimationFrame(gameLoop);
 
     </script>

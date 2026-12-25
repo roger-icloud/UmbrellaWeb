@@ -815,3 +815,14 @@ swimming throughout play. The roosting glance counts as part of the
 return; only when the engine reaches `gone` does the chosen head become
 dormant. Hidden home seeks are confined to the canvas wall rather than
 being allowed to swim out of view before docking.
+
+## 2026-12-25 — active heads stay present
+Roger settled the active-station grammar after considering the
+alternative: while a snake is out, its table's rail head remains
+**present and enlarged**. The rail is the picker and receiver, not a
+literal empty-house indicator. Snake Puzzle now follows that rule; its
+former faint ghost numeral is retired. While a round is out, unchosen
+Puzzle heads recede so the active one is the stronger, clearer
+indicator. This is the grammar a future shared rail component should
+implement; page-specific effects (reach, reveals, wake sweeps, partner
+availability) remain hooks around it.

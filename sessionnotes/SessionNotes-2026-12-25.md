@@ -139,3 +139,31 @@ the glance; and after `gone` it becomes dormant. The remaining known
 design difference is that wrong balls are still inert rather than
 refusing amber, so Tilt Snake's `clear` evidence remains structural
 rather than discriminatory.
+
+## 13:40 — the active-head grammar is settled
+
+Roger noticed the remaining inconsistency: Snake Puzzle blanked the
+head of the table in use to a faint ghost numeral, while the newly
+decorated Tilt Snake kept its active head enlarged in the rail. He first
+chose the ghost grammar, then immediately reconsidered: **the enlarged,
+present head has more possibilities and is the stronger, clearer
+indicator**. No ghosting change was made in Tilt Snake.
+
+Instead Snake Puzzle has been brought into the enlarged-and-present
+grammar. While a snake is entering, playing, celebrating, dancing or
+returning, its rail station remains visible and enlarged; in a duo both
+active tables do so. Unchosen heads recede while the board is in play,
+making the active table clearer by contrast. When the round is home and
+the page returns to `choose`, the head is dormant again. The old ghost
+numeral and its fade bookkeeping are removed.
+
+This does not yet create the single shared rail component discussed with
+Roger. It settles the policy that component should encode. The practical
+shape remains: shared layout/hit-testing/head-and-numeral drawing in a
+`rail.js`, with page-specific state supplied as hooks. Patterns and
+Honeycomb are the easiest migrations, Twist and Tilt next, Snake Puzzle
+last because of its reveal, wake, partner and travel states.
+
+Verified locally on phone-sized and iPad-sized stills. Solo ×2 play now
+keeps the ×2 rail head present and enlarged while the board snake is
+out; `?duo=2,5` enlarges both active rail heads while ×10 recedes.

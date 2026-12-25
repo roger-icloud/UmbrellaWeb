@@ -968,7 +968,6 @@
        D (all home) → 0 (all posed) on the way in, reversed going out */
     let moves = null;         // [{path objects}, ...]
     let moveT0 = 0, moveMode = '';
-    let headFade = null;      // {t, t0} — numeral fading at its station
     let ghost = null;         /* {t0, dur} — the herald: a pale partner
                                  dancing beside the homecoming snake,
                                  announcing the duet rung (Roger) */
@@ -982,8 +981,6 @@
            { list: segs2, path: buildPath(segs2, stOf(table2)) }]
         : [{ list: segs, path: buildPath(segs, stOf(table)) }];
       moveMode = 'enter'; moveT0 = performance.now();
-      headFade = { t: table, t0: moveT0 };
-      if (duoOn) headFade.t2 = table2;
       /* the first number waits until the snake is home */
       const dur = Math.max(...moves.map(m => m.path.D)) / ENTER_SPEED;
       if (spawned) spawned.born = moveT0 +
@@ -1081,7 +1078,7 @@
         moves = null; state = 'play'; layout();
       } else {
         /* home: the rail is the "again" */
-        moves = null; headFade = null; ghost = null;
+        moves = null; ghost = null;
         segs = []; rail = []; segs2 = []; rail2 = [];
         spawned = null; remaining = [];
         hasInteracted = false;
@@ -1108,13 +1105,12 @@
       }
     }
     /* the rail itself — dormant heads with their numerals; made
-       tables keep a faint ring, an out snake leaves a ghost numeral */
+       tables keep a faint ring, and an active table stays present
+       and enlarged while its snake is out */
     function drawRail(now, quiet) {
       const st = stations();
       const isOut = state === 'play' || state === 'celebrate' ||
-        state === 'enter' || state === 'leave';
-      const outT = isOut ? table : 0;
-      const outT2 = duoOn && isOut ? table2 : 0;
+        state === 'enter' || state === 'leave' || state === 'dance';
       /* the partners genuinely on offer: earned heads that cross the
          played table. None at all → partner mode stands down and the
          child picks any earned snake as usual */
@@ -1147,14 +1143,16 @@
            completion, never by padlock; a head still awaiting its
            reveal hasn't landed yet either */
         if (!unlocked.includes(h.t) || pendingReveal === h.t) return;
-        const chosen = pm && h.t === table;
+        /* the active table remains present and enlarged while its
+           snake is out — the rail is the picker and receiver, not a
+           literal empty-house indicator (Roger, 2026-12-25) */
+        const chosen = (pm && h.t === table) ||
+          (isOut && (h.t === table || (duoOn && h.t === table2)));
         const valid = !pm || (h.t !== table && duoOk([table, h.t]));
         /* in partner mode invalid heads dim rather than vanish —
            "available" is shown by which heads stay awake */
         const asleep = pm && !valid && !chosen;
-        const out = h.t === outT || h.t === outT2;
-        const dim = quiet;
-        let a = out ? 0 : (dim || asleep) ? 0.3 : 1;
+        let a = ((quiet && !chosen) || asleep) ? 0.3 : 1;
         /* the reveal: the newly earned head swells into its station —
            a soft ring expanding ahead of it */
         let rk = 1;
@@ -1169,16 +1167,6 @@
               ',65%,60%,' + (0.5 * (1 - rk)).toFixed(3) + ')';
             ctx.lineWidth = 2; ctx.stroke();
           }
-        }
-        if (out) {
-          /* the ghost: a faint numeral keeps the out snake's place —
-             settles down from the button's alpha as it departs */
-          let ga = 0.35;
-          if (headFade && (h.t === headFade.t || h.t === headFade.t2))
-            ga += 0.5 * Math.max(0, 1 - (now - headFade.t0) / 400);
-          numeral('×' + h.t, h.x, h.y, h.r * 0.9,
-            PAL.dash + (ga * .45).toFixed(3) + ')');
-          return;
         }
         ctx.globalAlpha = a;
         /* the shared head drawn small for the rail — the chosen one
@@ -1217,9 +1205,7 @@
         }
         /* the numeral wears the face, below the eyes — the stamp is
            the button; a tap wakes the animal underneath it */
-        let na = 0.85;
-        if (headFade && (h.t === headFade.t || h.t === headFade.t2))
-          na *= Math.max(0, 1 - (now - headFade.t0) / 400);
+        const na = 0.85;
         ctx.globalAlpha = a * na;
         numeral('×' + h.t, h.x, h.y + h.r * 0.42 * selK, h.r * 0.55 * selK,
           PAL.tableColour(h.t).ink);
@@ -1560,8 +1546,8 @@
         ? HouseSnake.FACES[winAct].f(wk) : { l: 1, r: 1 };
       ctx.fillStyle = PAL.page;
       ctx.fillRect(0, 0, W, H);
-      /* the rail stays home while a snake is out — heads dimmed, the
-         out station keeping its ghost numeral */
+      /* the rail stays home while a snake is out — the active head
+         remains clear and enlarged, the others receding */
       if (HEADS) drawRail(now, true);
 
       // a still patch earns a restless wriggle — a travelling sway,
@@ -2073,7 +2059,6 @@
       if (demo) demo.t0 += dt;
       if (spawned) spawned.born += dt;
       if (revealT) revealT.t0 += dt;
-      if (headFade) headFade.t0 += dt;
       if (ghost) { ghost.t0 += dt; if (ghost.t1) ghost.t1 += dt; }
       if (wakeT) wakeT.t0 += dt;
       if (moves) moveT0 += dt;

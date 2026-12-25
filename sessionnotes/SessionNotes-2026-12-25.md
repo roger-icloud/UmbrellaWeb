@@ -37,3 +37,13 @@ Tables Twist now follows that directly. The same grammar has also been
 applied to Snake Puzzle's partner-waiting head, which had the same
 ring/body separation problem in embryo. Completion rings and the rail's
 wake sweep remain: those are not selection marks.
+
+Roger then asked whether the stationary head chip could enlarge to match
+the moving snake head, so the moving head appears to merge with it. The
+receiver already had the beginnings of that behaviour, but the new 22%
+selection growth was being applied again after the morph, so the chip no
+longer ended at the travelling head's diameter. The receiver now morphs
+from its displayed size directly to the travelling head's exact diameter
+— growing on iPad, potentially shrinking on a small phone — and its
+numeral scales and travels with the head during the handover. Verified
+with fast-forwarded iPad-sized completion stills.

@@ -25,3 +25,15 @@ Next design thread, when Roger is ready: Tilt Snake's family appearance
 and completion. The merged Tilt Snake currently has no completion
 behaviour beyond setting `isComplete`; the pre-rewrite museum version
 had table colours, eyes, refusals, and a home run.
+
+## 11:02 — selected-head grammar
+
+Roger examined the first alignment and was plain about Tables Twist:
+selected tables had circles round them while the snake heads inside
+bounced and looked misaligned. His preferred grammar: **selected tables
+should simply have enlarged heads — no ring, no bounce**.
+
+Tables Twist now follows that directly. The same grammar has also been
+applied to Snake Puzzle's partner-waiting head, which had the same
+ring/body separation problem in embryo. Completion rings and the rail's
+wake sweep remain: those are not selection marks.

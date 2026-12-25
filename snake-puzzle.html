@@ -477,6 +477,7 @@
     const DANCE_SPEED = 560;    // the duet wanders, doesn't hurry
     const DANCE_PTS = 3;        // waypoints the heralded snake visits
     const RAIL_HEAD_R = 22;     // station head radius cap, px — shared with Tables Twist
+    const RAIL_SELECT_GROW = 1.22;  // a waiting/picked head grows; no ring or bounce
 
     /* two snakes sharing one bead — rung 2 of the tables progression
        (Roger, 2026-11-15): the only blank on the board is the
@@ -1181,44 +1182,35 @@
         }
         ctx.globalAlpha = a;
         /* the shared head drawn small for the rail — the chosen one
-           stays awake: a soft bob, eyes on the partners on offer */
+           simply grows, its eyes still on the partners on offer */
+        const selK = chosen ? RAIL_SELECT_GROW : 1;
         ctx.save();
         ctx.translate(h.x, h.y);
-        ctx.scale(h.r / (segD / 2), h.r / (segD / 2));
+        ctx.scale(h.r * selK / (segD / 2), h.r * selK / (segD / 2));
         ctx.translate(-h.x, -h.y);
         /* the shared interactive head (anim.js stationHead) — the
            page passes its gaze (eyeLook) and blink clock (blinkScale) */
         Anim.stationHead(ctx, segD, { x: h.x, y: h.y }, null, h.t, now, 0,
           chosen ? {
             l: 1, r: 1,
-            bob: 0.05 * Math.sin(now / 350),
             gx: Math.max(-0.35, Math.min(0.35, (offerMid - h.x) / W * 2)),
             gy: -0.05
           } : undefined,
           eyeLook({ x: h.x, y: h.y }, -Math.PI / 2), blinkScale(now));
         ctx.restore();
-        if (chosen) {
-          /* the waiting ring pulses gently: "picked; find me a
-             partner" — a pulse, not a badge */
-          const pk = 0.4 + 0.3 * Math.sin(now / 300);
-          ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 4, 0, 7);
-          ctx.strokeStyle = 'hsla(' + ((h.t * 31 + 200) % 360) +
-            ',65%,60%,' + pk.toFixed(3) + ')';
-          ctx.lineWidth = 2; ctx.stroke();
-        }
         if (wakeIdx >= 0 && h.t === st[wakeIdx].t) {
           /* the sweep's light — a breathing ring in the table's hue */
           const p = Math.sin(wakeK * Math.PI);
           ctx.globalAlpha = 1;
           ctx.beginPath();
-          ctx.arc(h.x, h.y, h.r * (1.08 + 0.22 * p), 0, 7);
+          ctx.arc(h.x, h.y, h.r * selK * (1.08 + 0.22 * p), 0, 7);
           ctx.strokeStyle = 'hsla(' + ((h.t * 31 + 200) % 360) +
             ',65%,62%,' + (0.9 * p).toFixed(3) + ')';
           ctx.lineWidth = 2.5; ctx.stroke();
         }
         const m = MADE_RING > 0 && made.includes(h.t);
         if (m) {
-          ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 3, 0, 7);
+          ctx.beginPath(); ctx.arc(h.x, h.y, h.r * selK + 3, 0, 7);
           ctx.strokeStyle = 'hsla(' + ((h.t * 31 + 200) % 360) +
             ',60%,55%,' + MADE_RING + ')';
           ctx.lineWidth = 2; ctx.stroke();
@@ -1229,7 +1221,7 @@
         if (headFade && (h.t === headFade.t || h.t === headFade.t2))
           na *= Math.max(0, 1 - (now - headFade.t0) / 400);
         ctx.globalAlpha = a * na;
-        numeral('×' + h.t, h.x, h.y + h.r * 0.42, h.r * 0.55,
+        numeral('×' + h.t, h.x, h.y + h.r * 0.42 * selK, h.r * 0.55 * selK,
           PAL.tableColour(h.t).ink);
         ctx.globalAlpha = 1;
       });

@@ -201,6 +201,7 @@
     // glow (Roger 2026-11-25): the number simply appears
     const CLEAR_FADE = 0.9;      // the created numerals' shared fade-out
     const RAIL_RIPPLE = 0.9;     // invitation ripple's sweep along the rail
+    const SELECT_GROW = 1.22;    // a picked head simply grows — no ring, no bounce
     const HOLD_SECS = 5.0;       // s to hold the isolated snakes before the end-card
 
     /* ---------- canvas ----------
@@ -966,12 +967,13 @@
               (rpT - (h.t - 2) / (headSt.length - 1)) * 5, 2)) : 0;
         const riff = state === 'idle' && !on && !h.reach
           ? Math.max((Math.sin(now / 320 + h.t * 1.3) + 1) / 2, wave) : 0;
+        const selK = on ? SELECT_GROW : 1;
         const sd = (rk > 0.01
           ? h.r * 2 * (1 + (recvSegD / (h.r * 2) - 1) * rk) : h.r * 2)
-          * (1 + 0.09 * riff);
+          * (1 + 0.09 * riff) * selK;
         const hp = rk > 0.01 && dp ? dp : { x: h.x, y: h.y };
         Anim.stationHead(ctx, sd, hp, null, h.t,
-          now, 0, on ? { l: 1, r: 1, bob: 0.05 * Math.sin(now / 350 + h.t) } : undefined,
+          now, 0, undefined,
           -Math.PI / 2, headBlinkSq(h, now));
         if (riff > 0) {
           ctx.strokeStyle = 'rgba(255,240,200,' + (0.08 + 0.20 * riff).toFixed(3) + ')';
@@ -980,25 +982,16 @@
           ctx.arc(hp.x, hp.y, h.r * (1 + 0.09 * riff) + 4, 0, Math.PI * 2);
           ctx.stroke();
         }
-        /* a chosen head wears its table's colour — the bold ring is
-           the shared selection grammar across the path games
-           (Roger, 2026-11-24) */
-        if (on) {
-          ctx.strokeStyle = tableColour(h.t);
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.arc(hp.x, hp.y, h.r + 4, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        /* the kin ring is retired (Roger 2026-11-24): two highlight
-           grammars competed and the selection ring lost. Unpicked
-           heads now carry only the riff; picked, only the table ring */
+        /* selection grammar (Roger 2026-12-25): the picked head simply
+           grows. No coloured ring and no bounce — both competed with
+           the numeral rather than clarifying the choice. Unpicked heads
+           still carry only the invitation riff. */
         ctx.fillStyle = LIGHT ? PAL.tableColour(h.t).ink : 'rgba(240,246,255,0.85)';
-        ctx.font = '600 ' + Math.round(h.r * 0.55) +
+        ctx.font = '600 ' + Math.round(h.r * 0.55 * selK) +
           'px Andika, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42);
+        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42 * selK);
         ctx.restore();
       }
     }

@@ -826,3 +826,24 @@ Puzzle heads recede so the active one is the stronger, clearer
 indicator. This is the grammar a future shared rail component should
 implement; page-specific effects (reach, reveals, wake sweeps, partner
 availability) remain hooks around it.
+
+## 2026-12-25 — rail.js: one rail, one grammar
+The station-head rail is now a shared component (`rail.js`, included
+with a `?v=N` cache-buster like nav.js — bump it on every change). What
+moved in: layout geometry, the per-head blink clock carried across
+relayouts, hit-testing with the shared 1.6× forgiveness radius, the
+head-and-numeral drawing (size, alpha, gaze, lids, ink), and
+`LIVING_HEAD_SCALE` itself — one constant now, not five copies. What
+stays in each page is its pedagogy: the offer, who is awake or dimmed,
+and the decorations (Honeycomb/Twist riffs and ripples, Puzzle's
+reveals, wake sweeps, made rings and receiver docking).
+
+Small unifications fell out of the merge: hit slop is 1.6× everywhere
+(was 1.5× in three pages), numerals scale with the riff pulse in
+Honeycomb as they already did in Twist, minimum numeral font is 10px,
+and Snake Puzzle's rail heads draw at their true diameter rather than
+through a scaling transform — rim width now matches the other pages.
+The hit slop for Snake Puzzle's grammar is unchanged. Verified: hit
+tests pass on all five pages (real synthetic taps), Twist's receiver
+covering during homecoming, Puzzle's enlarged active head through
+celebrate and leave, phone and iPad stills.

@@ -167,3 +167,48 @@ last because of its reveal, wake, partner and travel states.
 Verified locally on phone-sized and iPad-sized stills. Solo ×2 play now
 keeps the ×2 rail head present and enlarged while the board snake is
 out; `?duo=2,5` enlarges both active rail heads while ×10 recedes.
+
+## 14:15 — rail.js: the shared rail component exists
+
+Roger asked whether the blanking/enlarging inconsistency proved there
+was not yet one piece of code serving all pages, and whether a single
+component was possible — then chose the grammar it should encode
+(enlarged and present) and approved the extraction: "it makes sense
+while fresh in your head."
+
+The survey found the duplication was exactly where suspected: three
+near-identical copies of `layoutHeadSt` and `headBlinkSq` (Patterns,
+Honeycomb, Tables Twist), plus variants in Tilt Snake and Snake Puzzle
+— five implementations of layout, blink clocks, hit-testing and
+head-plus-numeral drawing, with real drift: hit forgiveness 1.5× in
+three pages and 1.6× in two, Honeycomb's numeral not scaling with its
+riff while Twist's did, Puzzle drawing through a scaling transform the
+others didn't use.
+
+`rail.js` now owns the machinery: `Rail.layout`/`Rail.geom` (even
+spacing, radius caps, blink-state carryover), `Rail.blink`/`Rail.wink`
+(the per-head clock), `Rail.hit` (shared 1.6× forgiveness),
+`Rail.head` (the head and its numeral with size, alpha, gaze and lid
+hooks), and the single `LIVING_HEAD_SCALE` constant. Pages keep their
+pedagogy as hooks: the offer composition, awake/dim policy, and all
+decorations — riffs, ripples, reveals, wake sweeps, made rings,
+receiver docking. Snake Puzzle keeps its own shared-with-the-creature
+gaze and blink clock and passes them in, which the hook surface was
+designed to allow.
+
+Migration order was easiest-first as planned: Patterns + Honeycomb
+(e49f6b7), then Tables Twist + Tilt Snake + Snake Puzzle (f12e85c).
+Verified per stage: all five hit tests pass with real synthetic taps
+(chosen tables respond correctly), Twist's receiver covering during
+homecoming confirmed in advanced-completion stills (per-head blink
+visible — one head caught mid-blink), Puzzle's active ×2 stays
+enlarged and present through celebrate and leave, and phone + iPad
+stills across all five pages render as before. Net effect: −128/+96
+lines in the three later pages alone, and the grammar now has exactly
+one home.
+
+The answer to Roger's morning question is therefore now yes in fact
+as well as in principle: there is one piece of code serving all five
+pages. Future rail changes — a new selection behaviour, a different
+dimming grammar — are made once in `rail.js`, and a page that needs
+an exception must now say so explicitly in its own file.

@@ -260,6 +260,7 @@
 
   <script src="snake.js?v=2"></script>
   <script src="anim.js?v=39"></script>
+  <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=6"></script>
   <script src="evidence.js?v=1"></script>
@@ -477,7 +478,6 @@
     const DANCE_SPEED = 560;    // the duet wanders, doesn't hurry
     const DANCE_PTS = 3;        // waypoints the heralded snake visits
     const RAIL_HEAD_R = 22;     // station head radius cap, px — shared with Tables Twist
-    const LIVING_HEAD_SCALE = 1.22;  // a waiting/picked head grows; no ring or bounce
 
     /* two snakes sharing one bead — rung 2 of the tables progression
        (Roger, 2026-11-15): the only blank on the board is the
@@ -910,25 +910,24 @@
        reach — but the heads themselves now speak the same size and
        placement. The right reserve keeps the pause/watch circles off
        the last station. */
+    /* the rail's shared machinery lives in rail.js (2026-12-25) —
+       layout, geometry, hit-testing, the head-and-numeral drawing.
+       What stays here is the pedagogy: which heads are earned,
+       which are awake, the reveals, the wake sweep, the partner
+       dimming. The right margin reserves the pause button's corner. */
     function railGeom(n) {
-      const edge = 8, right = 54;
-      const span = Math.max(120, W - edge - right);
-      const spacing = span / Math.max(1, n);
-      const r = Math.min(RAIL_HEAD_R, spacing / 2 - 1.5, BOT_RESERVE / 2 - 10);
-      return { edge, spacing, r, y: H - BOT_RESERVE / 2 };
+      return Rail.geom({ W, H, n, right: 54, rCap: RAIL_HEAD_R,
+        botReserve: BOT_RESERVE });
     }
     function headR(n = 3) {
       return railGeom(n).r;
     }
     function stations() {
-      const out = [];
       const av = window.UWG ? UWG.avail() : null;
       const offer = av ? [...av.active, ...av.topped]
         : [2, 5, 10];   /* fail closed */
-      const g = railGeom(offer.length);
-      offer.forEach((t, i) =>
-        out.push({ t, x: g.edge + g.spacing * (i + 0.5), y: g.y, r: g.r }));
-      return out;
+      return Rail.layout({ W, H, offer, right: 54,
+        rCap: RAIL_HEAD_R, botReserve: BOT_RESERVE });
     }
     /* a table at play always needs somewhere to travel — if it sits
        outside the rail's offer, park it mid-rail rather than crash
@@ -1168,28 +1167,29 @@
             ctx.lineWidth = 2; ctx.stroke();
           }
         }
-        ctx.globalAlpha = a;
-        /* the shared head drawn small for the rail — the chosen one
-           simply grows, its eyes still on the partners on offer */
-        const selK = chosen ? LIVING_HEAD_SCALE : 1;
-        ctx.save();
-        ctx.translate(h.x, h.y);
-        ctx.scale(h.r * selK / (segD / 2), h.r * selK / (segD / 2));
-        ctx.translate(-h.x, -h.y);
-        /* the shared interactive head (anim.js stationHead) — the
-           page passes its gaze (eyeLook) and blink clock (blinkScale) */
-        Anim.stationHead(ctx, segD, { x: h.x, y: h.y }, null, h.t, now, 0,
-          chosen ? {
+        /* the chosen one simply grows, its eyes still on the partners
+           on offer. The page keeps its own gaze (eyeLook) and blink
+           clock (blinkScale) — one animal, one clock, shared with the
+           board creature — and the shared component does the drawing */
+        const selK = chosen ? Rail.LIVING_HEAD_SCALE : 1;
+        Rail.head(ctx, h, now, {
+          d: h.r * 2 * selK,
+          alpha: a,
+          weight: 700,
+          numeralAlpha: 0.85,
+          ink: PAL.tableColour(h.t).ink,
+          look: eyeLook({ x: h.x, y: h.y }, -Math.PI / 2),
+          sq: blinkScale(now),
+          fac: chosen ? {
             l: 1, r: 1,
             gx: Math.max(-0.35, Math.min(0.35, (offerMid - h.x) / W * 2)),
             gy: -0.05
-          } : undefined,
-          eyeLook({ x: h.x, y: h.y }, -Math.PI / 2), blinkScale(now));
-        ctx.restore();
+          } : undefined
+        });
+        /* the decorations are this page's own: the wake sweep's
+           breathing ring and the faint ring a finished table keeps */
         if (wakeIdx >= 0 && h.t === st[wakeIdx].t) {
-          /* the sweep's light — a breathing ring in the table's hue */
           const p = Math.sin(wakeK * Math.PI);
-          ctx.globalAlpha = 1;
           ctx.beginPath();
           ctx.arc(h.x, h.y, h.r * selK * (1.08 + 0.22 * p), 0, 7);
           ctx.strokeStyle = 'hsla(' + ((h.t * 31 + 200) % 360) +
@@ -1203,13 +1203,6 @@
             ',60%,55%,' + MADE_RING + ')';
           ctx.lineWidth = 2; ctx.stroke();
         }
-        /* the numeral wears the face, below the eyes — the stamp is
-           the button; a tap wakes the animal underneath it */
-        const na = 0.85;
-        ctx.globalAlpha = a * na;
-        numeral('×' + h.t, h.x, h.y + h.r * 0.42 * selK, h.r * 0.55 * selK,
-          PAL.tableColour(h.t).ink);
-        ctx.globalAlpha = 1;
       });
       ctx.restore();
     }
@@ -1230,18 +1223,17 @@
         const offer = partnerMode() ? st.filter(o =>
           o.t !== table && unlocked.includes(o.t) &&
           duoOk([table, o.t])) : [];
-        for (const h of st) {
-          if (!unlocked.includes(h.t)) continue;   // unearned = absent
-          if (Math.hypot(p.x - h.x, p.y - h.y) > h.r * 1.6) continue;
+        const hh = Rail.hit(
+          st.filter(h => unlocked.includes(h.t)), p.x, p.y);
+        if (hh) {
           blinkT0 = performance.now();
           /* a waiting chosen snake accepts only a genuine partner;
              no partners on offer at all → any earned head plays solo */
           if (offer.length) {
-            if (!offer.some(o => o.t === h.t)) return;
-            duoPick = h.t;
-          } else table = h.t;
+            if (!offer.some(o => o.t === hh.t)) return;
+            duoPick = hh.t;
+          } else table = hh.t;
           deal();
-          return;
         }
         return;
       }

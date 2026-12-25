@@ -67,22 +67,30 @@ window.Rail = (() => {
        prev            previous heads array — blink state carried over
      }
      Returns [{t, x, y, r, ...extras}] in offer order. */
-  function layout(o) {
-    const offer = o.offer.map(it => typeof it === 'number' ? { t: it } : it);
-    const n = Math.max(1, offer.length);
+  /* the row's geometry on its own — for pages that need the radius
+     or spacing without the heads themselves (Snake Puzzle's travel
+     fallbacks). Takes layout()'s options plus `n` in place of offer */
+  function geom(o) {
+    const n = Math.max(1, o.n || (o.offer ? o.offer.length : 1));
     const edge = o.edge === undefined ? 8 : o.edge;
     const right = o.right === undefined ? edge : o.right;
-    const span = Math.max(60, o.W - edge - right);
+    const span = Math.max(120, o.W - edge - right);
     const spacing = span / n;
     let r = Math.min(o.rCap === undefined ? 22 : o.rCap, spacing / 2 - 1.5);
     if (o.botReserve) r = Math.min(r, o.botReserve / 2 - 10);
     const y = typeof o.y === 'function' ? o.y(r)
       : o.y !== undefined ? o.y
       : o.H - (o.botReserve || 116) / 2;
+    return { edge, spacing, r, y };
+  }
+
+  function layout(o) {
+    const offer = o.offer.map(it => typeof it === 'number' ? { t: it } : it);
+    const g = geom(Object.assign({}, o, { n: offer.length }));
     const prev = o.prev || [];
     return offer.map((it, i) => {
       const h = Object.assign({}, it, {
-        x: edge + spacing * (i + 0.5), y, r
+        x: g.edge + g.spacing * (i + 0.5), y: g.y, r: g.r
       });
       const pv = prev.find(p => p.t === h.t);
       if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
@@ -129,7 +137,7 @@ window.Rail = (() => {
       ctx.fillStyle = o.ink ||
         (window.PAL ? PAL.tableColour(h.t).ink : 'rgba(240,246,255,0.85)');
       ctx.font = (o.weight || 600) + ' ' +
-        Math.round(Math.max(9, h.r * 0.55 * sizeK)) +
+        Math.round(Math.max(10, h.r * 0.55 * sizeK)) +
         'px Andika, -apple-system, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -138,5 +146,5 @@ window.Rail = (() => {
     ctx.restore();
   }
 
-  return { LIVING_HEAD_SCALE, blink, wink, layout, hit, head };
+  return { LIVING_HEAD_SCALE, blink, wink, geom, layout, hit, head };
 })();

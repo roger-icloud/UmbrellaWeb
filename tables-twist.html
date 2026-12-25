@@ -154,6 +154,7 @@
   </div>
 
   <script src="anim.js?v=39"></script>
+  <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
 
@@ -246,36 +247,15 @@
        opening only */
     function layoutHeadSt() {
       const av = window.UWG ? UWG.avail() : { active: [2, 5, 10], reach: [], topped: [] };
-      const list = [...av.active.map(t => ({ t, reach: false })),
-        ...(av.reach || []).map(t => ({ t, reach: true })),
-        ...av.topped.map(t => ({ t, reach: false }))];
-      const n = list.length, edge = 8;
-      const spacing = (W - edge * 2) / n;
-      const r = Math.min(22, spacing / 2 - 1.5, BOT_RESERVE / 2 - 10);
-      const y = H - BOT_RESERVE / 2;
-      const prev = headSt;
-      headSt = [];
-      for (let i = 0; i < n; i++) {
-        const h = { t: list[i].t, reach: list[i].reach,
-          x: edge + spacing * (i + 0.5), y, r };
-        const pv = prev.find(p => p.t === h.t);
-        if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
-        headSt.push(h);
-      }
-    }
-    function headBlinkSq(h, now) {
-      if (h.bA === undefined) h.bA = now + Math.random() * 5000;
-      if (h.b0 === undefined || h.b0 < 0) {
-        if (now < h.bA) return 1;
-        h.b0 = now;
-      }
-      const k = (now - h.b0) / 280;
-      if (k >= 1) {
-        h.b0 = -1;
-        h.bA = now + 2400 + Math.random() * 3600;
-        return 1;
-      }
-      return 1 - Math.sin(k * Math.PI) * 0.88;
+      /* the shared machinery lives in rail.js (2026-12-25); what stays
+         here is the offer itself and the reach flag it carries */
+      headSt = Rail.layout({
+        W, H,
+        offer: [...av.active.map(t => ({ t, reach: false })),
+          ...(av.reach || []).map(t => ({ t, reach: true })),
+          ...av.topped.map(t => ({ t, reach: false }))],
+        botReserve: BOT_RESERVE, prev: headSt
+      });
     }
     function pickHead(t) {
       /* the board insists on three (Roger, 2026-11-24): it stays blank
@@ -286,8 +266,7 @@
       if (selected.includes(t)) selected = selected.filter(x => x !== t);
       else if (selected.length < MAX_TABLES) {
         selected.push(t);
-        const wh = headSt.find(h => h.t === t);
-        if (wh) wh.b0 = performance.now();
+        Rail.wink(headSt.find(h => h.t === t));
       }
       if (selected.length === MAX_TABLES) reset(selected);
     }
@@ -755,8 +734,7 @@
     cv.addEventListener('pointerdown', (t) => {
       /* a head tap toggles its table while the row is open */
       if (!rowLocked) {
-        const ph = headSt.find(h =>
-          Math.hypot(t.clientX - h.x, t.clientY - h.y) <= h.r * 1.5);
+        const ph = Rail.hit(headSt, t.clientX, t.clientY);
         if (ph) { pickHead(ph.t); return; }
       }
       if (state !== 'play' || paused) return;
@@ -972,10 +950,10 @@
         const cap = !on && selected.length >= MAX_TABLES;
         const rk = recvK[h.t] = (recvK[h.t] || 0) +
           ((recvTab === h.t ? 1 : 0) - (recvK[h.t] || 0)) * 0.06;
-        ctx.save();
         /* the reach wears its dimness — selectable but visibly
-           ahead-of-you (Roger 2026-12-18) */
-        ctx.globalAlpha = on ? 1 : Math.max(rowLocked ? 0.45 : cap ? 0.42 : h.reach ? 0.55 : 1, rk);
+           ahead-of-you (Roger 2026-12-18); a receiver lifts back
+           toward full light as its snake docks */
+        const a = on ? 1 : Math.max(rowLocked ? 0.45 : cap ? 0.42 : h.reach ? 0.55 : 1, rk);
         /* the riff: while the board insists on three, unchosen heads
            pulse slightly bigger and brighter to say "pick me"
            (Roger, 2026-11-24) */
@@ -986,28 +964,25 @@
           ? Math.max((Math.sin(now / 320 + h.t * 1.3) + 1) / 2, wave) : 0;
         const sd = on ? snakeD : h.r * 2 * (1 + 0.09 * riff);
         const hp = rk > 0.01 && dp ? dp : { x: h.x, y: h.y };
-        Anim.stationHead(ctx, sd, hp, null, h.t,
-          now, 0, undefined,
-          -Math.PI / 2, headBlinkSq(h, now));
+        /* selection grammar (Roger 2026-12-25): the picked head takes
+           its travelling-snake size at once. No coloured ring, bounce,
+           or later size morph. Unpicked heads still carry only the
+           invitation riff. */
+        Rail.head(ctx, h, now, {
+          d: sd, pos: hp, alpha: a, sq: Rail.blink(h, now),
+          ink: LIGHT ? PAL.tableColour(h.t).ink : 'rgba(240,246,255,0.85)'
+        });
+        /* the riff ring is this page's own invitation decoration */
         if (riff > 0) {
+          ctx.save();
+          ctx.globalAlpha = a;
           ctx.strokeStyle = 'rgba(255,240,200,' + (0.08 + 0.20 * riff).toFixed(3) + ')';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(hp.x, hp.y, h.r * (1 + 0.09 * riff) + 4, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.restore();
         }
-        /* selection grammar (Roger 2026-12-25): the picked head takes
-           its travelling-snake size at once. No coloured ring, bounce,
-           or later size morph. Unpicked heads still carry only the
-           invitation riff. */
-        const sizeK = sd / (h.r * 2);
-        ctx.fillStyle = LIGHT ? PAL.tableColour(h.t).ink : 'rgba(240,246,255,0.85)';
-        ctx.font = '600 ' + Math.round(h.r * 0.55 * sizeK) +
-          'px Andika, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('×' + h.t, hp.x, hp.y + h.r * 0.42 * sizeK);
-        ctx.restore();
       }
     }
 

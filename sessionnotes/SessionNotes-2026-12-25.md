@@ -1,0 +1,27 @@
+# Session notes — 2026-12-25
+
+## 10:55 — Puzzle/Twist bottom rails
+
+Roger, away from his desk and using the iOS version, asked first for the
+completion behaviour of Snake Puzzle and Tables Twist to be considered,
+then narrowed the immediate task: their bottom table chips/heads differ
+slightly and should be made the same before turning to Tilt Snake.
+
+The comparison found one deliberate difference and several accidental
+ones. The deliberate difference is the offer: single-table Snake Puzzle
+shows active plus topped tables only, while multi-table Tables Twist
+also shows the protected reach. That rule is recorded in TUNABLES
+(2026-12-18) and has been preserved.
+
+The accidental visual differences have been aligned in Snake Puzzle:
+station heads now use the Twist radius cap and bottom-rail height;
+numerals use the same `×n` form and table-ink colours; and the pause /
+watch controls share one bottom-right corner, with the disabled control
+hidden rather than occupying the rail's last station. Verified by
+headless phone-sized and iPad-sized screenshots: the heads match Twist's
+size and presentation and no longer sit beneath the show controls.
+
+Next design thread, when Roger is ready: Tilt Snake's family appearance
+and completion. The merged Tilt Snake currently has no completion
+behaviour beyond setting `isComplete`; the pre-rewrite museum version
+had table colours, eyes, refusals, and a home run.

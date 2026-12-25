@@ -188,10 +188,12 @@
       cursor: pointer; display: flex; align-items: center;
       justify-content: center; opacity: .55;
     }
-    #pauseBtn { right: 10px; }
-    #eyeBtn { right: 54px; }
+    /* pause and watch are never both meaningful: they share the one
+       show corner, the disabled one vanishing rather than occupying
+       the rail's last station */
+    #pauseBtn, #eyeBtn { right: 10px; }
     #pauseBtn:disabled, #eyeBtn:disabled {
-      opacity: .18; pointer-events: none;
+      visibility: hidden; pointer-events: none;
     }
     #pauseVeil {
       position: fixed; inset: 0; z-index: 44; display: none;
@@ -474,7 +476,7 @@
     const LEAVE_SPEED = 760;    // home is a little quicker than away
     const DANCE_SPEED = 560;    // the duet wanders, doesn't hurry
     const DANCE_PTS = 3;        // waypoints the heralded snake visits
-    const HEAD_R = 0.36;        // station head radius, × segD
+    const RAIL_HEAD_R = 22;     // station head radius cap, px — shared with Tables Twist
 
     /* two snakes sharing one bead — rung 2 of the tables progression
        (Roger, 2026-11-15): the only blank on the board is the
@@ -901,22 +903,30 @@
        animal once tapped. Stations, hit-testing, and the stretch/
        slinky path that carries a snake between its station and its
        dealt pose. */
-    function headR() {
-      return Math.min(segDBase * HEAD_R,
-        (W * 0.86 / 10) * 0.44);
+    /* the rail shares Tables Twist's geometry: edge-to-edge stations,
+       one size cap, numerals riding below the eyes. Puzzle keeps its
+       deliberate single-table offer — active plus topped, no protected
+       reach — but the heads themselves now speak the same size and
+       placement. The right reserve keeps the pause/watch circles off
+       the last station. */
+    function railGeom(n) {
+      const edge = 8, right = 54;
+      const span = Math.max(120, W - edge - right);
+      const spacing = span / Math.max(1, n);
+      const r = Math.min(RAIL_HEAD_R, spacing / 2 - 1.5, BOT_RESERVE / 2 - 10);
+      return { edge, spacing, r, y: H - BOT_RESERVE / 2 };
+    }
+    function headR(n = 3) {
+      return railGeom(n).r;
     }
     function stations() {
-      const r = headR(), y = bY + bH + (H - (bY + bH)) * 0.52;
       const out = [];
       const av = window.UWG ? UWG.avail() : null;
       const offer = av ? [...av.active, ...av.topped]
         : [2, 5, 10];   /* fail closed */
-      const n = offer.length;
-      /* the span keeps its right edge clear of the bottom-right
-         chrome corner — the pause/watch circles live there */
+      const g = railGeom(offer.length);
       offer.forEach((t, i) =>
-        out.push({ t, x: n === 1 ? W / 2
-          : W * 0.07 + i * (W * 0.79 / (n - 1)), y, r }));
+        out.push({ t, x: g.edge + g.spacing * (i + 0.5), y: g.y, r: g.r }));
       return out;
     }
     /* a table at play always needs somewhere to travel — if it sits
@@ -1218,8 +1228,9 @@
         let na = 0.85;
         if (headFade && (h.t === headFade.t || h.t === headFade.t2))
           na *= Math.max(0, 1 - (now - headFade.t0) / 400);
-        numeral(h.t, h.x, h.y + h.r * 0.42, h.r * 0.55,
-          'rgba(235,242,248,' + na + ')');
+        ctx.globalAlpha = a * na;
+        numeral('×' + h.t, h.x, h.y + h.r * 0.42, h.r * 0.55,
+          PAL.tableColour(h.t).ink);
         ctx.globalAlpha = 1;
       });
       ctx.restore();

@@ -108,7 +108,7 @@
     <button class="go" id="again">Another table</button>
   </div>
 
-  <script src="anim.js?v=37"></script>
+  <script src="anim.js?v=38"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
   <script>
@@ -121,6 +121,7 @@
     const CELL_GAP = 1.5;    // css px grid-line gap between cells
     const FLASH_SECS = 0.6;   // refusal flash duration
     const NUM_FONT = 0.38;   // cell numeral size as a fraction of cell
+    const LIVING_HEAD_SCALE = 1.22;  // awake/chosen head × dormant rail head
     const DEBUG_GRID = false;  // draw touch-resolution boundaries over cells
 
     /* ---------- canvas ---------- */
@@ -381,15 +382,16 @@
       layoutHeadSt();
       for (const h of headSt) {
         const chosen = h.t === chosenT && state !== 'idle';
-        Anim.stationHead(ctx, h.r * 2, { x: h.x, y: h.y }, null, h.t,
-          now, 0, chosen ? { l: 1, r: 1, bob: 0.05 * Math.sin(now / 350 + h.t) } : undefined,
+        const selK = chosen ? LIVING_HEAD_SCALE : 1;
+        Anim.stationHead(ctx, h.r * 2 * selK, { x: h.x, y: h.y }, null, h.t,
+          now, 0, undefined,
           -Math.PI / 2, headBlinkSq(h, now));
         ctx.fillStyle = 'rgba(240,246,255,0.85)';
-        ctx.font = '600 ' + Math.round(h.r * 0.55) +
+        ctx.font = '600 ' + Math.round(h.r * 0.55 * selK) +
           'px Andika, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42);
+        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42 * selK);
       }
     }
 
@@ -400,7 +402,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=48"></script>
+  <script src="nav.js?v=50"></script>
 </body>
 
 </html>

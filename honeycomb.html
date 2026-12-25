@@ -102,7 +102,7 @@
   <div id="params"></div>
 
   <script src="palette.js?v=7"></script>
-  <script src="anim.js?v=37"></script>
+  <script src="anim.js?v=38"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
 
@@ -164,6 +164,7 @@
     let   ORDERED = true;              // the word reads along the line
     let   NEAR_P = 0.25;               // near-miss distractor fraction
     const MAX_TABLES = 3;              // chip multi-select cap
+    const LIVING_HEAD_SCALE = 1.22;    // awake/chosen head × dormant rail head
     const T_MAX = 10;                  // chips offered — ×11/×12 wait
     // for the friendless question (every pair in 2..10 shares a
     // multiple in range, so crossings always exist)
@@ -340,7 +341,7 @@
         ...av.topped.map(t => ({ t, reach: false }))];
       const n = list.length, edge = 10;
       const spacing = (W - edge * 2) / n;
-      const r = Math.min(24, spacing / 2 - 1.5);
+      const r = Math.min(22, spacing / 2 - 1.5);
       const y = H - r - 12;
       const prev = headSt;
       headSt = [];
@@ -1028,9 +1029,11 @@
         /* the reach wears its dimness — selectable but visibly
            ahead-of-you; never pulsing an invitation (Roger 2026-12-18) */
         ctx.globalAlpha = on ? 1 : cap ? 0.42 : h.reach ? 0.55 : 1;
-        Anim.stationHead(ctx, h.r * 2 * (1 + 0.09 * riff),
+        const selK = on ? LIVING_HEAD_SCALE : 1;
+        const sd = h.r * 2 * (1 + 0.09 * riff) * selK;
+        Anim.stationHead(ctx, sd,
           { x: h.x, y: h.y }, null, h.t,
-          now, 0, on ? { l: 1, r: 1, bob: 0.05 * Math.sin(now / 350 + h.t) } : undefined,
+          now, 0, undefined,
           -Math.PI / 2, headBlinkSq(h, now));
         if (riff > 0) {
           ctx.strokeStyle = 'rgba(255,240,200,' + (0.08 + 0.20 * riff).toFixed(3) + ')';
@@ -1039,22 +1042,15 @@
           ctx.arc(h.x, h.y, h.r * (1 + 0.09 * riff) + 4, 0, Math.PI * 2);
           ctx.stroke();
         }
-        /* a chosen head wears its table's colour — the bold ring is
-           the shared selection grammar across the path games
-           (Roger, 2026-11-24) */
-        if (on) {
-          ctx.strokeStyle = tableColour(h.t);
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.arc(h.x, h.y, h.r + 4, 0, Math.PI * 2);
-          ctx.stroke();
-        }
-        ctx.fillStyle = 'rgba(240,246,255,0.85)';
-        ctx.font = '600 ' + Math.round(h.r * 0.55) +
+        /* selection grammar shared with Tables Twist (Roger 2026-12-25):
+           the chosen head simply takes its awake size — no coloured
+           ring, no bounce */
+        ctx.fillStyle = tableInk(h.t);
+        ctx.font = '600 ' + Math.round(h.r * 0.55 * selK) +
           'px Andika, -apple-system, sans-serif';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
-        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42);
+        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42 * selK);
         ctx.restore();
       }
     }
@@ -1334,7 +1330,7 @@
   </script>
 
   <script src="snake.js?v=2"></script>
-  <script src="nav.js?v=48"></script>
+  <script src="nav.js?v=50"></script>
 </body>
 
 </html>

@@ -782,3 +782,20 @@ shelved with inventory entry — "very good indeed" preserved.
 - snake.html IS tilt-snake.html now: the merged snake (touch+tilt coexistence, shared grammar) moved onto the old file's name; the pre-unification original is shelved in museum/tilt-snake-original-2026-12-19.html. snake.html is a redirect stub. The Snake entry is gone from the snake menu — the tile on the home page is the door.
 - The snake menu wears the light coat always.
 - The rotate-to-portrait restraint exists for the gyroscope's sake alone: it now applies only when tilt is genuinely in play (tilt enabled AND permission resolved). Touch-only players are orientation-free in both tilt snake and tilt ball.
+
+## 2026-12-25 — the family rail-size grammar
+`LIVING_HEAD_SCALE = 1.22` is the shared awake/dormant proportion. A
+chosen rail head simply takes its awake size: no selection ring, no
+bounce, and its `×n` numeral scales and stays seated with the face.
+Snake Puzzle, Honeycomb and Patterns use that rule directly. Honeycomb's
+station-head cap is now the shared 22px.
+
+Tables Twist adds the homecoming consequence: the living snake's diameter
+is the larger of its board-derived travelling size and
+`dormant rail diameter × LIVING_HEAD_SCALE`; a chosen station jumps
+straight to that diameter and remains there until the return is complete.
+`anim.js` accepts `birthD`: a completed lattice path grows from its
+circle diameter into the living snake over the ordinary settle-in, so
+size is an explicit coming-alive transformation rather than a replacement
+jump. Tilt Snake should inherit this grammar whole rather than inventing
+its own selection or completion sizes.

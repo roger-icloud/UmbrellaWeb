@@ -259,7 +259,7 @@
   <div id="demoRing"></div>
 
   <script src="snake.js?v=2"></script>
-  <script src="anim.js?v=37"></script>
+  <script src="anim.js?v=38"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=6"></script>
   <script src="evidence.js?v=1"></script>
@@ -477,7 +477,7 @@
     const DANCE_SPEED = 560;    // the duet wanders, doesn't hurry
     const DANCE_PTS = 3;        // waypoints the heralded snake visits
     const RAIL_HEAD_R = 22;     // station head radius cap, px — shared with Tables Twist
-    const RAIL_SELECT_GROW = 1.22;  // a waiting/picked head grows; no ring or bounce
+    const LIVING_HEAD_SCALE = 1.22;  // a waiting/picked head grows; no ring or bounce
 
     /* two snakes sharing one bead — rung 2 of the tables progression
        (Roger, 2026-11-15): the only blank on the board is the
@@ -1183,7 +1183,7 @@
         ctx.globalAlpha = a;
         /* the shared head drawn small for the rail — the chosen one
            simply grows, its eyes still on the partners on offer */
-        const selK = chosen ? RAIL_SELECT_GROW : 1;
+        const selK = chosen ? LIVING_HEAD_SCALE : 1;
         ctx.save();
         ctx.translate(h.x, h.y);
         ctx.scale(h.r * selK / (segD / 2), h.r * selK / (segD / 2));
@@ -2134,7 +2134,7 @@
     requestAnimationFrame(frame);
   </script>
 
-  <script src="nav.js?v=48"></script>
+  <script src="nav.js?v=50"></script>
 </body>
 
 </html>

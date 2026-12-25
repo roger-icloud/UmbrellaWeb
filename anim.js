@@ -301,6 +301,7 @@ window.Anim = (function () {
   let ctx = null, W = 0, H = 0;
   let bX = 0, bY = 0, bW = 0, bH = 0;
   let segD = 48, table = 0, segs = [];
+  let birthD = 0;              // optional diameter the handover grows from
   let onFade = null, onDone = null, fadeFired = false;
   let onPhrase = null;        // opts.onPhrase — fires at each phrase
                               // boundary with the incoming phrase's key
@@ -1123,6 +1124,7 @@ window.Anim = (function () {
     ctx = opts.ctx; W = opts.W; H = opts.H;
     bX = opts.board.x; bY = opts.board.y; bW = opts.board.w; bH = opts.board.h;
     segD = opts.segD; table = opts.table; segs = opts.segs;
+    birthD = opts.birthD || 0;
     onFade = opts.onFade || null; onDone = opts.onDone || null;
     onPhrase = opts.onPhrase || null;
     beginN++;
@@ -1292,15 +1294,22 @@ window.Anim = (function () {
       }
       if (state !== 'depart') allGone = false;
       if (pos[i] === null && state === 'depart') continue;
-      pos[i] = { x: sm.x, y: sm.y, sc };
+      pos[i] = { x: sm.x, y: sm.y, sc, birth: 1 };
       // settle-in: ease from the position the page left each segment to
-      // its trail spot — no visible rearrangement at the handover
+      // its trail spot — no visible rearrangement at the handover. If
+      // the page also names a birth diameter, size rides the same ease:
+      // lattice circles thicken into snake beads instead of being
+      // replaced by them in a jump.
       if (settleAge < SETTLE_SECS + N * SETTLE_STAGGER) {
         const st = Math.max(0, Math.min(1,
           (settleAge - i * SETTLE_STAGGER) / SETTLE_SECS));
         const e = st * st * (3 - 2 * st);
         pos[i].x = from[i].x + (pos[i].x - from[i].x) * e;
         pos[i].y = from[i].y + (pos[i].y - from[i].y) * e;
+        if (birthD) {
+          const k = birthD / segD;
+          pos[i].birth = k + (1 - k) * e;
+        }
       }
     }
     // home — the run.pile gathers (Roger, 2026-11-04): the head scans and
@@ -1528,9 +1537,10 @@ window.Anim = (function () {
     for (let i = N - 1; i >= 0; i--) {
       if (!pos[i]) continue;
       const s = segs[i], r = segD / 2;
+      const birth = pos[i].birth || 1;
       if (i === 0) {
         drawHead(pos[0], headFacing + (run.twistSt ? run.twistSt.a : 0),
-          now, pos[0].sc);
+          now, pos[0].sc * birth);
         continue;
       }
       let pop = 0;
@@ -1538,7 +1548,7 @@ window.Anim = (function () {
         const k = (now - beatT) / 1000 - i * BEAT_STAGGER;
         if (k > 0 && k < BEAT_HOLD) pop = Math.sin(k / BEAT_HOLD * Math.PI);
       }
-      const rr = r * (1 + pop * 0.12) * pos[i].sc;
+      const rr = r * (1 + pop * 0.12) * pos[i].sc * birth;
       ctx.beginPath(); ctx.arc(pos[i].x, pos[i].y, rr, 0, 7);
       ctx.fillStyle = tableColour(table); ctx.fill();
       if (pop > 0) {
@@ -1546,7 +1556,7 @@ window.Anim = (function () {
         ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
         ctx.stroke();
       }
-      numeral(s.expected, pos[i].x, pos[i].y, segD * 0.34 * pos[i].sc,
+      numeral(s.expected, pos[i].x, pos[i].y, segD * 0.34 * pos[i].sc * birth,
         tblShade(table).ink);
     }
     ctx.globalAlpha = 1;

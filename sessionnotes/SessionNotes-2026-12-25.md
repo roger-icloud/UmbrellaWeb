@@ -62,3 +62,39 @@ straight to the exact animation size; there is no later swelling or
 shrinking during the merge. Fast-forwarded iPhone-8 stills show the
 grammar working; the completion snakes are necessarily chunkier there,
 and Roger should judge whether that is a benefit or too much theatre.
+
+## 12:15 — implementing the family grammar
+
+Roger widened the step-by-step rail work into the real objective: one
+consistent grammar across the existing decorated pages and screen sizes,
+then one later application of that grammar to Tilt Snake. He authorised
+implementation without further guidance, after confirming the existing
+state was safely committed (`b002b86`).
+
+The implementation now treats size as a state grammar rather than a
+collection of local adjustments:
+
+- `LIVING_HEAD_SCALE = 1.22` names the awake/dormant proportion.
+- In Snake Puzzle, Honeycomb and Patterns a chosen rail head simply
+  grows to that awake size — no ring and no bounce — while its numeral
+  scales with the face.
+- Honeycomb's station-head cap is brought down to the shared 22px and
+  its daylight numerals use table ink.
+- In Tables Twist the travelling snake diameter is whichever is larger:
+  the board's own travelling size, or the dormant rail diameter × 1.22.
+  A chosen rail head jumps directly to exactly that travelling size.
+- `anim.js` now accepts `birthD`. Tables Twist passes the lattice-circle
+  diameter, so the small path circles visibly thicken into snake beads
+  during the settle-in instead of being replaced by a large snake in a
+  single jump.
+
+Verified with headless iPhone-8 and iPad stills: the transformation is
+visible rather than instantaneous, the receiver and returning snake meet
+at one size, Honeycomb shows enlarged ringless selected heads correctly
+on both sizes, and Patterns shows the same enlarged/no-bounce behaviour
+inside its existing dark presentation.
+
+The replacement of the arbitrary `TRAVEL_HEAD_MIN = 50` is important:
+the floor is now derived from the dormant rail head rather than a fixed
+pixel number. This is the grammar Tilt Snake should inherit when its
+family appearance and completion are rebuilt.

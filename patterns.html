@@ -109,6 +109,7 @@
   </div>
 
   <script src="anim.js?v=39"></script>
+  <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
   <script>
@@ -121,7 +122,6 @@
     const CELL_GAP = 1.5;    // css px grid-line gap between cells
     const FLASH_SECS = 0.6;   // refusal flash duration
     const NUM_FONT = 0.38;   // cell numeral size as a fraction of cell
-    const LIVING_HEAD_SCALE = 1.22;  // awake/chosen head × dormant rail head
     const DEBUG_GRID = false;  // draw touch-resolution boundaries over cells
 
     /* ---------- canvas ---------- */
@@ -159,39 +159,18 @@
        (Roger 2026-12-18) — the active three plus any topped table,
        no reach; unearned tables simply absent. guest.js missing →
        the school opening, never the whole rail */
+    /* the rail's shared machinery — layout, blink, hit, head drawing —
+       lives in rail.js (2026-12-25); what stays here is the pedagogy:
+       which tables are offered and which is awake */
     function layoutHeadSt() {
       const av = window.UWG ? UWG.avail() : { active: [2, 5, 10], reach: [], topped: [] };
-      const list = [...av.active, ...av.topped];
-      const n = list.length, edge = 8;
-      const spacing = (W - edge * 2) / n;
-      const r = Math.min(22, spacing / 2 - 1.5, BOT_RESERVE / 2 - 10);
-      const y = H - BOT_RESERVE / 2;
-      const prev = headSt;
-      headSt = [];
-      for (let i = 0; i < n; i++) {
-        const h = { t: list[i], x: edge + spacing * (i + 0.5), y, r };
-        const pv = prev.find(p => p.t === h.t);
-        if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
-        headSt.push(h);
-      }
-    }
-    function headBlinkSq(h, now) {
-      if (h.bA === undefined) h.bA = now + Math.random() * 5000;
-      if (h.b0 === undefined || h.b0 < 0) {
-        if (now < h.bA) return 1;
-        h.b0 = now;
-      }
-      const k = (now - h.b0) / 280;
-      if (k >= 1) {
-        h.b0 = -1;
-        h.bA = now + 2400 + Math.random() * 3600;
-        return 1;
-      }
-      return 1 - Math.sin(k * Math.PI) * 0.88;
+      headSt = Rail.layout({
+        W, H, offer: [...av.active, ...av.topped],
+        botReserve: BOT_RESERVE, prev: headSt
+      });
     }
     function pickHead(t) {
-      const wh = headSt.find(h => h.t === t);
-      if (wh) wh.b0 = performance.now();
+      Rail.wink(headSt.find(h => h.t === t));
       chosenT = t;
       reset(t);
     }
@@ -262,8 +241,7 @@
     cv.addEventListener('pointerdown', (t) => {
       /* a head tap picks any time — heads never lock; the board tap
          resolves only while playing */
-      const ph = headSt.find(h =>
-        Math.hypot(t.clientX - h.x, t.clientY - h.y) <= h.r * 1.5);
+      const ph = Rail.hit(headSt, t.clientX, t.clientY);
       if (ph) { pickHead(ph.t); return; }
       if (state !== 'play' || paused) return;
       const gx = (t.clientX - bX) / cell;
@@ -382,16 +360,11 @@
       layoutHeadSt();
       for (const h of headSt) {
         const chosen = h.t === chosenT && state !== 'idle';
-        const selK = chosen ? LIVING_HEAD_SCALE : 1;
-        Anim.stationHead(ctx, h.r * 2 * selK, { x: h.x, y: h.y }, null, h.t,
-          now, 0, undefined,
-          -Math.PI / 2, headBlinkSq(h, now));
-        ctx.fillStyle = 'rgba(240,246,255,0.85)';
-        ctx.font = '600 ' + Math.round(h.r * 0.55 * selK) +
-          'px Andika, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42 * selK);
+        const selK = chosen ? Rail.LIVING_HEAD_SCALE : 1;
+        Rail.head(ctx, h, now, {
+          d: h.r * 2 * selK, sq: Rail.blink(h, now),
+          ink: 'rgba(240,246,255,0.85)'
+        });
       }
     }
 

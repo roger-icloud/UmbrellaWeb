@@ -103,6 +103,7 @@
 
   <script src="palette.js?v=7"></script>
   <script src="anim.js?v=39"></script>
+  <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
 
@@ -164,7 +165,6 @@
     let   ORDERED = true;              // the word reads along the line
     let   NEAR_P = 0.25;               // near-miss distractor fraction
     const MAX_TABLES = 3;              // chip multi-select cap
-    const LIVING_HEAD_SCALE = 1.22;    // awake/chosen head × dormant rail head
     const T_MAX = 10;                  // chips offered — ×11/×12 wait
     // for the friendless question (every pair in 2..10 shares a
     // multiple in range, so crossings always exist)
@@ -336,36 +336,15 @@
        opening only, never the whole rail */
     function layoutHeadSt() {
       const av = window.UWG ? UWG.avail() : { active: [2, 5, 10], reach: [], topped: [] };
-      const list = [...av.active.map(t => ({ t, reach: false })),
-        ...(av.reach || []).map(t => ({ t, reach: true })),
-        ...av.topped.map(t => ({ t, reach: false }))];
-      const n = list.length, edge = 10;
-      const spacing = (W - edge * 2) / n;
-      const r = Math.min(22, spacing / 2 - 1.5);
-      const y = H - r - 12;
-      const prev = headSt;
-      headSt = [];
-      for (let i = 0; i < n; i++) {
-        const h = { t: list[i].t, reach: list[i].reach,
-          x: edge + spacing * (i + 0.5), y, r };
-        const pv = prev.find(p => p.t === h.t);
-        if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
-        headSt.push(h);
-      }
-    }
-    function headBlinkSq(h, now) {
-      if (h.bA === undefined) h.bA = now + Math.random() * 5000;
-      if (h.b0 === undefined || h.b0 < 0) {
-        if (now < h.bA) return 1;
-        h.b0 = now;
-      }
-      const k = (now - h.b0) / 280;
-      if (k >= 1) {
-        h.b0 = -1;
-        h.bA = now + 2400 + Math.random() * 3600;
-        return 1;
-      }
-      return 1 - Math.sin(k * Math.PI) * 0.88;
+      /* the shared machinery lives in rail.js (2026-12-25); what stays
+         here is the offer itself and the reach flag it carries */
+      headSt = Rail.layout({
+        W, H,
+        offer: [...av.active.map(t => ({ t, reach: false })),
+          ...(av.reach || []).map(t => ({ t, reach: true })),
+          ...av.topped.map(t => ({ t, reach: false }))],
+        edge: 10, y: r => H - r - 12, prev: headSt
+      });
     }
     function pickHead(t) {
       /* insist on three, as find tables does (Roger, 2026-11-24): the
@@ -373,8 +352,7 @@
          the third wakes. A fourth is refused; a picked head can be
          put back first. */
       if (state !== 'idle') return;
-      const wh = headSt.find(h => h.t === t);
-      if (wh) wh.b0 = performance.now();
+      Rail.wink(headSt.find(h => h.t === t));
       if (tables.includes(t)) tables = tables.filter(x => x !== t);
       else if (tables.length < MAX_TABLES) tables.push(t);
       document.getElementById('again').style.display = 'none';
@@ -788,8 +766,7 @@
 
     cv.addEventListener('pointerdown', e => {
       /* a head tap toggles its table any time — heads never lock */
-      const ph = headSt.find(h =>
-        Math.hypot(e.clientX - h.x, e.clientY - h.y) <= h.r * 1.5);
+      const ph = Rail.hit(headSt, e.clientX, e.clientY);
       if (ph) { pickHead(ph.t); press = { mode: 'head' }; return; }
       if (state !== 'play') return;
       press = { x: e.clientX, y: e.clientY, mode: null, type: e.pointerType };
@@ -1025,33 +1002,29 @@
            pulse slightly bigger and brighter (Roger, 2026-11-24) */
         const riff = state === 'idle' && !on && !h.reach
           ? (Math.sin(now / 320 + h.t * 1.3) + 1) / 2 : 0;
-        ctx.save();
         /* the reach wears its dimness — selectable but visibly
            ahead-of-you; never pulsing an invitation (Roger 2026-12-18) */
-        ctx.globalAlpha = on ? 1 : cap ? 0.42 : h.reach ? 0.55 : 1;
-        const selK = on ? LIVING_HEAD_SCALE : 1;
+        const a = on ? 1 : cap ? 0.42 : h.reach ? 0.55 : 1;
+        const selK = on ? Rail.LIVING_HEAD_SCALE : 1;
         const sd = h.r * 2 * (1 + 0.09 * riff) * selK;
-        Anim.stationHead(ctx, sd,
-          { x: h.x, y: h.y }, null, h.t,
-          now, 0, undefined,
-          -Math.PI / 2, headBlinkSq(h, now));
+        /* selection grammar shared with Tables Twist (Roger 2026-12-25):
+           the chosen head simply takes its awake size — no coloured
+           ring, no bounce */
+        Rail.head(ctx, h, now, {
+          d: sd, alpha: a, sq: Rail.blink(h, now), ink: tableInk(h.t)
+        });
+        /* the riff ring is this page's own invitation — the shared
+           rail draws the head, the page draws its decorations */
         if (riff > 0) {
+          ctx.save();
+          ctx.globalAlpha = a;
           ctx.strokeStyle = 'rgba(255,240,200,' + (0.08 + 0.20 * riff).toFixed(3) + ')';
           ctx.lineWidth = 2;
           ctx.beginPath();
           ctx.arc(h.x, h.y, h.r * (1 + 0.09 * riff) + 4, 0, Math.PI * 2);
           ctx.stroke();
+          ctx.restore();
         }
-        /* selection grammar shared with Tables Twist (Roger 2026-12-25):
-           the chosen head simply takes its awake size — no coloured
-           ring, no bounce */
-        ctx.fillStyle = tableInk(h.t);
-        ctx.font = '600 ' + Math.round(h.r * 0.55 * selK) +
-          'px Andika, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('×' + h.t, h.x, h.y + h.r * 0.42 * selK);
-        ctx.restore();
       }
     }
 

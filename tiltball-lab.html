@@ -966,17 +966,11 @@
        2026-12-15: the rail is gone; the ball materialises on the
        table puzzle-fashion, never hurled) */
     function spawnPoint() {
-      /* low on the table (Roger 2026-12-15): the mouths sit up-table,
-         so a bottom spawn is the longest runway — time to read the
-         number and choose a direction before any decision is due */
-      for (let tries = 0; tries < 40; tries++) {
-        const x = Wd / 2 + (Math.random() - 0.5) * Wd * 0.5;
-        const y = playH() * 0.86 + (Math.random() - 0.5) * playH() * 0.10;
-        let clear = true;
-        for (const h of activeHoles())
-          if (Math.hypot(x - holeX(h), y - holeY(h)) < HOLE_R * 3) { clear = false; break; }
-        if (clear) return { x, y };
-      }
+      /* fixed, bottom-middle (Roger 2026-12-26): the ball waits
+         quietly where it materialised — no lottery in where a number
+         starts, so the runway to each mouth is a constant of the
+         geography and the timing evidence can be read against it.
+         The number itself eases upright at rest, as before */
       return { x: Wd / 2, y: playH() * 0.86 };
     }
 

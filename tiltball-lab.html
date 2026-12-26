@@ -427,11 +427,18 @@
       },
       seven: {
         label: 'the seven', holes: [2, 3, 4, 5, 6, 7, 9],
-        rails: { 7: 'sa', 9: 'sa',
-                 4: 'sb', 6: 'sb',
-                 2: 'sc', 3: 'sc', 5: 'sc' },
+        /* difficult at the front (Roger, 2026-12-26 — the settled
+           grammar): the hard mouths sit nearest the spawn, so a hard
+           ball's journey is short — failure cheap, retry quick. The
+           easy last-digit tables wait furthest up-table: their long
+           voyage is steering practice, not a test. Rows run easy→hard
+           far→near: last-digit {2,5}, rule-based {3,4}, and the front
+           {6,9,7} — overlap, digit-sum-big, real division */
+        rails: { 2: 'sa', 5: 'sa',
+                 3: 'sb', 4: 'sb',
+                 6: 'sc', 9: 'sc', 7: 'sc' },
         rackRows: 'seven',
-        blurb: 'two rows of two, one of three — a look-test'
+        blurb: 'two rows of two, one of three — difficult at the front'
       },
       latt: {
         label: 'lattice 2-3-2', holes: [2, 3, 4, 5, 6, 7, 9],

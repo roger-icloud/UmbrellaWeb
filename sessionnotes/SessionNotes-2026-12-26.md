@@ -78,3 +78,39 @@ per-device answer. Not decided — recorded so the question is not lost.
 
 LOGGED ONLY — no action taken or planned until Roger says otherwise.
 Filed here rather than TUNABLES because it is a defect, not a dial.
+
+## 03:30 — the placement grammar is settled: difficult at the front
+
+The design conversation that opened tonight (Roger, ~02:50): seven
+holes are feasible and playable even on a small phone, so it is time
+to consider the screen developing — 3, 4, 5, then 7 holes as number
+skills grow — plus the tuning of which holes are offered and how they
+are placed.
+
+Key positions established in discussion:
+
+- **Progression sizes**: simple layouts progressing 3 → 4 → 5 → 7
+  holes, Roger's proposal, endorsed. Recommended principle (his, in
+  spirit, and he did not dissent): growth by accretion, never
+  rearrangement — a hole once placed never moves when a new one
+  arrives, so the screen's development is itself the cumulative
+  construction reward.
+- **Placement grammar — SETTLED**: "the overriding principle is more
+  difficult at the front — shorter distance = better answer" (Roger,
+  verbatim). Hard mouths near the spawn: a hard ball fails cheaply and
+  retries quickly; the difficulty lives in the reading, not the
+  voyage. Easy balls make the long voyages — steering practice, not
+  test. Roger was surprised the lattice/seven distinction had survived
+  at all; it is now dead.
+- **Membership — OPEN**: whether hole sets ride the family's shared
+  guest record (active + reach + topped — my inclination, stated) or a
+  fixed curriculum order like the original tilt-ball's STAGES. Roger
+  has not yet decided.
+
+Implemented immediately: **the seven is re-graded**. Rows now run
+easy→hard, far→near: last-digit {2,5} far up-table, rule-based {3,4}
+mid, and the front row {6,9,7} nearest the spawn — overlap,
+digit-sum-big, real division. The lattice, wide and pyramid
+arrangements are left untouched for now: they are look-tests due to be
+superseded by the progression work, and re-grading them would only
+muddy the comparison record.

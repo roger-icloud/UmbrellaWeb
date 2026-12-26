@@ -114,3 +114,45 @@ digit-sum-big, real division. The lattice, wide and pyramid
 arrangements are left untouched for now: they are look-tests due to be
 superseded by the progression work, and re-grading them would only
 muddy the comparison record.
+
+## 03:55 — twelve labels, seven seats, and the adaptive sketch
+
+The design conversation continued. Positions taken and facts established:
+
+- Roger: seven holes is the right level of manual/number challenge (on
+  iPad Air at least). What is missing: ×8, ×11, ×12 as holes, and "?".
+  Numbered holes should remain constant in position. Seven holes with
+  twelve possible labels "strongly leans to variable geography" — the
+  occupied geography varies with the child because the subset varies.
+- Fact check (correcting Roger's belief that "up to 12 was
+  everywhere"): the shared record's school ladder IS the full
+  [2,5,10,3,4,6,8,9,7,11,12] — and Patterns genuinely offers ×11/×12
+  when the record reaches them. Honeycomb alone caps at ×10
+  (T_MAX, "×11/×12 wait" — a local design decision, not a family one).
+  So the lab vocabulary is the eleven tables plus "?" = exactly the
+  twelve labels Roger intuited.
+- Consequence noted: seven seats and twelve labels forces a sliding
+  window — easy holes must retire for hard ones to arrive. That is a
+  new event in the family (nothing has ever departed a table before)
+  and reads naturally as graduation. The family record's avail() IS
+  already such a window (active + reach + topped), so if holes are the
+  record, joining/retiring need no new machinery. Recommendation
+  hardened in discussion: the holes should be the record. Not yet
+  settled by Roger.
+- Roger's long-term sketch for the lab: "a complex mix of holes
+  available determining range of numbers served, user ability, and
+  adaptive considerations for both adjustables". Noted for the design:
+  the ability signal already exists — the record stores per-fact
+  median answer times, wrong counts, and computes typical() per table,
+  with FLUENT_CEILING as the absolute anchor. The lab can read fluency
+  rather than measure it afresh.
+- Caution offered: two coupled adaptive adjustables (which holes,
+  which numbers) are hard to evaluate even with diary evidence.
+  Suggested order of works: fixed window geography first, then adapt
+  the numbers served (the gentler dial — the original game already had
+  EARLY_CEIL/MAX_CEIL/MULT_MAX as primitive versions), adapt hole
+  membership last.
+- Next implementable step when Roger says the word: the master
+  position map — twelve canonical positions with difficult-at-the-front
+  grading, drafted on paper (coordinates, no code) for his judgement
+  before it touches the lab.

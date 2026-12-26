@@ -297,10 +297,9 @@
     const CLEAN_FRAC = 0.6;   /* share of balls homed first-try that
         advances the stage — every dealt ball has a true home, so the
         discrimination being tested is "did it go straight home" */
-    const GAME_RACKS = 3;     /* Roger 2026-11-18: a game is three clean
-       racks — then the encore: every earned ball springs back out,
-       rattles loose around the cushions, drains one by one, and the
-       house snake winks the empty board closed */
+    const GAME_RACKS = 1;     /* Roger 2026-12-26: a game is ONE rack of
+        ten — quick with touch, slow enough with tilt steering; the
+        encore follows the first clean rack */
     const ENCORE_LOOSE = 4.8; // s of free multiball before the drain
     const DRAIN_SPEED = 340;  // balls' homing speed on the way out
     const SLOP_TAX = 0.7;     /* speed kept per wrong-home bounce —
@@ -459,6 +458,35 @@
       },
     };
     const arrName = new URLSearchParams(location.search).get('arr');
+    /* the window (Roger 2026-12-26): the holes ARE the family record's
+       offer — the active tables, then the protected reach, then
+       graduated tables filling any seats left, seven at most. Seating
+       grades difficulty toward the spawn: the hardest mouths take the
+       front row (difficult at the front, the settled grammar), the
+       easiest wait up-table. Read once at boot — a window that slides
+       mid-sitting is the refinement the evidence phase will judge */
+    if (arrName === 'window') {
+      var av = window.UWG ? UWG.avail()
+        : { active: [2, 5, 10], reach: [3, 4, 6], topped: [] };
+      var seats = [];
+      [av.active, av.reach || [], av.topped || []].forEach(list =>
+        list.forEach(t => { if (!seats.includes(t)) seats.push(t); }));
+      var winHoles = seats.slice(0, 7);
+      /* easiest → hardest in school-ladder order (mirrors guest.js's
+         SCHOOL, kept here because the ladder there is private) */
+      var DIFF = [2, 5, 10, 3, 4, 6, 8, 9, 7, 11, 12];
+      var winRails = {};
+      winHoles.slice()
+        .sort((a, b) => DIFF.indexOf(b) - DIFF.indexOf(a))
+        .forEach((t, i) => {
+          winRails[t] = i < 3 ? 'sc' : i < 5 ? 'sb' : 'sa';
+        });
+      ARRANGEMENTS.window = {
+        label: 'the window', holes: winHoles,
+        rails: winRails, rackRows: 'seven',
+        blurb: 'the holes are the record’s offer — difficult at the front'
+      };
+    }
     const LAB = { arr: arrName && ARRANGEMENTS[arrName] ? arrName : null };
     let liveSince = 0;          // when the live ball fed — decision clock
     const transcript = [];

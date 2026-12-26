@@ -210,3 +210,29 @@ Answering the morning's decision inventory, Roger ruled:
   is steering evidence and should not contaminate fluency readings.
   The fixed spawn makes per-hole distances constant, so correction is
   simple arithmetic if raw times are ever compared across holes.
+
+## 17:00 — the window arrangement and one-rack games (IMPLEMENTED)
+
+Roger settled two more inventory items and approved implementation
+("I'm happy to see it implemented and make refinements to data when we
+have some"):
+
+- **Hole membership: the family reach it is, +3.** A new arrangement,
+  `?arr=window`, computes its holes from the shared record at boot:
+  active tables first, then the three deep protected reach, then
+  graduated tables filling any seats left — seven at most. Seating
+  grades difficulty toward the spawn in the seven's 2-2-3 geography:
+  hardest three in the front row, next two mid, easiest far.
+  Difficulty ranking mirrors guest.js's school-ladder order. Verified
+  on a fresh record: holes 2,5,10,3,4,6 with the reach ×3×4×6 at the
+  front and ×2 alone up-table. Known v1 limitation: read once at boot
+  — a window sliding mid-sitting is evidence-phase refinement, as is
+  the positional-constancy question (a hole's seat currently depends
+  on the window's shape at boot, so the master position map remains
+  open work).
+- **Round shape: one rack of ten.** GAME_RACKS is now 1 — "quick with
+  touch, slow enough with tilt steering" (Roger). The encore follows
+  the first clean rack. Note for the evidence phase: an unclean rack
+  still doesn't count, so game length varies with performance —
+  whether that gatekeeping is right is exactly the kind of thing the
+  diary will show.

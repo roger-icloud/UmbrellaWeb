@@ -236,3 +236,23 @@ have some"):
   still doesn't count, so game length varies with performance —
   whether that gatekeeping is right is exactly the kind of thing the
   diary will show.
+
+## 17:15 — the window's first bug: holes that weren't there (FIXED)
+
+Roger's first audition screenshot showed holes overlapping in pairs at
+the top and the difficult-at-front row empty. Reproduced exactly once
+his record was inferred: with ×3 topped, the window's reach includes
+×11 — and ×11/×12 had NO entries in the lab's HOLES table at all
+(the original game's curriculum never used them; only ×13 sits beyond
+×9). The chain of consequences: the ×11 hole silently didn't exist →
+the front row deflated from three holes to two → the two-count seat
+map for that row was an empty array (truthy but indexless) → both
+front holes read position undefined → the lost-hole parking spread
+them at the top of the table in overlapping pairs next to the far row.
+Three fixes, one per link: ×11 and ×12 joined HOLES; the front row's
+one- and two-count positions are filled in; an empty xs entry now
+falls through to the even spread instead of parking. Verified against
+the inferred record — active [4,6,8], reach [9,7,11]: ×7×9×11 at the
+front, ×6×8 mid, ×2×4 up-table, exactly the grammar intended. The
+silver lining: ×11 has now made its first appearance anywhere in the
+family as a playable hole, at the front, where it belongs.

@@ -328,6 +328,12 @@
       { v: 9,  rail: 'mid', depth: 2 },
       // far row — the deep shots, cushion as backstop
       { v: 7,  rail: 'far', depth: 4 },
+      /* 11 and 12 joined for the window arrangement (2026-12-26): the
+         family ladder reaches them, so the lab's holes must too —
+         a window table with no hole simply vanished, deflating its
+         row and orphaning neighbours into overlapping pairs */
+      { v: 11, rail: 'far', depth: 4 },
+      { v: 12, rail: 'far', depth: 4 },
       { v: 13, rail: 'far', depth: 5 },
       // centre rail — opens last; central and equally available
       { v: 0,  rail: 'ctr', depth: 6, label: '?' },
@@ -580,7 +586,7 @@
         RAIL.sb = { y: 0.31, flat: true,
                     xs: [[], [0.5], [0.32, 0.68]] };
         RAIL.sc = { y: 0.51, flat: true,
-                    xs: [[], [], [], [0.12, 0.50, 0.88]] };
+                    xs: [[], [0.5], [0.25, 0.75], [0.12, 0.50, 0.88]] };
       } else if (arr.rackRows === 'lattice') {
         /* Roger's lattice 2026-12-21: 2-3-2 flat rows, no rack offsets,
            easy and deep tables mixed rather than depth-graded */
@@ -767,7 +773,10 @@
           /* a row fuller than its xs list once could have thrown
              mid-layOut — spread extras evenly instead of dying */
           const xs = r.xs[row.length];
-          const fx = xs ? xs[i] : (i + 1) / (row.length + 1), fy = r.y;
+          /* an empty xs entry is no position at all (2026-12-26 —
+             truthy yet indexless, it orphaned holes into the lost
+             parking row) — fall through to the even spread */
+          const fx = xs && xs.length ? xs[i] : (i + 1) / (row.length + 1), fy = r.y;
           /* the stagger: alternate heads rise and sink; the same phase
              every row so stacked rows move together, amplitude trimmed
              by the headroom each row actually has */

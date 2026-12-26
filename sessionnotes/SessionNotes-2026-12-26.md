@@ -156,3 +156,25 @@ The design conversation continued. Positions taken and facts established:
   position map — twelve canonical positions with difficult-at-the-front
   grading, drafted on paper (coordinates, no code) for his judgement
   before it touches the lab.
+
+## 04:05 — a principle, verbatim (Roger)
+
+"I never promised you an easy life!! … I think ergonomics for user
+comes ahead of ease of recording."
+
+Context: Devin had cautioned that two coupled adaptive adjustables
+(which holes, which numbers) would be hard to evaluate even with diary
+evidence. Roger's ruling: the child's ergonomics outranks the
+instrument's convenience — the adaptive ambition stands at full.
+Conceded in reply, and worth keeping honest: the caution was weaker
+than it sounded, because the lab already logs everything needed to
+reconstruct why any deal happened — holes open, ball served, record
+state at that moment — so adaptation decisions can be replayed after
+the fact. "Hard to evaluate" meant harder for the analyst, which is
+exactly what was never promised protection from.
+
+**Design direction settled this night:** seven seats (the iPhone
+maximum), twelve labels (the eleven tables plus "?"), holes as the
+record's sliding window, constant position per label, variable
+geography, difficult at the front, both adjustables (membership,
+numbers served) ultimately adaptive to ability. Recording copes.

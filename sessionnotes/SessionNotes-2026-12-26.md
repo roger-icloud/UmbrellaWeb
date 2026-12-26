@@ -1,0 +1,63 @@
+# Session notes — 2026-12-26
+
+## 02:50 — Tables Twist rotation bug (LOGGED, no action yet — Roger)
+
+Roger, on iPad: moving from portrait to landscape during the completion
+phase changes the size of a snake; rotating back to portrait does not
+restore the original size. He suspects orientation locking during a
+game would help, and asks whether the problem disappears in the Swift
+port.
+
+### Root cause (investigated at report time, no fix yet)
+
+Not one bug but a small cascade, all in how geometry meets rotation:
+
+1. **A running completion cannot be re-fitted.** `startCircuit` computes
+   `livingPlan().segD` once and bakes it — with the board rect and the
+   rail target — into `Anim.begin`. `resize()` refits the comb and the
+   rail on every viewport change, but the in-flight performance keeps
+   the geometry of the world it started in. Rotating back changes
+   nothing because nothing recomputes a performance already running.
+2. **The pause is input-only.** The orientation guard's `paused` blocks
+   taps and shows the "Turn upright" overlay, but it does not freeze the
+   animation clock — the performance runs on underneath the overlay,
+   and each circuit begun while landscape gets landscape sizing.
+3. **The meeting-of-equals can break.** The rail's chosen heads resize
+   live with the viewport (`livingPlan` re-derived every frame), while
+   the snake travelling to meet them does not — so even without a
+   circuit boundary the homecoming sizes can disagree mid-rotation.
+4. iOS reports intermediate dimensions during a rotation, so even a
+   quick portrait→landscape→portrait flap can bake wrong geometry
+   without the user ever "settling" in landscape.
+
+### Why locking is not available on the web
+
+Browsers cannot truly lock orientation (the Screen Orientation API's
+lock is unreliable-to-absent on iOS Safari). The overlay is the polite
+approximation — but as this bug shows, pausing input is not the same as
+pausing the world. Options when this is acted on: freeze the completion
+clock while paused, re-fit (or restart) a performance across rotations,
+or simply accept the overlay as sufficient and let the round re-deal.
+
+### Will Swift make it disappear? (answer to Roger's question)
+
+Mostly yes, for two reasons:
+
+- **Native can really lock.** A SwiftUI/UIKit screen can declare
+  portrait-only (`supportedInterfaceOrientations`); the rotation simply
+  never happens, so this whole class of bug cannot occur during play.
+- **Layout is recomputed, not measured once.** SwiftUI re-evaluates
+  layout declaratively when the environment changes rather than our
+  canvas pattern of measuring a settling viewport and freezing the
+  measurement into a one-shot animation.
+
+The honest caveat: one design question survives the port — should a
+completion performance re-fit if the world changes underneath it? In
+Swift the question becomes moot in practice because locking is real,
+but the web version will still need its own answer (most likely: freeze
+the performance while paused, since the overlay already hides it).
+
+### Status
+
+LOGGED ONLY — no action taken or planned until Roger says otherwise.
+Filed here rather than TUNABLES because it is a defect, not a dial.

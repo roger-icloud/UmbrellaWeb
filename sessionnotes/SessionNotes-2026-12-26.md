@@ -57,6 +57,23 @@ Swift the question becomes moot in practice because locking is real,
 but the web version will still need its own answer (most likely: freeze
 the performance while paused, since the overlay already hides it).
 
+### Porting shape (Roger's follow-up, same night)
+
+Roger asked whether the overlay solution would need "unpicking" in a
+Swift port. It will not: the overlay is self-contained scaffolding (one
+div, one orientation check, one input gate) that simply is not ported.
+What travels is the **policy** — orientation fixed during play — which
+in Swift is a one-line declaration done properly. Mechanism discarded,
+policy kept.
+
+### Open design question for the Swift version
+
+Whether portrait-only is right **on iPad** at all. On a phone it is
+obviously correct; on iPad, landscape is a natural way to hold the
+device (case, keyboard, lap). The web guard treats all handhelds
+identically because the browser offers no better option; Swift allows a
+per-device answer. Not decided — recorded so the question is not lost.
+
 ### Status
 
 LOGGED ONLY — no action taken or planned until Roger says otherwise.

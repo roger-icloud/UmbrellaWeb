@@ -178,3 +178,35 @@ maximum), twelve labels (the eleven tables plus "?"), holes as the
 record's sliding window, constant position per label, variable
 geography, difficult at the front, both adjustables (membership,
 numbers served) ultimately adaptive to ability. Recording copes.
+
+## 12:35 — Roger's inventory decisions
+
+Answering the morning's decision inventory, Roger ruled:
+
+- **Spawn: fixed bottom-middle, constant** — the ball waits quietly
+  for a touch or a tilt, number visible and oriented to the user. No
+  lottery in where a number starts; runways become constants of the
+  geography. IMPLEMENTED same hour (the orientation-at-rest behaviour
+  already existed; the change is the fixed position).
+- **Initial hole membership**: "much as honeycomb and tables twist
+  with current tables + 2 next tables (is that correct?)". Answer
+  given: the family reach is actually THREE tables deep
+  (REACH_STEPS=3), so +2 is a small deliberate deviation, not the
+  family default — but it fits the seven seats well: 3 active + 2
+  reach leaves 2 seats for graduated tables. Not yet settled.
+- **Refusal grammar**: as at present, for now.
+- **Round shape**: unsure — suggested 6 balls for now. Tension flagged:
+  the quota system promises every open hole at least one ball per
+  rack, and 6 balls cannot cover 7 open holes; either the quota
+  relaxes or 6 applies only while few holes are open. (Current:
+  RACK_SIZE 10, three racks per game.) Open.
+- **Evidence**: Roger relies on Devin's judgement — correct-first-time,
+  refusals, distinguishing genuine difficulty from guessing, "pretty
+  much all you consider valid to glean".
+- **Timings and distance**: Roger's own question — do timings need to
+  allow for distance from spawn? Answer given: yes but better — split
+  the evidence. Decision latency (reveal → first purposeful movement)
+  and first-approach correctness are the number evidence; voyage time
+  is steering evidence and should not contaminate fluency readings.
+  The fixed spawn makes per-hole distances constant, so correction is
+  simple arithmetic if raw times are ever compared across holes.

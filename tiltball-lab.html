@@ -2084,7 +2084,25 @@
       return rot !== t;
     }
 
+    /* the contact shadow (Roger 2026-12-27 — the glide review): a ball
+       floating in empty whitespace reads as gliding no matter how true
+       the rotation; the soft patch where it meets the table is what
+       grounds it — pressed to the felt at rest, sliding with it as it
+       rolls. Drawn BEFORE the ball in both ball painters */
+    function contactShadow(x, y, r, a) {
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.translate(x, y + r * 0.88);
+      ctx.scale(1, 0.38);
+      const sg = ctx.createRadialGradient(0, 0, r * 0.1, 0, 0, r * 1.05);
+      sg.addColorStop(0, 'rgba(10,20,40,.5)');
+      sg.addColorStop(1, 'rgba(10,20,40,0)');
+      ctx.fillStyle = sg;
+      ctx.beginPath(); ctx.arc(0, 0, r * 1.05, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    }
     function drawRolling(x, y, r, num, a, p0 = roll.spot, q = roll.up) {
+      contactShadow(x, y, r, a);
       ctx.globalAlpha = a;
       const grd = ctx.createRadialGradient(
         x - r * 0.35, y - r * 0.35, r * 0.2, x, y, r);
@@ -2137,6 +2155,7 @@
     }
 
     function drawBall(x, y, r, num, a) {
+      contactShadow(x, y, r, a);
       ctx.globalAlpha = a;
       const grd = ctx.createRadialGradient(
         x - r * 0.35, y - r * 0.35, r * 0.2,

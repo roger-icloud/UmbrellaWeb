@@ -277,3 +277,15 @@ hovercraft. Now velocity eases toward the drive target (BALL_ACCEL
 tunable, 4/s) so the ball gathers speed and carries momentum through
 turns. Plus the asked-for 20%: BALL_SPEED 200 → 240. Delivered via the
 new named tunnel for instant audition — exactly what it was built for.
+
+## 27th 10:45 — the glide reviewed (Roger)
+
+Headless drag frames showed the rotation mechanism working — the
+numeral tilts mid-drag and re-presents at rest. The glide read had a
+simpler root: the ball floats in empty whitespace with NO contact
+shadow, and a floating object reads as gliding however correct the
+rotation. Now a soft elliptical contact patch rides beneath it, in
+both painters. Note for the next look: the lower-third "skid" zone is
+where the ball still accelerates (the new inertia) — rotation there is
+genuinely slow, physically correct; if it still reads wrong, the next
+lever is surface detail rather than speed.

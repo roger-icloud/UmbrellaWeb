@@ -319,3 +319,15 @@ viewer anyway, which is all the spawn grammar ever needed. The
 presenting is thus confirmed as the whole of the glide episode —
 added 12-18/12-22 as kindly theatre, removed 12-27 as a complement
 to normal motion. Motion is now exactly three-weeks-ago plus speed.
+
+## 27th 11:25 — the spawn hold (Roger)
+
+"We have lost the stationary spawned ball number facing … reverted to
+a shot-out spawn rolling rapidly number rarely visible." The drive had
+always engaged instantly in the hand — a held device is never level —
+but at the new speeds it read as a launch. Now the ball parks at
+spawn, facing, until the player makes a FRESH tilt (lean changed
+PARK_TILT=12° from what it was at spawn) or touches it. Neutral is
+untouched: nothing recalibrated — the start is simply gated on
+evidence of a deliberate steering gesture. Touch mode was already
+correct and is unchanged in feel.

@@ -194,6 +194,14 @@
     const TURN_RATE = 6.5;    // rad/s hard cap on heading change — sharper (Roger 2026-12-27)
     const TURN_RESPOND = 8;   // /s proportional approach — sharper (Roger 2026-12-27)
     const TILT_DEAD = 4;      // degrees of lean below which heading holds
+    const PARK_TILT = 12;     /* degrees of lean CHANGE that wakes a spawned
+        ball (Roger 2026-12-27): a handheld device is already leaning when
+        the ball appears, so the old drive engaged instantly — the ball
+        shot out of spawn, number never read. Now the ball waits, facing
+        the viewer, until the player makes a FRESH tilt — a visible change
+        of lean — or touches it. Neutral stays physically level throughout:
+        nothing is recalibrated, the start is simply gated on evidence of
+        a deliberate steering gesture */
     const FULL_TILT = 20;     /* degrees of lean giving full speed —
         full response arrives earlier (Roger 2026-12-27) */
     const IDLE_DRIVE = 0.05;  // fraction of speed while level / holding —
@@ -1041,6 +1049,7 @@
       logEvt({ type: 'feed', n: ballNum, open: activeHoles().map(h => h.v) });
       const p = spawnPoint();
       ball.x = p.x; ball.y = p.y; ball.vx = ball.vy = 0;
+      parked = true; parkX = smX; parkY = smY;
       heading = -Math.PI / 2;
       refused = false; sink = null;
       ballTax = 1; slop = 0;
@@ -1586,6 +1595,14 @@
       } else if (now < sloppyUntil) {
         const damp = Math.exp(-FRICTION * dt);
         ball.vx *= damp; ball.vy *= damp;
+      } else if (parked) {
+        /* the spawn hold: a touch carries it (carrying releases below);
+           a FRESH tilt — lean moved PARK_TILT degrees from what it was
+           at spawn — releases it. Until then it waits, facing */
+        if (carrying) parked = false;
+        else if (tiltOn && Math.hypot(smX - parkX, smY - parkY) > PARK_TILT)
+          parked = false;
+        ball.vx = 0; ball.vy = 0;
       } else {
         let target = null, drive = IDLE_DRIVE;
         if (tiltOn) {
@@ -1996,6 +2013,7 @@
        — spot = where the number is printed, up = the number's top.
        z points at the viewer; a fresh ball shows its number upright */
     let restT = 0;   // when the current standstill began (0 = moving)
+    let parked = false, parkX = 0, parkY = 0;   // the spawn hold
     const roll = { born: -1, x: 0, y: 0,
       spot: [0, 0, 1], up: [0, -1, 0] };
     function turn(v, k, c, sn) {          // Rodrigues: v about unit k

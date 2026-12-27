@@ -36,7 +36,10 @@
     { label: 'Feedback', href: 'feedback.html' },
     { label: 'Records', href: 'uw-record.html' },
     { label: 'Diary', href: 'diary.html' },
-    { label: 'Ball lab', href: 'tiltball-lab.html' },
+    { label: 'Ball lab', href: 'tiltball-lab.html?arr=window&face=40' },
+       /* straight into the window arrangement (Roger 2026-12-27) — the
+          seven-seat game he auditioned, one tap away; the door with the
+          other arrangements is still there behind the label top-right */
     { label: 'Help', href: 'help.html' },
     { label: 'Rationale', href: 'rationale.html' },
     { label: 'Settings', href: 'settings.html' },
@@ -45,7 +48,7 @@
   /* palette-aware chrome (2026-12-05): pages that include palette.js
      get light chips on the daylight scheme; unmigrated pages keep the
      dark set — one nav, two coats, same rule as the scenes */
-  const NAVSTAMP = '2026-12-25';
+  const NAVSTAMP = '2026-12-27';
   const lite = true;   /* the light coat always (Roger 2026-12-19) */
   const chip = lite ? 'rgba(255,255,255,.72)' : 'rgba(20, 28, 36, .65)';
   const chipEdge = lite ? '#8a97a1' : '#3a4a58';

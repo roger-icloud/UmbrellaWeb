@@ -256,3 +256,13 @@ the inferred record — active [4,6,8], reach [9,7,11]: ×7×9×11 at the
 front, ×6×8 mid, ×2×4 up-table, exactly the grammar intended. The
 silver lining: ×11 has now made its first appearance anywhere in the
 family as a playable hole, at the front, where it belongs.
+
+## 27th 08:30 — the window graduates to the snake menu (Roger)
+
+"Works well" — so the snake menu's Ball lab entry now goes straight
+into the window arrangement at face=40, the game Roger auditioned,
+replacing the door-of-arrangements as the entry point. The door still
+exists behind the in-game label top-right, so lattice, pyramid and the
+rest remain auditionable — but the lab is no longer an experiment you
+navigate to, it is the ball game. A small graduation worth noticing:
+this is the first arrangement to earn the menu.

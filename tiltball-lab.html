@@ -208,9 +208,6 @@
     const CLING_SECS = 1.0;   /* a wrong face holds the ball this long —
         Roger 2026-12-21: an inappropriate collision costs TIME (the
         tilt-snake grammar), not velocity */
-    const BALL_ACCEL = 4.0;   /* /s — how urgently the driven ball gathers
-        speed toward its drive velocity (Roger 2026-12-27): lower = heavier,
-        higher = more obedient; infinite was the old snap, which glided */
     const FRICTION = 0.35;    // eject-coast damping per second
     const RESTITUTION = 0.55;   // wall bounciness 0..1
     const BALL_R = 26;
@@ -1612,15 +1609,8 @@
           ball.vx *= damp; ball.vy *= damp;
           if (Math.hypot(ball.vx, ball.vy) < 2) { ball.vx = 0; ball.vy = 0; }
         } else {
-          /* inertia (Roger 2026-12-27 — "the ball appears to glide"):
-             a rolling ball has mass — it eases up to the drive speed and
-             carries momentum through the turn instead of snapping to a
-             constant velocity, which is what read as mechanical gliding */
-          const tvx = Math.cos(heading) * spd * drive,
-            tvy = Math.sin(heading) * spd * drive;
-          const ka = Math.min(1, BALL_ACCEL * dt);
-          ball.vx += (tvx - ball.vx) * ka;
-          ball.vy += (tvy - ball.vy) * ka;
+          ball.vx = Math.cos(heading) * spd * drive;
+          ball.vy = Math.sin(heading) * spd * drive;
         }
         /* the presenting rest (Roger 2026-12-18): track a genuine
            standstill — nothing asked, nothing moving */
@@ -2066,8 +2056,14 @@
       roll.up = u.map(q => q / lu);
       /* coast-down present (Roger 2026-12-22): as the roll dies the
          number is already easing home — a gentle halt arrives with
-         the number face-out, not left showing a blank cheek */
-      if (d < 1.2) present(0.05);
+         the number face-out, not left showing a blank cheek.
+         2026-12-27 — the glide review: at d < 1.2 this fired through
+         ALL slow movement (~70px/s at 60fps), re-flattening the numeral
+         while the ball visibly travelled — a face-forward slide, which
+         IS skidding. Confined to near-stationary movement now, and the
+         genuine rest-presenting (350ms standstill) keeps the spawn
+         grammar: stationary, number facing */
+      if (d < 0.25) present(0.05);
     }
     /* the 6/9 discriminator test: a numeral needs its base marked iff
        rotating it 180° yields a DIFFERENT valid reading — 6↔9, 16↔91,

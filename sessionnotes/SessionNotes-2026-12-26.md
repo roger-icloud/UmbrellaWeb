@@ -289,3 +289,20 @@ both painters. Note for the next look: the lower-third "skid" zone is
 where the ball still accelerates (the new inertia) — rotation there is
 genuinely slow, physically correct; if it still reads wrong, the next
 lever is surface detail rather than speed.
+
+## 27th 11:00 — the glide's true cause, and an apology owed (Roger)
+
+Roger, deeply frustrated: rectify as requested or go back to the
+motion of three weeks ago. He was right twice over. The inertia was
+an unwarranted assumption — he had asked for normal motion plus 20%,
+not a physics redesign — and it is out. And the glide itself was never
+about speed or shadows: the coast-down presenting added 2026-12-22
+re-flattened the numeral whenever per-frame movement fell below 1.2
+design-px (~70px/s at 60fps) — so through all slow steering the ball
+slid face-forward, which IS a skid. Three weeks ago none of it
+existed; his reference point was exact. The threshold is now 0.25 —
+near-stationary only — and the genuine rest-presenting (350ms true
+standstill) still keeps the spawn grammar. Verified with slow-drag
+frames: the numeral now swings round the sphere limb as it should
+even at careful steering speeds. The contact shadow stays for now —
+cosmetic only, one line to remove if unwanted.

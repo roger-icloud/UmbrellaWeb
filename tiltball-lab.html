@@ -186,15 +186,16 @@
        capped by TURN_RATE, and speed scales with tilt magnitude.
        No autopilot (2026-12-21): the steering IS the game. */
     const SMOOTHING = 0.18;   // low-pass on lean input (0=none … 1=frozen)
-    const BALL_SPEED = 240;   /* design-px/s at full drive (150 was sluggish,
-        Roger 2026-10-28; +20% on top of 200, Roger 2026-12-27 — "otherwise
-        normal motion and 20% faster would be good") */
+    const BALL_SPEED = 290;   /* design-px/s at full drive — 150 sluggish,
+        200+20% asked 2026-12-27 morning, still not enough by evening:
+        "the ball needs to be faster" */
     const SPEED_STAGE = 0.07; // +7% per stage — the table livelens as the player proves themselves
     const SPEED_CAP = 1.5;    // ceiling on the stage multiplier
-    const TURN_RATE = 5.0;    // rad/s hard cap on heading change
-    const TURN_RESPOND = 6;   // /s proportional approach to target heading
+    const TURN_RATE = 6.5;    // rad/s hard cap on heading change — sharper (Roger 2026-12-27)
+    const TURN_RESPOND = 8;   // /s proportional approach — sharper (Roger 2026-12-27)
     const TILT_DEAD = 4;      // degrees of lean below which heading holds
-    const FULL_TILT = 25;     // degrees of lean giving full speed
+    const FULL_TILT = 20;     /* degrees of lean giving full speed —
+        full response arrives earlier (Roger 2026-12-27) */
     const IDLE_DRIVE = 0.05;  // fraction of speed while level / holding —
         // Roger 2026-12-16: at 0.15 the resting ball wandered and bounced
         // off the cushions perpetually, reading as urgency if not
@@ -2037,12 +2038,9 @@
         const lu2 = Math.hypot(...uu) || 1;
         roll.up = uu.map(q => q / lu2);
       };
-      if (d < 1e-3) {
-        /* the presenting rest: a ball left truly alone for a moment
-           quietly settles a number round to face the viewer */
-        if (restT && performance.now() - restT > 350) present(0.045);
-        return;
-      }
+      if (d < 1e-3) return;   /* no presenting (Roger 2026-12-27): normal
+         motion keeps whatever cheek it stopped on — a fresh spawn faces
+         the viewer anyway, which is all the spawn grammar ever needed */
       if (d > BALL_R * 3) return;   // a jump, not a roll
       /* rolling distance d turns the ball d/r about the axis lying
          flat and square to the travel — the top runs forward */
@@ -2054,16 +2052,7 @@
       const dot = up[0] * roll.spot[0] + up[1] * roll.spot[1] + up[2] * roll.spot[2];
       const u = up.map((q, i) => q - dot * roll.spot[i]), lu = Math.hypot(...u);
       roll.up = u.map(q => q / lu);
-      /* coast-down present (Roger 2026-12-22): as the roll dies the
-         number is already easing home — a gentle halt arrives with
-         the number face-out, not left showing a blank cheek.
-         2026-12-27 — the glide review: at d < 1.2 this fired through
-         ALL slow movement (~70px/s at 60fps), re-flattening the numeral
-         while the ball visibly travelled — a face-forward slide, which
-         IS skidding. Confined to near-stationary movement now, and the
-         genuine rest-presenting (350ms standstill) keeps the spawn
-         grammar: stationary, number facing */
-      if (d < 0.25) present(0.05);
+
     }
     /* the 6/9 discriminator test: a numeral needs its base marked iff
        rotating it 180° yields a DIFFERENT valid reading — 6↔9, 16↔91,

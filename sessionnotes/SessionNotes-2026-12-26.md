@@ -306,3 +306,16 @@ standstill) still keeps the spawn grammar. Verified with slow-drag
 frames: the numeral now swings round the sphere limb as it should
 even at careful steering speeds. The contact shadow stays for now —
 cosmetic only, one line to remove if unwanted.
+
+## 27th 11:15 — faster, sharper, presenting out (Roger)
+
+"The ball needs to be faster and more responsive to tilt. There would
+seem to be still a complement to normal motion which moves the number
+full face when I pause motion." So: BALL_SPEED 240 → 290, FULL_TILT
+25° → 20°, TURN_RESPOND 6 → 8, TURN_RATE 5 → 6.5 — and the presenting
+is out entirely, both the rest-settle and the coast-down. Normal
+motion keeps whatever cheek it stopped on; a fresh spawn faces the
+viewer anyway, which is all the spawn grammar ever needed. The
+presenting is thus confirmed as the whole of the glide episode —
+added 12-18/12-22 as kindly theatre, removed 12-27 as a complement
+to normal motion. Motion is now exactly three-weeks-ago plus speed.

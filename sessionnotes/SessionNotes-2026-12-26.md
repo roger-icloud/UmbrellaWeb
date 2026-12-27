@@ -266,3 +266,14 @@ exists behind the in-game label top-right, so lattice, pyramid and the
 rest remain auditionable — but the lab is no longer an experiment you
 navigate to, it is the ball game. A small graduation worth noticing:
 this is the first arrangement to earn the menu.
+
+## 27th 10:30 — ball feel: inertia and +20% (Roger)
+
+"The ball rolling appears to glide." The spawn grammar was already as
+requested (rest, numeral facing) — the glide's real cause was deeper:
+the driven ball had no mass. Velocity snapped instantly to the drive
+speed and held exactly constant — mechanically perfect, visually a
+hovercraft. Now velocity eases toward the drive target (BALL_ACCEL
+tunable, 4/s) so the ball gathers speed and carries momentum through
+turns. Plus the asked-for 20%: BALL_SPEED 200 → 240. Delivered via the
+new named tunnel for instant audition — exactly what it was built for.

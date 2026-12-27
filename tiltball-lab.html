@@ -186,7 +186,9 @@
        capped by TURN_RATE, and speed scales with tilt magnitude.
        No autopilot (2026-12-21): the steering IS the game. */
     const SMOOTHING = 0.18;   // low-pass on lean input (0=none … 1=frozen)
-    const BALL_SPEED = 200;   // design-px/s at full drive (was 150 — felt sluggish, Roger 2026-10-28)
+    const BALL_SPEED = 240;   /* design-px/s at full drive (150 was sluggish,
+        Roger 2026-10-28; +20% on top of 200, Roger 2026-12-27 — "otherwise
+        normal motion and 20% faster would be good") */
     const SPEED_STAGE = 0.07; // +7% per stage — the table livelens as the player proves themselves
     const SPEED_CAP = 1.5;    // ceiling on the stage multiplier
     const TURN_RATE = 5.0;    // rad/s hard cap on heading change
@@ -206,6 +208,9 @@
     const CLING_SECS = 1.0;   /* a wrong face holds the ball this long —
         Roger 2026-12-21: an inappropriate collision costs TIME (the
         tilt-snake grammar), not velocity */
+    const BALL_ACCEL = 4.0;   /* /s — how urgently the driven ball gathers
+        speed toward its drive velocity (Roger 2026-12-27): lower = heavier,
+        higher = more obedient; infinite was the old snap, which glided */
     const FRICTION = 0.35;    // eject-coast damping per second
     const RESTITUTION = 0.55;   // wall bounciness 0..1
     const BALL_R = 26;
@@ -1607,8 +1612,15 @@
           ball.vx *= damp; ball.vy *= damp;
           if (Math.hypot(ball.vx, ball.vy) < 2) { ball.vx = 0; ball.vy = 0; }
         } else {
-          ball.vx = Math.cos(heading) * spd * drive;
-          ball.vy = Math.sin(heading) * spd * drive;
+          /* inertia (Roger 2026-12-27 — "the ball appears to glide"):
+             a rolling ball has mass — it eases up to the drive speed and
+             carries momentum through the turn instead of snapping to a
+             constant velocity, which is what read as mechanical gliding */
+          const tvx = Math.cos(heading) * spd * drive,
+            tvy = Math.sin(heading) * spd * drive;
+          const ka = Math.min(1, BALL_ACCEL * dt);
+          ball.vx += (tvx - ball.vx) * ka;
+          ball.vy += (tvy - ball.vy) * ka;
         }
         /* the presenting rest (Roger 2026-12-18): track a genuine
            standstill — nothing asked, nothing moving */

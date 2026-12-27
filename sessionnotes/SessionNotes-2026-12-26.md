@@ -331,3 +331,45 @@ PARK_TILT=12° from what it was at spawn) or touches it. Neutral is
 untouched: nothing recalibrated — the start is simply gated on
 evidence of a deliberate steering gesture. Touch mode was already
 correct and is unchanged in feel.
+
+## 27th 11:45 — HANDOVER to local Devin (Roger's request)
+
+State at handover — everything committed and pushed to main:
+
+**The lab**: the window arrangement is the snake menu's Ball lab entry
+(arr=window&face=40). Holes = the family record's offer (active, then
+reach +3, then topped filling spare seats, max 7), seated difficult-
+at-the-front in the 2-2-3 geography. One rack of ten per game. ×11/×12
+joined HOLES for it. Motion today: BALL_SPEED 290, FULL_TILT 20,
+TURN_RESPOND 8, TURN_RATE 6.5. The spawn hold: ball waits facing until
+a FRESH tilt (PARK_TILT=12° of lean change) or a touch — neutral still
+physically level. The presenting (rest-settle + coast-down) is OUT
+entirely — it was the whole of the "glide" episode. Contact shadow is
+IN (cosmetic; Roger has not yet judged it — one line to remove).
+
+**UNVERIFIED BY ROGER**: everything from roll4 onward — he has not yet
+played the spawn hold, the speed, or confirmed the roll reads right.
+First job when he reports: listen, reproduce before touching anything.
+
+**Durable lessons (this session's scars, binding going forward)**:
+- REPRODUCE FIRST, prescribe second. A defect report is answered by
+  headless reproduction (CDP drag frames — harness pattern in use all
+  session), never by confident theory. Theories cost an hour; the
+  reproduction that mattered took five minutes.
+- Implement EXACTLY what Roger asks, nothing more. Extras are offered
+  separately, never bundled (the inertia redesign is the cautionary
+  tale — he asked for "normal motion + 20%").
+- Cloud-VM cloudflared tunnels are UNRELIABLE infrastructure (egress
+  kills long-lived connections every few minutes regardless of
+  protocol/keepalive/replicas). Named tunnel lab.anynumberoftimes.com
+  exists and self-heals in stretches, but the dependable loop is
+  push-to-live + fresh ?v= letters. Don't sell Roger tunnels again.
+- His symptom reports are the most accurate data in the loop. Trust
+  them over analysis.
+
+**Open threads, in rough priority**: Roger verifies the spawn hold and
+roll feel → tune PARK_TILT / speed constants by his feedback → shadow
+keep-or-drop → evidence refinement once diary data exists (decision
+latency vs voyage time split is agreed) → the master position map
+(canonical per-label positions) remains undesigned → adaptivity of
+holes/numbers served is the long-term direction, both adjustables.

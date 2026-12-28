@@ -112,6 +112,7 @@
   <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
+  <script src="evidence.js?v=1"></script>
   <script>
     'use strict';
 
@@ -186,7 +187,7 @@
     let flashCell = -1, flashUntil = 0;
     let roundRefusals = 0;         // the record's evidence — clear means never refused
     let state = 'idle';          // idle | play | done
-    let startT = 0, doneMs = 0;
+    let startT = 0, doneMs = 0, lastTapT = 0;
 
     const events = [];
     const sid = Math.random().toString(36).slice(2, 10);
@@ -207,7 +208,10 @@
       flashCell = -1;
       state = 'play';
       startT = performance.now();
+      lastTapT = startT;
       logEvent('start', { table: t });
+      if (window.UW && UW.note)
+        UW.note('asked', { game: 'patterns', t: t });
     }
 
 
@@ -259,7 +263,12 @@
       const member = v % table === 0 && v <= table * 12;
       if (member && !found.has(v)) {
         found.add(v);
+        const tapMs = Math.round(performance.now() - lastTapT);
+        lastTapT = performance.now();
         logEvent('collect', { v, ord: found.size });
+        if (window.UW && UW.note)
+          UW.note('answered', { game: 'patterns', t: table, n: v,
+            slot: v / table, ms: tapMs });
         if (found.size === target) {
           doneMs = performance.now() - startT;
           state = 'done';
@@ -268,6 +277,10 @@
              ever flashed a refusal this round */
           if (window.UWG) UWG.run(table, { clear: roundRefusals === 0, game: 'patterns' });
           if (window.UW) UW.completed('patterns', [table]);
+          if (window.UW && UW.note)
+            UW.note('finished', { game: 'patterns', t: table,
+              misses: roundRefusals, clear: roundRefusals === 0,
+              ms: Math.round(doneMs) });
           document.getElementById('doneTitle').textContent = '×' + table + ' found!';
           document.getElementById('doneStats').textContent =
             'All ' + NUM_WORDS[target - 8] + ' multiples in ' + (doneMs / 1000).toFixed(0) + 's';
@@ -278,6 +291,9 @@
         flashUntil = performance.now() + FLASH_SECS * 1000;
         roundRefusals++;
         logEvent('refuse', { v, table });
+        if (window.UW && UW.note)
+          UW.note('refused', { game: 'patterns', n: v, tried: v,
+            t: table, ms: Math.round(performance.now() - lastTapT) });
       }
     });
     cv.addEventListener('touchmove', (t) => t.preventDefault(), { passive: false });

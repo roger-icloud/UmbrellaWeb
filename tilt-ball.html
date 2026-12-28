@@ -172,6 +172,7 @@
   </div>
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
+  <script src="evidence.js?v=1"></script>
   <script src="snake.js?v=2"></script>
   <script src="touchdrag.js?v=1"></script>
 
@@ -454,6 +455,7 @@
     let ballNum = 0;           // the numeral the live ball carries (0 = none)
     let ballHome = null;       // the hole this ball was dealt for
     let ballBorn = 0;          // fade-in clock (performance.now ms)
+    let liveSince = 0;         // decision clock for the diary — set when the question lands
     let refused = false;       // the live ball met a refusal this play
     let cleanRacks = 0;        // clean racks banked this game
     let sunk = [];             // {v, hole} — the balls the game earned
@@ -477,6 +479,7 @@
     let tiltBase = null;       // lean snapshot when the tap landed
     let cleanSinks = 0;        // balls homed first-try this round
     let dealtCount = 0;        // rack size this round
+    let roundT0 = 0;           // deal wall-clock — the finished line's span
     let roundInterlude = null; // {t0, secs, adv} during the table-rest
     const roundFed = new Set();     // hole values fed this round — the record's evidence
     let roundHoles = {};          // v -> {fed, ref} — the persistent record's per-table evidence
@@ -716,6 +719,7 @@
       rackBorn = now;
       dealtCount = rack.length;
       cleanSinks = 0;
+      roundT0 = now;
     }
 
     /* the spawn point — somewhere clear of every mouth (Roger
@@ -748,6 +752,10 @@
       refused = false; sink = null;
       ballTax = 1; slop = 0;
       ballBorn = now;
+      liveSince = now;
+      if (window.UW && UW.note)
+        UW.note('asked', { game: 'ball', n: ballNum,
+          open: activeHoles().map(h => h.v) });
       auto = null;
     }
 
@@ -803,6 +811,10 @@
           UWG.run(Number(v), { clear: rh.ref === 0, game: 'ball' });
         }
       }
+      if (window.UW && UW.note)
+        UW.note('finished', { game: 'ball', fed: [...roundFed],
+          dealt: dealtCount, clean: cleanSinks,
+          ms: Math.round(now - roundT0) });
       const clean = cleanSinks >= Math.ceil(CLEAN_FRAC * dealtCount);
       const adv = clean && stage < STAGES.length - 1;
       if (clean && ++cleanRacks >= GAME_RACKS) {
@@ -1087,6 +1099,10 @@
             ballBorn = now - BALL_FADE * 1000;   // the slide WAS the
                 // entrance — skip the deal fade or the ball flashes
                 // away and re-appears (Roger, 2026-10-28)
+            liveSince = now;
+            if (window.UW && UW.note)
+              UW.note('asked', { game: 'ball', n: ballNum,
+                open: activeHoles().map(h => h.v), via: 'swap' });
             if (queuedAuto) { auto = queuedAuto; queuedAuto = null;
               tiltBase = { x: smX, y: smY }; }
           } else { // 'return' — the live ball lands in the tapped
@@ -1230,6 +1246,10 @@
           const fs = fitsSet(ballNum).filter(h => h.v !== 0);
           if (fs.length > 1 &&
               sink.hole.depth === Math.max(...fs.map(h => h.depth))) chime();
+          if (window.UW && UW.note)
+            UW.note('answered', { game: 'ball', n: ballNum,
+              choice: sink.hole.v, others: fs.map(h => h.v),
+              ms: Math.round(now - liveSince), first: !refused });
           ballNum = 0; ballHome = null; sink = null; auto = null;
           if (rack.length) launchAt = now + LAUNCH_GAP;
           else endRound(now);
@@ -1256,6 +1276,9 @@
               flashUntil = now + HOLE_FLASH * 1000;
               holeFlash = h;
               refused = true; auto = null;
+              if (window.UW && UW.note)
+                UW.note('refused', { game: 'ball', n: ballNum,
+                  tried: h.v, ms: Math.round(now - liveSince) });
               if (h.v) {
                 const rh = roundHoles[h.v] || (roundHoles[h.v] = { fed: 0, ref: 0 });
                 rh.ref++;

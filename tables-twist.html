@@ -157,6 +157,7 @@
   <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
+  <script src="evidence.js?v=1"></script>
 
   <script>
     'use strict';
@@ -702,6 +703,8 @@
       rowLocked = false;
       document.getElementById('doneBar').classList.remove('show');
       logEvent('deal', { tables });
+      if (window.UW && UW.note)
+        UW.note('asked', { game: 'twist', t: tables.slice() });
     }
 
     /* ---------- table picks: up to MAX_TABLES awake at once ---------- */
@@ -766,6 +769,9 @@
             (roundEv[tables[ti]] = roundEv[tables[ti]] || []).push(now - lastCollectT);
           }
           logEvent('collect', { table: tables[ti], v: cell.v, ord: idx[ti] });
+          if (window.UW && UW.note)
+            UW.note('answered', { game: 'twist', t: tables[ti],
+              n: cell.v, slot: idx[ti], ms: Math.round(now - lastCollectT) });
           if (idx[ti] === 12 && !rippleAt[ti]) {
             rippleAt[ti] = now;
           }
@@ -785,6 +791,11 @@
             tables.forEach((tv, ti) =>
               UWG.run(tv, { clear: tableMisses[ti] === 0, game: 'twist',
                 verdict: UWG.verdict(tv, roundEv[tv] || [], tableMisses[ti], false) }));
+          if (window.UW && UW.note)
+            UW.note('finished', { game: 'twist', t: tables.slice(),
+              misses: tableMisses.slice(),
+              clear: tableMisses.every(m => m === 0),
+              ms: Math.round(doneMs) });
         }
       } else if (now > cell.flashUntil) {
         // decoy, out-of-order path cell, or right value on the other
@@ -793,6 +804,11 @@
         for (let ti = 0; ti < tables.length; ti++)
           if (idx[ti] < 12) tableMisses[ti]++;
         logEvent('refuse', { v: cell.v });
+        if (window.UW && UW.note)
+          UW.note('refused', { game: 'twist', n: cell.v, tried: cell.v,
+            wants: tables.map((t, ti) => idx[ti] < 12 ? t * (idx[ti] + 1) : null)
+              .filter(v => v !== null),
+            ms: Math.round(now - lastCollectT) });
       }
     });
     cv.addEventListener('touchmove', (t) => t.preventDefault(), { passive: false });

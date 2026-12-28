@@ -13,6 +13,7 @@
     <script src="rail.js?v=1"></script>
     <script src="progress.js?v=1"></script>
     <script src="guest.js?v=7"></script>
+    <script src="evidence.js?v=1"></script>
     <script src="touchdrag.js?v=1"></script>
     <style>
 * {
@@ -361,6 +362,7 @@ class GameModel {
         };
         this.nextNumber = 1;
         this.nextActiveAt = performance.now();
+        this.roundT0 = this.nextActiveAt;   // deal wall-clock — the finished line's span
         this.isComplete = false;
         this._recorded = false;
         this.snakeHome = false;
@@ -383,6 +385,8 @@ class GameModel {
             });
         }
         this.balls = generatedBalls;
+        if (window.UW && UW.note)
+            UW.note('asked', { game: 'snake', t: this.table });
     }
     
     update(movementVector, deltaTime) {
@@ -425,7 +429,11 @@ class GameModel {
             position: { ...ball.position }
         });
         this.nextNumber++;
+        const collectMs = Math.round(performance.now() - this.nextActiveAt);
         this.nextActiveAt = performance.now();
+        if (window.UW && UW.note)
+            UW.note('answered', { game: 'snake', t: this.table,
+                n: ball.number, slot: ball.ordinal, ms: collectMs });
         this.isComplete = this.nextNumber > this.targetBallCount;
         if (this.isComplete && !this._recorded) {
             this._recorded = true;
@@ -436,6 +444,10 @@ class GameModel {
                No fluency facts — steering time is driving, not knowing */
             if (window.UWG) UWG.run(this.table, { clear: true, game: 'snake' });
             if (window.UW) UW.completed('snake', [this.table]);
+            if (window.UW && UW.note)
+                UW.note('finished', { game: 'snake', t: this.table,
+                    clear: true,
+                    ms: Math.round(performance.now() - this.roundT0) });
         }
         this.updateTailPositions();
         if (this.isComplete) startCompletion();

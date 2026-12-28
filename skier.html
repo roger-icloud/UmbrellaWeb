@@ -4,6 +4,7 @@
 <head>
   <script src="palette.js?v=7"></script>
   <script src="guest.js?v=6"></script>
+  <script src="evidence.js?v=1"></script>
   <script src="gate.js?v=3"></script>
   <link rel="icon" type="image/svg+xml" href="icons/icon-coil.svg">
   <link rel="icon" href="favicon.ico" sizes="any">
@@ -354,6 +355,7 @@
     let run = null;            // run state
     let answers = [];          // tappable numerals in equation mode
     let activeIndex = 0;       // highlighted question — the implicit target
+    let askedAt = 0;           // when the live question was posed — diary clock
     let flyingAnswers = [];    // tapped numerals travelling to their socket
     let returningAnswers = []; // numerals gliding back to the bank
     let everFailed = false;    // a failure happened since the last success
@@ -690,7 +692,14 @@
         if (!g.passed && r.d > gd - 6) {
           g.passed = true; g.bloom = 1;
           /* the only visible sign of error: the banner falls as he passes */
-          if (EQ && g.member && !correctAnswer(g)) { g.fallen = true; r.hadWrong = true; }
+          if (EQ && g.member && !correctAnswer(g)) {
+            g.fallen = true; r.hadWrong = true;
+            /* the run is the marking — a fallen banner IS the refusal:
+               the pair is the numeral placed against the gate's product */
+            if (window.UW && UW.note)
+              UW.note('refused', { game: 'skier', t: TABLE, n: g.v,
+                tried: g.answer ? g.answer.v : 0, slot: g.mult });
+          }
         }
       }
       if (r.braking && r.speed <= 2) { finish(true); return; }
@@ -734,6 +743,9 @@
         UWG.run(TABLE, { clear: !everFailed, game: 'skier' });
         if (!everFailed) UWG.graduate(TABLE);
       }
+      if (window.UW && UW.note)
+        UW.note('finished', { game: 'skier', t: TABLE,
+          clear: !everFailed });
       everFailed = false;
       for (let i = 0; i < 14; i++)
         spray.push({ x: run.pos.x + (Math.random() - .5) * 24,
@@ -1139,6 +1151,13 @@
     }
     function focusGate(g) {
       camTarget = Math.min(SLOPE_H - H, Math.max(0, g.y - H * 0.55));
+      /* the amber-ringed question is the implicit ask — the diary's
+         asked lands where the target moves (EQ mode only: bare-slope
+         dress-up poses no questions) */
+      if (EQ && window.UW && UW.note) {
+        askedAt = performance.now();
+        UW.note('asked', { game: 'skier', t: TABLE, n: g.v, slot: g.mult });
+      }
     }
     function advanceActive() {
       activeIndex = members.findIndex(g => !g.answer);
@@ -1150,6 +1169,10 @@
       flyingAnswers.push({ a, g, sx: home.x, sy: home.y,
                            x: home.x, y: home.y, t: 0 });
       dbgLast = 'sent ' + a.v + ' to ' + TABLE + '×' + g.mult;
+      if (window.UW && UW.note)
+        UW.note('answered', { game: 'skier', t: TABLE, n: g.v,
+          slot: g.mult, choice: a.v,
+          ms: Math.round(performance.now() - askedAt) });
       return true;
     }
     function answerLanded(g) {

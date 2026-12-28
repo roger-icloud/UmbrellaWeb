@@ -106,6 +106,7 @@
   <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
+  <script src="evidence.js?v=1"></script>
 
   <script>
     'use strict';
@@ -386,6 +387,7 @@
     /* ---------- the deal ---------- */
     let runs = [], tables = [], state = 'idle', beatT0 = 0;
     let roundMisses = 0, lensUsed = false, lastFindT = 0;  // the round's evidence
+    let roundT0 = 0;                 // deal wall-clock — the finished line's span
     let roundEv = {};             // per-table find intervals — the verdict's raw material
     let dealtTri = false;
 
@@ -579,7 +581,10 @@
       cells.forEach(c => { if (c.v === null) c.v = distractor(); });
       lastT = null;
       roundMisses = 0; lensUsed = false; lastFindT = performance.now(); roundEv = {};
+      roundT0 = lastFindT;
       state = 'play';
+      if (window.UW && UW.note)
+        UW.note('asked', { game: 'honeycomb', t: tables.slice() });
       label();
     }
 
@@ -692,6 +697,9 @@
                  (Roger 2026-12-11, see TUNABLES.md) */
               if (cell.v / tv !== 1) UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
               (roundEv[tv] = roundEv[tv] || []).push(nowF - lastFindT);
+              if (window.UW && UW.note)
+                UW.note('answered', { game: 'honeycomb', t: tv, n: cell.v,
+                  slot: cell.v / tv, ms: Math.round(nowF - lastFindT) });
             }
           });
           lastFindT = nowF;
@@ -705,11 +713,20 @@
                 verdict: UWG.verdict(tv, roundEv[tv] || [], roundMisses, lensUsed) }));
             /* note: roundMisses is round-global, shared across the round's
                tables — same first-pass imprecision as duo, recorded not hidden */
+          if (window.UW && UW.note)
+            UW.note('finished', { game: 'honeycomb', t: tables.slice(),
+              misses: roundMisses, helped: lensUsed || undefined,
+              clear: roundMisses === 0 && !lensUsed,
+              ms: Math.round(performance.now() - roundT0) });
         }
         label();
       } else {
         cell.flashT0 = performance.now();
         roundMisses++;
+        if (window.UW && UW.note)
+          UW.note('refused', { game: 'honeycomb', n: cell.v, tried: cell.v,
+            t: tables.slice(),
+            ms: Math.round(performance.now() - lastFindT) });
         if (navigator.vibrate) navigator.vibrate(VIBES);
       }
     }
@@ -784,7 +801,12 @@
           Math.hypot(e.clientX - press.x, e.clientY - press.y) >
             g.pitch * SHADE_SLOP)
         press.mode = 'lens';
-        if (state === 'play') lensUsed = true;
+        if (state === 'play') {
+          if (!lensUsed && window.UW && UW.note)
+            UW.note('helped', { game: 'honeycomb', how: 'lens',
+              askedFor: true });
+          lensUsed = true;
+        }
       if (press.mode === 'lens')
         lensUpdate(e.clientX, e.clientY, press.type, false);
     });

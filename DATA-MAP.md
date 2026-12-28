@@ -1,5 +1,6 @@
 # Data map — what the family creates, keeps, and interprets
-(traced 2026-12-16, at Roger's request)
+(traced 2026-12-16, at Roger's request; updated 2026-12-27 when the
+diary went family-wide — the "writes into" lists below are today's)
 
 ## The guest record — `guest.js` → localStorage `uw_guest` (PERSISTS)
 
@@ -9,12 +10,15 @@ window of 7 readings, intervals capped at 20s (longer = interruption,
 not evidence). Demo/attract loops are spectator-gated: the machine
 playing itself is never evidence. Cross-tab invalidation handles wipes.
 
-**Writes into it:** honeycomb, snake-puzzle, tables-twist, tilt-snake,
-skier (facts and round completions).
+**Writes into it:** every game writes `run` (patterns and tilt-ball
+since 2026-12-18); **facts come only from snake-puzzle, tables-twist
+and honeycomb** — tilt-ball and tilt-snake abstain deliberately
+(steering time is driving, not knowing), patterns has no per-tap
+timing yet, skier doesn't need them (the run is the mark).
 **Reads it:** uw-record.html (the Records viewer), progress-flags.html
 (the pennant display), nav.js pennant.
-**NOT wired at all:** the merged snake.html, tilt-ball.html,
-mix-patterns, pattern-snake, patterns — the newest work records nothing.
+**NOT wired at all:** mix-patterns, pattern-snake — and nothing in the
+museum/, labs or redirect stubs (deliberate: benches aren't evidence).
 
 ## The ladder — snake-puzzle sessionStorage `snakePuzzleRung` / `snakePuzzleMade` (SESSION-ONLY)
 
@@ -57,8 +61,9 @@ which means first wiring the games that don't yet write to it.
 - `at` — wall-clock timestamp (ms since epoch)
 - `s` — sitting stamp: one random id per tab's visit; a parked tab
   keeps its stamp overnight, so one "sitting" can span days
-- `game` — `puzzle` · `ball` (the lab's finished lines); ball-lab
-  question lines omit it (bench shorthand — the fields tell you anyway)
+- `game` — `puzzle` · `ball` · `twist` · `honeycomb` · `patterns` ·
+  `snake` · `skier` (family-wide since 2026-12-27; ball-lab's older
+  question lines omit it — bench shorthand, the fields tell you anyway)
 
 ### Per-verb fields
 
@@ -87,7 +92,47 @@ named at read time, never at write):
 `helped` — `how` (e.g. `socket-breathe`) · `n`, `t` — which piece ·
 `askedFor` — false = offered unasked, true = the child asked
 
-`passed` — `n` — a hole that closed untaken (ball lab)
+`passed` — `n` — a hole that closed untaken (ball lab only)
+
+### Verb mapping per game (family-wide wiring, 2026-12-27)
+
+The verbs keep one meaning — what the child was offered, chose, was
+refused, was helped toward, skipped, or finished — but each game
+poses its questions differently:
+
+- **snake-puzzle** — asked: piece spawn (`open` = blank slots). answered:
+  piece homed (`slot` = ordinal, `first` = never refused in hand).
+  refused: wrong seat (`wants` = the value the seat wanted). helped:
+  socket-breathe (`askedFor`). finished: rung/blanks/misses/hesit.
+- **tilt-ball** (live now matches the lab) — asked: ball fed or
+  swap-launched (`open` = live hole values, `via:'swap'` when the rack
+  trade dealt it). answered: sink (`choice` = hole, `others` = other
+  fitting holes, `first` = never refused). refused: wrong-hole bounce
+  (`tried`). finished: `fed` `dealt` `clean` `ms`.
+- **tables-twist** — asked: deal (`t` = array of 1–3 tables). answered:
+  path cell claimed, one line per table served (a crossover writes two
+  lines, same tap — `slot` = that table's ordinal). refused: decoy/
+  out-of-order/twin tap (`wants` = each unfinished table's next value).
+  finished: per-table `misses` array + `clear`.
+- **honeycomb** — asked: deal (`t` = array). answered: member found
+  (per table served, `slot` = multiplicand). refused: non-member tap
+  (`t` = dealt tables — the pair is the value against the offer).
+  helped: `lens` (`askedFor:true` — the wandering lens is child-invoked).
+  finished: `misses` `helped` `clear` `ms`.
+- **patterns** — asked: table dealt. answered: member cell tapped
+  (`slot` = multiplicand, `ms` = gap since previous find). refused:
+  non-member tap. finished: `misses` `clear` `ms`.
+- **tilt-snake** — asked: table dealt. answered: ball collected in
+  order (`slot` = ordinal, `ms` = gap since previous collect — steering
+  time, coarse evidence). No refused yet: wrong balls are inert
+  scenery (decoys are the planned change, Roger 2026-12-27). finished:
+  `clear` always true — attendance, not discrimination.
+- **skier** (EQ mode only — bare-slope dress-up poses no questions) —
+  asked: a gate becomes the amber-ringed question (`n` = product,
+  `slot` = multiplicand). answered: bank numeral dispatched to a gate
+  (`choice` = numeral value). refused: a fallen banner — the run is
+  the marking (`tried` = numeral placed, 0 = unanswered). finished:
+  `clear` = first-time clean run.
 
 `finished` — the round summary:
 - `t`, `t2` — table(s) played · `rung` — ladder position reached

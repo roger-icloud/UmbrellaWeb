@@ -173,6 +173,7 @@
   <script src="progress.js?v=1"></script>
   <script src="guest.js?v=6"></script>
   <script src="evidence.js?v=1"></script>
+  <script src="settings.js?v=1"></script>
   <script src="snake.js?v=2"></script>
   <script src="touchdrag.js?v=1"></script>
 
@@ -292,8 +293,7 @@
        house snake winks the empty board closed */
     const ENCORE_LOOSE = 4.8; // s of free multiball before the drain
     const DRAIN_SPEED = 340;  // balls' homing speed on the way out
-    const SLOP_TAX = 0.7;     /* speed kept per wrong-home bounce —
-        crowded-board bounce chains die of their own friction */
+    const SLOP_TAX = (window.UWS && UWS.SETTINGS.slopTax) ? 0.7 : 1;   // speed kept per wrong-home bounce — settings.js is the switch
     const SLOP_HOLD = 0.6;    /* s of coasting stillness after three
         refusals in a row — "ease off" felt, not said */
     /* rails: each row centres on the table — odd hole counts stay

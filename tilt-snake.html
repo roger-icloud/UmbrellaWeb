@@ -14,6 +14,7 @@
     <script src="progress.js?v=1"></script>
     <script src="guest.js?v=7"></script>
     <script src="evidence.js?v=1"></script>
+  <script src="settings.js?v=1"></script>
     <script src="touchdrag.js?v=1"></script>
     <style>
 * {
@@ -314,8 +315,7 @@ class GameModel {
            the active ball wears no marker at all until HINT_DELAY_MS
            has passed without collection — then a quiet silver-grey
            halo, the family's hint register, never the loud orange */
-        this.hintDelayMs = Infinity;   /* raw-baseline: the earned halo
-           never arrives — a collect is the child's unaided work */
+        this.hintDelayMs = (window.UWS && UWS.SETTINGS.earnedHalo) ? 4000 : Infinity;   // earned halo: settings.js is the switch
         this.nextActiveAt = 0;
     }
     

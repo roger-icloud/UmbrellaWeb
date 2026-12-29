@@ -1,12 +1,13 @@
-/* evidence.js — the diary writer (ADAPTIVE.md page three, 2026-12-19).
-   One door into the diary: a game calls UW.note(verb, fields) and
-   nothing else touches the store. Six verbs — asked, answered,
-   refused, helped, passed, finished. Every line gets the wall-clock
-   time and which visit it belongs to; the rest is only what occurred
-   — no empty boxes. The standing summary (guest.js) stays a separate
-   store, updated by the existing calls as before; the diary is the
-   replayable truth underneath it. The machine playing itself is
-   never evidence (the spectator rule, same gate as guest.js). */
+/* evidence.js — the diary writer (ADAPTIVE.md page three, 2026-12-19;
+   refactored 2026-12-29: the diary is now THE record, not a stream
+   beneath one — uw_guest and its judgements are gone).
+   One door into the diary: a game calls UW.note(kind, fields) and
+   nothing else touches the store. Entry kinds — asked, answered,
+   refused, helped, passed, finished, settings. Every line gets the
+   wall-clock time and which visit it belongs to; the rest is only
+   what occurred — no empty boxes, no interpretation: raw fields
+   only, judgements are derived by readers. The machine playing
+   itself is never evidence (the spectator rule). */
 (function () {
   'use strict';
   const KEY = 'uw-diary';
@@ -41,13 +42,13 @@
     }
   } catch (e) { /* storage denied — lines still write, visit just reads 'x' */ }
 
-  function note(verb, fields) {
+  function note(kind, fields) {
     /* the URL gate covers attract loops (?demo=1/?play=1); pages with
        an INTERNAL demo (the puzzle's one-time opening) raise
        window.UW_SPECTATOR while the machine performs — same rule:
        a machine playing itself is never evidence */
     if (SPECTATOR || window.UW_SPECTATOR) return;
-    const e = Object.assign({ v: verb, at: Date.now(), s: visit }, fields || {});
+    const e = Object.assign({ v: kind, at: Date.now(), s: visit }, fields || {});
     const d = load();
     d.push(e);
     try { localStorage.setItem(KEY, JSON.stringify(d.slice(-KEEP))); } catch (_) {}

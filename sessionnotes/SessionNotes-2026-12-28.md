@@ -46,3 +46,7 @@
   way twist's paths have one. Tunables COMMENCE/COMMENCE_ALPHA
   ready for the settings object. A shared commencement wears both
   rings at slightly different radii.
+- Commencement borders verified by Roger on desktop (2/4/6 board):
+  "yes" — all three runs show their start borders. Mechanism is
+  live and accepted; remains a COMMENCE tunable for the settings
+  object.

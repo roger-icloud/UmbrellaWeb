@@ -158,6 +158,7 @@
   <script src="progress.js"></script>
   <script src="guest.js?v=7"></script>
   <script src="evidence.js?v=1"></script>
+  <script src="settings.js?v=1"></script>
 
   <script>
     'use strict';
@@ -343,15 +344,6 @@
     }
     function gcd(a, b) { while (b) { const t = b; b = a % b; a = t; } return a; }
     function lcm(a, b) { return a / gcd(a, b) * b; }
-    /* how many multiples two tables share within their first twelve.
-       Every pair shares at least one (their product), so "kin" means
-       sharing MORE than that bare minimum — 7 and 11 stay dim. */
-    function sharedCount(a, b) {
-      const st = lcm(a, b), cap = 12 * Math.min(a, b);
-      let n = 0;
-      for (let m = st; m <= cap; m += st) n++;
-      return n;
-    }
 
     /* ---------- board generation ----------
        Each table's twelve multiples form ONE CONNECTED PATH through
@@ -976,9 +968,9 @@
         const wave = rpT >= 0 && headSt.length > 1
           ? Math.exp(-Math.pow(
               (rpT - (h.t - 2) / (headSt.length - 1)) * 5, 2)) : 0;
-        const riff = 0;   /* raw-baseline: the pick-me pulse is off —
-           table selection is the user's unaided work (was: idle-state
-           invitation on unchosen heads) */
+        const riff = (window.UWS && UWS.SETTINGS.riff) &&
+          state === 'idle' && !on && !h.reach
+          ? Math.max((Math.sin(now / 320 + h.t * 1.3) + 1) / 2, wave) : 0;
         const sd = on ? snakeD : h.r * 2 * (1 + 0.09 * riff);
         const hp = rk > 0.01 && dp ? dp : { x: h.x, y: h.y };
         /* selection grammar (Roger 2026-12-25): the picked head takes

@@ -45,9 +45,11 @@
       return out;
     },
     suggest(page, maxT) {
-      /* raw-baseline: no suggested next table and nothing marked
-         ahead — the user self-selects (Roger 2026-12-27) */
-      return 0;
+      /* the warm "next table" ring — settings.js is the switch
+         (chipSuggest false = raw: the user self-selects) */
+      if (!(window.UWS && UWS.SETTINGS.chipSuggest)) return 0;
+      const done = new Set(UW.done(page));
+      return SCHOOL.find(t => t <= maxT && !done.has(t)) || 0;
     },
     /* every table this visit has completed ANYWHERE (optionally
        excluding one page) — tilt ball's ladder reads this so a child

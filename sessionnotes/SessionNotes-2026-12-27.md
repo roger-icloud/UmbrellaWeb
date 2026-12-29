@@ -63,3 +63,45 @@ Uniform diary coverage is the first concrete step (the verb glossary
 in DATA-MAP.md is the spec). Plan: include evidence.js on every game,
 add UW.note calls at each game's natural event sites using the
 glossary's fields, `game` field on every line.
+
+## Afternoon — vocabulary and the framework discussion (Roger, thinking aloud)
+
+Roger found "verbs" and "grammar" hard to attach meaning to — asked
+for better words. DATA-MAP-PLAIN.md drafted as a parallel document
+(established terms in brackets) pending his per-word verdicts.
+
+Then the deeper session: the three-category framework — measure /
+interpret / decide — sharpened by Roger into:
+
+- Inaction is a datum ("falling is a consequence of inaction and
+  gravity").
+- Everything the child DOES is the sum total of measurables.
+- **What the game "does" is not an ACTION — it is influence or bias**
+  introduced by design or mid-play adjustment. "Offered" is the word.
+- Some influences are recognised but unrecorded (gravity/tilt, head
+  position, proximity — space and speed linked). Not a proposal to
+  collect more; a bound on what interpretation may claim.
+- Game responses to the child (adaptation) are a third species —
+  neither user acts nor static design; worth recording somehow.
+- Hints belong with the variables — an adjustable "what we show" AND
+  a qualifier on achievement.
+
+His loop: **measure → interpret display and user input → decide
+(guess!!) attainment → adjustments in display and challenges →
+re-measure**. The reflexive clause is the point: "what we see and
+measure, what we think, what we decide to do, then re-measure the
+consequences of our changes." The standing question it implies:
+*did the child change, or did the field?* — and its rule: no
+measurement without the field-state it was measured under.
+
+His example that made it concrete: "they got 4×3 right is a fact —
+but were 3×3 and 5×5 visible at the time?"
+
+Compiled into **MEASURE-INTERPRET-ADJUST.md** (the groundwork doc —
+tables for review at length, per Roger: "you can carry enormous
+amounts of data in your head, I can't — I need it in a table").
+
+Also pending Roger's decisions: DATA-MAP-PLAIN vs DATA-MAP per-word
+verdicts; the significance list (§ "what we decide in advance is
+significant"); whether the framework doc becomes the reference for
+the adaptive work.

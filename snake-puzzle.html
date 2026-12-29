@@ -314,7 +314,7 @@
     const RETURN_MS = 700;      // a missed piece glides home, not snaps
     const HESITATE_SECS = 5;    // a piece left waiting this long counts
                                 // as hesitation for the fluency jump
-    const HINT_IDLE = 10;       // s of stillness before the quiet hint
+    const HINT_IDLE = 1e15;     // s of stillness before the quiet hint — raw-baseline: socket-breathe off
     /* one hint grammar for the whole family (Roger 2026-12-09): hints
        resemble refusals in form — a soft breathing halo — but quiet
        silver-grey where refusals are gentle amber. Same everywhere. */

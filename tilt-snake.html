@@ -314,7 +314,8 @@ class GameModel {
            the active ball wears no marker at all until HINT_DELAY_MS
            has passed without collection — then a quiet silver-grey
            halo, the family's hint register, never the loud orange */
-        this.hintDelayMs = 4000;
+        this.hintDelayMs = Infinity;   /* raw-baseline: the earned halo
+           never arrives — a collect is the child's unaided work */
         this.nextActiveAt = 0;
     }
     

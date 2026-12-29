@@ -114,23 +114,11 @@
   const REACH_STEPS = 3;    /* the protected reach (Roger 2026-12-18):
       multi-table games may offer this many tables beyond the active
       window — visible and selectable, but marked ahead-of-you */
+  /* RAW-BASELINE branch: the school-order window is off — every table
+     stands open so the user self-selects difficulty; the games
+     observe, nobody steers (Roger 2026-12-27) */
   function avail() {
-    const d = load();
-    const active = [];
-    const reach = [];
-    for (const t of SCHOOL) {
-      const r = d.tables[t];
-      const topped = r && (r.clear || 0) >= CLEARS_FOR_TOP;
-      if (topped) continue;
-      if (active.length < THREE_ACTIVE) active.push(t);
-      else if (reach.length < REACH_STEPS) reach.push(t);
-    }
-    /* topped tables stay visible/playable — unlocking never blocks */
-    const topped = SCHOOL.filter(t => {
-      const r = d.tables[t];
-      return r && (r.clear || 0) >= CLEARS_FOR_TOP;
-    });
-    return { active, topped, reach };
+    return { active: SCHOOL.slice(), topped: [], reach: [] };
   }
 
   /* ---- the interpretation layer (invisible first pass, 2026-12-08) ----

@@ -102,3 +102,11 @@ against this baseline — never baked in.
 - Minor quirk noted, not chased: tilt-snake writes `asked` twice per
   round (reset() fires on layout settle AND setTable) — harmless to
   finished-counted reads; revisit if a reader ever counts asked.
+
+## Deferred refinement (Roger, later)
+
+On table selection (tilt-snake, then as a common structure for other
+pages): the deal should fade in — the table's colour arrives gently
+and the numbers appear randomly during the fade rather than all at
+once. Less abrupt; part of a new common structure to build elsewhere
+later. Data work takes precedence now — park for the family build.

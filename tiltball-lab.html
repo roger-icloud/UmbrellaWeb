@@ -525,7 +525,7 @@
         else if (e.type === 'bonus-open')
           UW.note('asked', Object.assign({ n: e.n, opened: e.hole, host: e.host }, r));
         else if (e.type === 'sink')
-          UW.note('answered', Object.assign({ n: e.n, choice: e.hole,
+          UW.note('answered', Object.assign({ n: e.n, t: e.hole,
             others: e.others, ms: e.ms, first: e.first }, r));
         else if (e.type === 'refusal')
           UW.note('refused', Object.assign({ n: e.n, tried: e.hole, ms: e.ms }, r));

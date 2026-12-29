@@ -720,7 +720,6 @@
           if (window.UW && UW.note)
             UW.note('finished', { game: 'honeycomb', t: tables.slice(),
               misses: roundMisses, helped: desklampUsed || undefined,
-              clear: roundMisses === 0 && !desklampUsed,
               ms: Math.round(performance.now() - roundT0) });
         }
         label();

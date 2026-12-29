@@ -1330,7 +1330,7 @@
         UW.note('finished', { game: 'puzzle', t: table,
           t2: duoOn ? table2 : undefined, rung: rung + 1,
           blanks: blanks.length, misses, hesit: hesits,
-          clear: misses === 0, ms: Math.round(performance.now() - startT) });
+          ms: Math.round(performance.now() - startT) });
       syncUnlocked();
       doneMs = Math.round(performance.now() - startT);
       cheerT = performance.now();

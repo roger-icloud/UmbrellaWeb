@@ -1233,7 +1233,7 @@
               sink.hole.depth === Math.max(...fs.map(h => h.depth))) chime();
           if (window.UW && UW.note)
             UW.note('answered', { game: 'ball', n: ballNum,
-              choice: sink.hole.v, others: fs.map(h => h.v),
+              t: sink.hole.v, others: fs.map(h => h.v),
               ms: Math.round(now - liveSince), first: !refused });
           ballNum = 0; ballHome = null; sink = null; auto = null;
           if (rack.length) launchAt = now + LAUNCH_GAP;

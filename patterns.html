@@ -189,12 +189,6 @@
     let state = 'idle';          // idle | play | done
     let startT = 0, doneMs = 0, lastTapT = 0;
 
-    const events = [];
-    const sid = Math.random().toString(36).slice(2, 10);
-    function logEvent(type, data) {
-      events.push({ t: Math.round(performance.now()), sid, type, ...data });
-    }
-
     function tableColour(t) { return 'hsl(' + ((t * 31 + 200) % 360) + ',60%,45%)'; }
 
     function reset(t) {
@@ -209,7 +203,6 @@
       state = 'play';
       startT = performance.now();
       lastTapT = startT;
-      logEvent('start', { table: t });
       if (window.UW && UW.note)
         UW.note('asked', { game: 'patterns', t: t });
     }
@@ -265,19 +258,17 @@
         found.add(v);
         const tapMs = Math.round(performance.now() - lastTapT);
         lastTapT = performance.now();
-        logEvent('collect', { v, ord: found.size });
         if (window.UW && UW.note)
           UW.note('answered', { game: 'patterns', t: table, n: v,
             slot: v / table, ms: tapMs });
         if (found.size === target) {
           doneMs = performance.now() - startT;
           state = 'done';
-          logEvent('complete', { table, ms: Math.round(doneMs) });
           /* clear means no cell ever flashed a refusal this round */
           if (window.UW) UW.completed('patterns', [table]);
           if (window.UW && UW.note)
             UW.note('finished', { game: 'patterns', t: table,
-              misses: roundRefusals, clear: roundRefusals === 0,
+              misses: roundRefusals,
               ms: Math.round(doneMs) });
           document.getElementById('doneTitle').textContent = '×' + table + ' found!';
           document.getElementById('doneStats').textContent =
@@ -288,7 +279,6 @@
         flashCell = v;
         flashUntil = performance.now() + FLASH_SECS * 1000;
         roundRefusals++;
-        logEvent('refuse', { v, table });
         if (window.UW && UW.note)
           UW.note('refused', { game: 'patterns', n: v, tried: v,
             t: table, ms: Math.round(performance.now() - lastTapT) });

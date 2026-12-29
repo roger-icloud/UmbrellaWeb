@@ -444,7 +444,6 @@ class GameModel {
             if (window.UW) UW.completed('snake', [this.table]);
             if (window.UW && UW.note)
                 UW.note('finished', { game: 'snake', t: this.table,
-                    clear: true,
                     ms: Math.round(performance.now() - this.roundT0) });
         }
         this.updateTailPositions();

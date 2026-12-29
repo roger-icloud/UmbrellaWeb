@@ -320,15 +320,9 @@
     let cells = [];            // cells[r][c] = {v, claims:Set, flashUntil}
     let onPath = [];           // onPath[ti] = Map(key -> index in path)
     let lastCollectT = 0;
-    let tableMisses = [];      // refusals while each table was in progress
+    let roundMisses = 0;      // refused taps this round — events, not per-table pairs
     let state = 'idle';        // idle | play | celebrate | done
     let startT = 0, doneMs = 0;
-
-    const events = [];
-    const sid = Math.random().toString(36).slice(2, 10);
-    function logEvent(type, data) {
-      events.push({ t: Math.round(performance.now()), sid, type, ...data });
-    }
 
     const LIGHT = window.PAL && PAL.mode === 'light';
     function tableColour(t) {
@@ -680,7 +674,7 @@
       pickShape();
       genBoard();
       idx = tables.map(() => 0);
-      tableMisses = tables.map(() => 0);
+      roundMisses = 0;
       rippleAt = tables.map(() => 0);
       allRippledAt = 0;
       runIdx = -1;
@@ -691,7 +685,6 @@
       lastCollectT = performance.now();
       rowLocked = false;
       document.getElementById('doneBar').classList.remove('show');
-      logEvent('deal', { tables });
       if (window.UW && UW.note)
         UW.note('asked', { game: 'twist', t: tables.slice() });
     }
@@ -751,7 +744,6 @@
           idx[ti]++;
           cell.claims.add(ti);
           accepted = true;
-          logEvent('collect', { table: tables[ti], v: cell.v, ord: idx[ti] });
           if (window.UW && UW.note)
             UW.note('answered', { game: 'twist', t: tables[ti],
               n: cell.v, slot: idx[ti], ms: Math.round(now - lastCollectT) });
@@ -768,21 +760,18 @@
           state = 'celebrate';
           const rippleDurMs = (11 * RIPPLE_STAGGER + RIPPLE_HOLD) * 1000;
           allRippledAt = Math.max(...rippleAt) + rippleDurMs;
-          logEvent('complete', { tables, ms: Math.round(doneMs) });
           UW.completed('comb', tables);
           if (window.UW && UW.note)
             UW.note('finished', { game: 'twist', t: tables.slice(),
-              misses: tableMisses.slice(),
-              clear: tableMisses.every(m => m === 0),
+              misses: roundMisses,
               ms: Math.round(doneMs) });
         }
       } else if (now > cell.flashUntil) {
         // decoy, out-of-order path cell, or right value on the other
         // path (a twin) — one refusal grammar covers them all
         cell.flashUntil = now + FLASH_SECS * 1000;
-        for (let ti = 0; ti < tables.length; ti++)
-          if (idx[ti] < 12) tableMisses[ti]++;
-        logEvent('refuse', { v: cell.v });
+        roundMisses++;   /* one refusal event, one miss — which tables
+            were waiting is in the refused entry's wants field */
         if (window.UW && UW.note)
           UW.note('refused', { game: 'twist', n: cell.v, tried: cell.v,
             wants: tables.map((t, ti) => idx[ti] < 12 ? t * (idx[ti] + 1) : null)

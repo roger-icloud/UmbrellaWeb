@@ -742,7 +742,7 @@
          the diary would re-derive it when one is built */
       if (window.UW && UW.note)
         UW.note('finished', { game: 'skier', t: TABLE,
-          clear: !everFailed });
+          misses: everFailed ? 1 : 0 });
       everFailed = false;
       for (let i = 0; i < 14; i++)
         spray.push({ x: run.pos.x + (Math.random() - .5) * 24,

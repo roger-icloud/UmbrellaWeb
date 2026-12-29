@@ -7,7 +7,24 @@
    wall-clock time and which visit it belongs to; the rest is only
    what occurred — no empty boxes, no interpretation: raw fields
    only, judgements are derived by readers. The machine playing
-   itself is never evidence (the spectator rule). */
+   itself is never evidence (the spectator rule).
+
+   ms — one clock, per-game meanings (Roger 2026-12-28). Every game's
+   ms starts from the same anchor in spirit: "your turn again". What
+   fills the interval differs because the acts differ — compare ms
+   within a game freely, across games only knowing what fills it:
+     puzzle    carry time  — piece spawned → dropped home (the haul
+                           across the board is inside it)
+     snake     errand      — last ball collected → this one collected
+                           (work out what comes next, find it, steer)
+     twist     tap rhythm  — previous tap → this tap (eyes run ahead;
+                           400ms means the decision was already made)
+     honeycomb find gap    — previous find → this find (hunt + tap)
+     ball      the shot    — ball dealt → sunk (aim + steer + wall
+                           travel — mostly physics, not thinking)
+     patterns  answer gap  — previous tap → this tap on the square
+     skier     answer gap  — previous gate → this gate's answer
+   Within a finished line, ms is simply the round's duration. */
 (function () {
   'use strict';
   const KEY = 'uw-diary';

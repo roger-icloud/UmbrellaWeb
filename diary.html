@@ -97,8 +97,9 @@
             ep.tr.cells[3].textContent = ep.refs.map(refTxt).join('; ');
           } else if (e.v === 'answered') {
             ep.ans = e;
-            ep.tr.cells[4].textContent = e.choice != null ? e.choice
-              : (e.slot != null ? '×' + e.slot : '');
+            ep.tr.cells[4].textContent = e.slot != null ? '×' + e.slot
+              : (e.t != null && !Array.isArray(e.t) ? '×' + e.t
+              : (e.choice != null ? e.choice : ''));
             ep.tr.cells[5].textContent = sec(e.ms);
             ep.tr.cells[4].className = 'ans';
             if (e.others && e.others.length) ep.notes.push(e.others.join('·') + ' fit');
@@ -131,7 +132,11 @@
     const sec = ms => ms != null ? (ms / 1000).toFixed(1) + 's' : '';
 
     function askTxt(e) {
-      let s = e.n;
+      /* games ask by number (puzzle, ball) or by table (honeycomb,
+         twist, snake) — show whichever the entry carries */
+      let s = e.n != null ? String(e.n)
+        : e.t != null ? '×' + (Array.isArray(e.t) ? e.t.join(' ×') : e.t)
+        : '';
       if (e.for != null) s += '→×' + e.for;            // puzzle: home slot
       if (e.opened != null) s += ' +' + e.opened + '-mouth(over ' + e.host + ')';
       if (e.rung != null) s += ' r' + e.rung;
@@ -150,7 +155,9 @@
     function finTxt(e) {
       let s = 'fin';
       if (e.arr) s += ' [' + e.arr + ']';
-      if (e.t != null) s += ' ×' + e.t + (e.t2 ? '+×' + e.t2 : '');
+      if (e.t != null) s += ' ×' +
+        (Array.isArray(e.t) ? e.t.join(' ×') : e.t) +
+        (e.t2 ? '+×' + e.t2 : '');
       if (e.rung != null) s += ' r' + e.rung;
       if (e.blanks != null) s += ' · ' + e.blanks + ' blanks';
       if (e.dealt != null) s += ' · ' + e.dealt + ' dealt';

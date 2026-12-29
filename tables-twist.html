@@ -153,8 +153,8 @@
     <button class="quiet" id="againNo">No</button>
   </div>
 
-  <script src="anim.js?v=39"></script>
-  <script src="rail.js?v=1"></script>
+  <script src="anim.js?v=40"></script>
+  <script src="rail.js?v=2"></script>
   <script src="progress.js"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
@@ -199,9 +199,7 @@
     const RIPPLE_HOLD = 0.45;    // s each segment stays enlarged during the ripple
     const RIPPLE_SCALE = 0.24;   // peak radius boost during ripple (+24%)
     const LATTICE_FADE = 0.8;    // s to fade unselected lattice after all ripples finish
-    const NUM_IN = 0.8;          // celebration numeral's fade-in — no
-    // glow (Roger 2026-11-25): the number simply appears
-    const CLEAR_FADE = 0.9;      // the created numerals' shared fade-out
+    const CLEAR_FADE = 0.9;      // the last chip's contract + settle beat
     const LIVING_HEAD_SCALE = 1.22;  // living/chosen head × dormant rail head
     const HOLD_SECS = 5.0;       // s to hold the isolated snakes before the end-card
 
@@ -253,10 +251,15 @@
          no more re-drawing the comb on every tap. A fourth pick is
          refused outright; a picked head can still be put back. */
       if (state !== 'idle') return;
-      if (selected.includes(t)) selected = selected.filter(x => x !== t);
-      else if (selected.length < MAX_TABLES) {
+      if (selected.includes(t)) {
+        selected = selected.filter(x => x !== t);
+        /* put back — the chip eases to rack size, no snake involved
+           (Roger 2026-12-29) */
+        Rail.sleep(headSt.find(h => h.t === t));
+      } else if (selected.length < MAX_TABLES) {
         selected.push(t);
         Rail.wink(headSt.find(h => h.t === t));
+        Rail.wake(headSt.find(h => h.t === t));   // the pick swells
       }
       if (selected.length === MAX_TABLES) reset(selected);
     }
@@ -300,10 +303,7 @@
     let rippleAt = [];         // rippleAt[ti] = performance.now() when path ti completed (0 if not yet)
     let allRippledAt = 0;      // performance.now() when the last path's ripple finishes
     let runIdx = -1;          // index of the table whose run is live (-1 before runs start)
-    let numT0 = [];           // per-table celebration numeral's fade-in start (0 = not up)
-    let numSpots = [];        // where each numeral rests (coilPlan's spots)
-    let numSd = 0;            // numeral size basis (coilPlan's segD)
-    let clearT0 = 0;          // 'clearing' start — created numerals fade out
+    let clearT0 = 0;          // 'clearing' start — the last chip contracts
     let sockT0 = 0;           // socket grid's fade-in start (0 = already in)
     // (the invitation ripple went with the riff — the rail simply waits)
     let cells = [];            // cells[r][c] = {v, claims:Set, flashUntil}
@@ -667,8 +667,6 @@
       rippleAt = tables.map(() => 0);
       allRippledAt = 0;
       runIdx = -1;
-      numT0 = [];
-      numSpots = [];
       state = 'play';
       startT = performance.now();
       lastCollectT = performance.now();
@@ -775,8 +773,6 @@
       rowLocked = false;
       state = 'idle';
       selected = [];
-      numT0 = [];
-      numSpots = [];
       runIdx = -1;
       blankCells();
     });
@@ -836,30 +832,27 @@
       return coilPlan(count, dormantD * LIVING_HEAD_SCALE);
     }
 
-    /* the receiving station head is already the travelling snake's
-       size: selection put it there. recvK only tracks which station is
-       receiving, so that chip can cover the docking head while the body
-       feeds in and then settle back into the rail */
-    let recvTab = -1; const recvK = {};
+    /* the receiving station head stays at its station — already the
+       travelling snake's size since the pick swelled it. The snake
+       comes to the chip, folds in behind it; nothing of the chip
+       moves (Roger 2026-12-29) */
 
-    /* the celebration, revised (Roger 2026-11-25 — "instead of
-       curling, glowing and revealing the number"): each found path's
-       snake runs ONE circuit of the board straight from its found
-       pose — no coil, no glow — its table numeral fades up at its
-       resting spot as the lap hands to the seek, and the snake runs
-       home into the rail. One at a time; the engine is one snake. */
+    /* the celebration, revised again (Roger 2026-12-29 — the chip is
+       the snake's home): each found path's snake turns straight for
+       its own station head — the same motion as tilt-snake and the
+       puzzle, no flourish — and folds in behind it; the chip eases
+       back to rack size on the reunion. One at a time; the engine is
+       one snake. */
     function startCircuit(ti, nowTs) {
       runIdx = ti;
       if (ti >= tables.length) {
-        /* all three home: the created numerals fade out together,
-           then the rail ripples an invitation (Roger 2026-11-25) */
+        /* all three home and folded — a beat for the last chip's
+           contract, then the board is the child's again */
         state = 'clearing';
         clearT0 = performance.now();
         return;
       }
-      const { segD: sd, spots } = livingPlan();
-      numSd = sd;
-      numSpots[ti] = spots[ti];
+      const { segD: sd } = livingPlan();
       const availW = W - 2 * BOARD_PAD;
       const availH = H - TOP_RESERVE - BOT_RESERVE;
       const p0 = centreOf(paths[ti][0]);
@@ -875,7 +868,6 @@
           return { x: c.x, y: c.y, expected: tables[ti] * (i + 1), filled: true, blank: false };
         })
       ];
-      recvTab = tables[ti];
       const st = headSt.find(h => h.t === tables[ti]);
       Anim.begin({
         ctx, W, H,
@@ -884,17 +876,17 @@
         birthD: pitch * CIRCLE_R * 2,
         table: tables[ti],
         segs: snakeSegs,
-        kind: 'home',
+        kind: 'homeDirect',
         target: st ? { x: st.x, y: st.y }
                    : { x: W / 2, y: H - BOT_RESERVE / 2 },
         skipBeat: true,
         clear: false,
-        onPhrase: (name) => {
-          /* the lap hands to the seek — the numeral rises now
-             (phrase boundary reported by Anim.onPhrase) */
-          if (name === 'seek' && !numT0[ti]) numT0[ti] = performance.now();
-        },
-        onDone: (endNow) => startCircuit(ti + 1, endNow)
+        onDone: (endNow) => {
+          /* fully folded — this chip eases back to rack size while
+             the next snake begins its own run home */
+          Rail.sleep(headSt.find(h => h.t === tables[ti]));
+          startCircuit(ti + 1, endNow);
+        }
       });
     }
 
@@ -908,25 +900,17 @@
       if (state === 'done') return;
       layoutHeadSt();   // live: the comb refits on viewport drift, so
                         // must the rail (overlap report, 2026-11-23)
-      const dp = Anim.dockPos ? Anim.dockPos() : null;
-      /* chosen heads go straight to the diameter their travelling
-         snake will have, so the homecoming is a meeting of equals —
-         no intermediate swelling or shrinking (Roger 2026-12-25) */
       const snakeD = livingPlan(tables.length || MAX_TABLES).segD;
       for (const h of headSt) {
         const on = selected.includes(h.t);
         const cap = !on && selected.length >= MAX_TABLES;
-        const rk = recvK[h.t] = (recvK[h.t] || 0) +
-          ((recvTab === h.t ? 1 : 0) - (recvK[h.t] || 0)) * 0.06;
-        /* a receiver lifts back toward full light as its snake docks */
-        const a = on ? 1 : Math.max(rowLocked ? 0.45 : cap ? 0.42 : 1, rk);
-        const sd = on ? snakeD : h.r * 2;
-        const hp = rk > 0.01 && dp ? dp : { x: h.x, y: h.y };
-        /* selection grammar (Roger 2026-12-25): the picked head takes
-           its travelling-snake size at once. No coloured ring, bounce,
-           or later size morph. */
+        const a = on ? 1 : (rowLocked ? 0.45 : cap ? 0.42 : 1);
+        /* selection grammar (Roger 2026-12-29): the picked head grows
+           to its travelling-snake size and contracts on reunion — in
+           place, concentric, never a jump */
+        const sd = Rail.size(h, snakeD, now);
         Rail.head(ctx, h, now, {
-          d: sd, pos: hp, alpha: a, sq: Rail.blink(h, now),
+          d: sd, alpha: a, sq: Rail.blink(h, now),
           ink: LIGHT ? PAL.tableColour(h.t).ink : 'rgba(240,246,255,0.85)'
         });
       }
@@ -1089,41 +1073,17 @@
       }
       ctx.globalAlpha = 1;
 
-      /* the celebration numerals: each fades up at its resting spot
-         as its snake's lap hands to the seek (no glow — Roger
-         2026-11-25); all fade out together once the last is home */
-      for (let ti = 0; ti < tables.length; ti++) {
-        if (!numT0[ti] || !numSpots[ti]) continue;
-        const inK = Math.min(1, (now - numT0[ti]) / 1000 / NUM_IN);
-        let a = inK * inK * (3 - 2 * inK);
-        if (state === 'clearing')
-          a *= Math.max(0, 1 - (now - clearT0) / 1000 / CLEAR_FADE);
-        if (a <= 0.003) continue;
-        const t = tables[ti];
-        ctx.globalAlpha = a;
-        ctx.fillStyle = tableColour(t);
-        ctx.font = '800 ' + Math.round(numSd * (t >= 10 ? 0.8 : 1.05)) +
-          'px Andika, -apple-system, sans-serif';
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText(t, numSpots[ti].x, numSpots[ti].y);
-      }
-      ctx.globalAlpha = 1;
-
       if (runIdx >= 0 && runIdx < tables.length) {
         Anim.frame(now);
       } else if (state === 'clearing' &&
                  (now - clearT0) / 1000 >= CLEAR_FADE) {
-        /* the created numerals have faded — the socket grid rises to
-           meet the next deal, then the rail ripples its invitation */
+        /* the last chip has contracted — the socket grid rises to
+           meet the next deal */
         blankCells();
         state = 'idle';
         selected = [];
         rowLocked = false;
-        recvTab = -1;
         sockT0 = now;
-        numT0 = [];
-        numSpots = [];
       }
 
       drawRail(now);
@@ -1138,6 +1098,8 @@
     const qs = new URLSearchParams(location.search);
     if (qs.has('t')) {
       selected = qs.get('t').split(',').map(Number).filter(n => n >= 2 && n <= 12).slice(0, MAX_TABLES);
+      /* a URL pick is a pick — the chips stand open the same way */
+      selected.forEach(t => Rail.wake(headSt.find(h => h.t === t)));
       if (selected.length) reset(selected);
     }
     if (qs.has('done') && tables.length) {

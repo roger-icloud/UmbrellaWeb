@@ -156,6 +156,19 @@ copies drifted.
 - **Motion must answer "what is it saying?"** — alive, heard-you, or
   finished. Not stillness (a resting snake drifts); purposelessness is
   what's barred.
+- **The chip is the snake's home** (Roger, 2026-12-29) — the rail chip
+  is the round's anchor at both ends. Pick swells it in place to
+  living-head size (concentric — a chip has exactly two sizes, rack and
+  head, eased never jumped, **never moves sideways**); the snake pours
+  out of it on pick and folds back in nose-first on completion; only
+  after the last segment is in does the chip contract. Deselect
+  contracts quietly, no snake. Shared machinery: `Rail.wake/sleep`
+  (flag) + `Rail.size` (eased diameter, carried through layout);
+  puzzle's `buildPath`/`stepMove` travel is the family grammar for
+  pour-out and fold-home; anim.js `homeDirect` (seek + roost fold)
+  is the in-place variant. Twist runs it ×3: all snakes hold to round
+  end (shared-cell emphasis must persist), then return sequentially,
+  no flourish, each chip contracting on its own reunion.
 - First build: Snake Puzzle departure. Search departures need their
   concurrency rules agreed first (the Swift lesson: departures must not
   run entangled with live board state).

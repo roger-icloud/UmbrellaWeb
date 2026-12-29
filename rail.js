@@ -28,6 +28,27 @@ window.Rail = (() => {
      dormant station — one constant, no longer five copies */
   const LIVING_HEAD_SCALE = 1.22;
 
+  /* the pick is a concentric swell, never a jump (Roger 2026-12-29):
+     the chip is either rack size or snake-head size and every
+     transition eases between them in place — grow on pick, contract
+     on reunion or deselect. Like the blink clock the state rides on
+     the head so layout() carries it through refits. */
+  const WAKE_SECS = 0.45;
+  function wake(h) { if (h) h.wake = true; }
+  function sleep(h) { if (h) h.wake = false; }
+  /* the head's current diameter: dormant (h.r*2) → living (livingD)
+     eased over WAKE_SECS. Call each frame; un-woken heads return
+     dormant forever. */
+  function size(h, livingD, now) {
+    if (h.wk === undefined) h.wk = h.wake ? 1 : 0;
+    if (h.wLast === undefined) h.wLast = now;
+    const step = Math.max(0, (now - h.wLast) / 1000) / WAKE_SECS;
+    h.wLast = now;
+    h.wk = h.wake ? Math.min(1, h.wk + step) : Math.max(0, h.wk - step);
+    const e = h.wk * h.wk * (3 - 2 * h.wk);
+    return h.r * 2 + (livingD - h.r * 2) * e;
+  }
+
   /* one blink clock per head. The state (b0/bA) rides on the head
      object itself, so layout() carries it across relayouts and a
      refitted board never makes every head blink in unison */
@@ -93,7 +114,8 @@ window.Rail = (() => {
         x: g.edge + g.spacing * (i + 0.5), y: g.y, r: g.r
       });
       const pv = prev.find(p => p.t === h.t);
-      if (pv) { h.b0 = pv.b0; h.bA = pv.bA; }
+      if (pv) { h.b0 = pv.b0; h.bA = pv.bA;
+        h.wake = pv.wake; h.wk = pv.wk; h.wLast = pv.wLast; }
       return h;
     });
   }
@@ -146,5 +168,6 @@ window.Rail = (() => {
     ctx.restore();
   }
 
-  return { LIVING_HEAD_SCALE, blink, wink, geom, layout, hit, head };
+  return { LIVING_HEAD_SCALE, WAKE_SECS, blink, wink, wake, sleep,
+    size, geom, layout, hit, head };
 })();

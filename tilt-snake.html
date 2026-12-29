@@ -9,8 +9,8 @@
     <title>Tilt Snake — Any Number of Times</title>
     <script src="gate.js?v=3"></script>
     <script src="palette.js?v=7"></script>
-    <script src="anim.js?v=39"></script>
-    <script src="rail.js?v=1"></script>
+    <script src="anim.js?v=40"></script>
+    <script src="rail.js?v=2"></script>
     <script src="progress.js?v=1"></script>
     <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
@@ -954,7 +954,8 @@ function layoutRail() {
         offer,
         edge: Math.max(6, 10 * game.scale),
         rCap: dormantD / 2,
-        y: game.boardSize.height - game.railReserve / 2
+        y: game.boardSize.height - game.railReserve / 2,
+        prev: railHeads
     });
     return railHeads;
 }
@@ -963,13 +964,64 @@ function selectRailTable(t) {
     if (celebrating) return;
     if (game.nextNumber > 1 && !game.isComplete) return;   // mid-round
     tableAwake = true;
+    layoutRail();
+    Rail.wake(railHeads.find(h => h.t === t));   // the pick swells the chip
     if (t === game.table) game.reset();
     else game.setTable(t);
+    beginEnter();
+}
+
+/* the emergence (Roger 2026-12-29 — the chip is the snake's home):
+   on pick the chip grows to living size, then the head pours out and
+   swims to its dealt spot. Only the head makes the journey — the
+   body is earned, not dealt. */
+const ENTER_DELAY = 0.55;    // s — the chip's swell completes first
+const ENTER_SPEED = 620;     // px/s — the family travel pace
+let entering = null;         // {path, t0} while the head is en route
+
+function beginEnter() {
+    entering = { path: null, t0: 0 };
+}
+
+/* returns {x,y,heading,k} while the journey runs, null when landed */
+function stepEnter(now) {
+    const e = entering;
+    if (!e) return null;
+    if (!e.path) {
+        const st = layoutRail().find(h => h.t === game.table);
+        if (!st || game.boardSize.width <= 0) { entering = null; return null; }
+        Rail.wake(st);   // URL picks reach here before the rail tap could
+        e.path = Anim.travelPath(
+            [{ x: game.snakePosition.x, y: game.snakePosition.y }],
+            { x: st.x, y: st.y });
+        e.t0 = now;
+    }
+    const el = Math.max(0, (now - e.t0) / 1000 - ENTER_DELAY);
+    const k = Math.min(1, el / (e.path.D / ENTER_SPEED));
+    const ease = k * k * (3 - 2 * k);
+    const p = Anim.travelAt(e.path, e.path.D * ease);
+    /* a swimming head sways across its heading — the conga of one */
+    const sway = Math.sin(now / 140) *
+        game.snakeRadius * 0.35 * Math.sin(k * Math.PI);
+    p.x += -p.ty * sway;
+    p.y += p.tx * sway;
+    p.heading = Math.atan2(p.ty, p.tx);
+    p.k = k;
+    if (k >= 1) {
+        entering = null;
+        /* the round's clocks start when the snake is playable — the
+           journey out isn't thinking time (the asked line already
+           carries the pick's timestamp) */
+        game.nextActiveAt = performance.now();
+        game.roundT0 = game.nextActiveAt;
+    }
+    return p;
 }
 
 function startCompletion() {
     if (celebrating || game.snakeHome) return;
     celebrating = true;
+    entering = null;
     td.release();
     layoutRail();
     const st = railHeads.find(h => h.t === game.table);
@@ -1293,8 +1345,11 @@ function drawTailSegment(segment) {
 function drawSnake() {
     if (game.snakeHome) return;
     const now = performance.now();
-    Anim.stationHead(ctx, game.snakeRadius * 2, game.snakePosition,
-        null, game.table, now, 0, undefined, game.heading, headBlinkSq(now));
+    const en = entering ? stepEnter(now) : null;
+    Anim.stationHead(ctx, game.snakeRadius * 2,
+        en || game.snakePosition,
+        null, game.table, now, 0, undefined,
+        en ? en.heading : game.heading, headBlinkSq(now));
 }
 
 function drawTouchDoughnut() {
@@ -1305,19 +1360,20 @@ function drawTouchDoughnut() {
 function drawRail(now) {
     const heads = layoutRail();
     if (!heads.length) return;
-    const dp = celebrating && Anim.dockPos ? Anim.dockPos() : null;
     const locked = game.nextNumber > 1 && !game.isComplete;
     for (const h of heads) {
         const on = tableAwake && h.t === game.table;
-        const sd = on ? game.snakeRadius * 2 : h.r * 2;
-        const hp = celebrating && h.t === game.table && dp
-            ? dp : { x: h.x, y: h.y };
-        /* no blink here — the tilt rail's eyes hold steady while the
-           creature is steered; the shared component otherwise draws
-           exactly what the other pages' rails draw */
+        /* the chip is either rack size or snake-head size, eased —
+           the pick swells it, the reunion contracts it (Roger
+           2026-12-29). It never leaves its station: the snake comes
+           to IT, folds in behind, and while the canvas head glances
+           the chip does the looking */
+        const sd = Rail.size(h, game.snakeRadius * 2, now);
+        const glance = on && celebrating && Anim.docked
+            ? Math.sin(now / 700) * 0.45 : 0;
         Rail.head(ctx, h, now, {
-            d: sd, pos: hp, alpha: on ? 1 : locked ? 0.42 : 1,
-            sq: 1, ink: shade(h.t).ink
+            d: sd, alpha: on ? 1 : locked ? 0.42 : 1,
+            sq: 1, look: -Math.PI / 2 + glance, ink: shade(h.t).ink
         });
     }
 }
@@ -1330,10 +1386,11 @@ function render(nowArg) {
     if (celebrating) {
         Anim.frame(now);
         if (Anim.state === 'gone') {
-            /* the glance is part of the return: only now does the
-               living head become a dormant rail head */
+            /* folded home — the chip eases back to rack size; the
+               glance was the return's full stop (Roger 2026-12-29) */
             celebrating = false;
             tableAwake = false;
+            Rail.sleep(railHeads.find(h => h.t === game.table));
             game.snakeHome = true;
             game.tailSegments = [];
         }
@@ -1380,8 +1437,12 @@ function gameLoop(currentTime) {
     
     const frozen = orientationPaused() || manualPause;
     if (!frozen) {
-        const movementVector = combineMovementVectors();
-        game.update(movementVector, deltaTime);
+        /* while the head is travelling out of its chip the model
+           waits — no steering until it lands */
+        if (!entering) {
+            const movementVector = combineMovementVectors();
+            game.update(movementVector, deltaTime);
+        }
         render();
     }
     
@@ -1401,7 +1462,7 @@ if (sizeParam >= 0.5 && sizeParam <= 1.6) {
 }
 if (window.UW) UW.boot('snake');
 const startT = +new URLSearchParams(location.search).get('t');
-if (startT >= 2 && startT <= 12) game.setTable(startT);
+if (startT >= 2 && startT <= 12) { game.setTable(startT); beginEnter(); }
 
 // Initialize
 /* rotation on iOS reports transitional dimensions at the instant of

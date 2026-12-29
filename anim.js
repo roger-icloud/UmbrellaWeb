@@ -1139,6 +1139,52 @@ window.Anim = (function () {
     ctx.fillText(v, cx, cy);
   }
 
+  /* ---------- the chip journey ----------
+     The shared path a snake travels between its rail station and the
+     board (Roger's unified completion, 2026-12-29 — the chip is the
+     snake's home): emerge = station → spine tail→head, so the head
+     pours out first and each segment lands on its own dealt spot;
+     return = spine head end → station, nose-first, the body feeding
+     in behind until only the head remains. Pages drive the journeys
+     themselves (their state machines differ); this is the geometry. */
+  function travelPath(list, station) {
+    const pts = [{ x: station.x, y: station.y }];
+    for (let i = list.length - 1; i >= 0; i--)
+      pts.push({ x: list[i].x, y: list[i].y });
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++)
+      cum.push(cum[i - 1] + Math.hypot(
+        pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    // sI[i] = the arc distance where segment i must land
+    const sI = list.map((_, i) => cum[cum.length - 1 - i]);
+    return { pts, cum, sI, D: cum[cum.length - 1] };
+  }
+  function travelPathHome(list, station) {
+    const pts = [];
+    for (let i = list.length - 1; i >= 0; i--)
+      pts.push({ x: list[i].x, y: list[i].y });
+    pts.push({ x: station.x, y: station.y });
+    const cum = [0];
+    for (let i = 1; i < pts.length; i++)
+      cum.push(cum[i - 1] + Math.hypot(
+        pts[i].x - pts[i - 1].x, pts[i].y - pts[i - 1].y));
+    const sI = list.map((_, i) => cum[cum.length - 2 - i]);
+    return { pts, cum, sI, D: cum[cum.length - 1] };
+  }
+  /* the point + forward tangent at arc s along a travel path */
+  function travelAt(m, s) {
+    const { pts, cum, D } = m;
+    s = Math.max(0, Math.min(D, s));
+    let i = 1;
+    while (i < cum.length - 1 && cum[i] < s) i++;
+    const span = cum[i] - cum[i - 1] || 1;
+    const k = (s - cum[i - 1]) / span;
+    return { x: pts[i - 1].x + (pts[i].x - pts[i - 1].x) * k,
+             y: pts[i - 1].y + (pts[i].y - pts[i - 1].y) * k,
+             tx: (pts[i].x - pts[i - 1].x) / span,
+             ty: (pts[i].y - pts[i - 1].y) / span };
+  }
+
   /* ---------- begin ---------- */
   function begin(opts) {
     ctx = opts.ctx; W = opts.W; H = opts.H;
@@ -1173,7 +1219,8 @@ window.Anim = (function () {
        leftovers, by construction. */
     run = { denHome: false, denDone: false, gather: 0, denHomeT: 0,
       roost: false, roostT: 0, seats: null, pile: null, wSm: 0,
-      fidgets: null, twistSt: null };
+      fidgets: null, twistSt: null,
+      roostSecs: opts.roostSecs !== undefined ? opts.roostSecs : ROOST_SECS };
     dockPt = null;
     prevNow = t0;
     gaze = Math.atan2(segs[0].y - segs[1].y, segs[0].x - segs[1].x);
@@ -1386,7 +1433,7 @@ window.Anim = (function () {
           if (onDone) { doneN++; onDone(now); } // the page fades the row up now —
           // the canvas head keeps glancing until 'gone'
         }
-        if (run.denDone && now - run.roostT > ROOST_SECS * 1000) {
+        if (run.denDone && now - run.roostT > run.roostSecs * 1000) {
           mlog('gone');
           state = 'gone';
           if (!fadeFired) { fadeFired = true; if (onFade) onFade(now); }
@@ -1707,10 +1754,14 @@ window.Anim = (function () {
     begin,
     frame,
     pose,
+    travelPath,
+    travelPathHome,
+    travelAt,
     snapshot,
     drawCoil,
     stationHead,
     dockPos() { return dockPt; },
+    get docked() { return !!(run && run.denDone); },
     mclock,
     mlog,
     get state() { return state; },

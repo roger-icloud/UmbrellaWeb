@@ -259,8 +259,8 @@
   <div id="demoRing"></div>
 
   <script src="snake.js?v=2"></script>
-  <script src="anim.js?v=39"></script>
-  <script src="rail.js?v=1"></script>
+  <script src="anim.js?v=40"></script>
+  <script src="rail.js?v=2"></script>
   <script src="progress.js"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
@@ -460,7 +460,9 @@
        its head and the rail is the "again" — no prompt needed.
        ?heads=0 brings the chips back. */
     const HEADS = qs.get('heads') !== '0';
-    const ENTER_DELAY = 0.38;   // s of blink before the stretch
+    const ENTER_DELAY = 0.55;   // s of blink before the stretch —
+                                // the chip's swell lands first (the
+                                // pick grows, then the snake pours out)
     const ENTER_SPEED = 640;    // px/s the head travels along the path
     const LEAVE_SPEED = 760;    // home is a little quicker than away
     const DANCE_SPEED = 560;    // the duet wanders, doesn't hurry
@@ -878,10 +880,13 @@
     function headR(n = 3) {
       return railGeom(n).r;
     }
+    let stCache = [];   // persisted so a head's wake state survives
+                        // relayout — the chip remembers it is open
     function stations() {
       const offer = UWS.SCHOOL.slice();
-      return Rail.layout({ W, H, offer, right: 54,
-        rCap: RAIL_HEAD_R, botReserve: BOT_RESERVE });
+      stCache = Rail.layout({ W, H, offer, right: 54,
+        rCap: RAIL_HEAD_R, botReserve: BOT_RESERVE, prev: stCache });
+      return stCache;
     }
     /* a table at play always needs somewhere to travel — if it sits
        outside the rail's offer, park it mid-rail rather than crash
@@ -933,6 +938,10 @@
         ? [{ list: segs,  path: buildPath(segs,  stOf(table)) },
            { list: segs2, path: buildPath(segs2, stOf(table2)) }]
         : [{ list: segs, path: buildPath(segs, stOf(table)) }];
+      /* the chip swells to its snake's size as the journey begins —
+         it stays an open home until the snake folds back in */
+      Rail.wake(stOf(table));
+      if (duoOn) Rail.wake(stOf(table2));
       moveMode = 'enter'; moveT0 = performance.now();
       /* the first number waits until the snake is home */
       const dur = Math.max(...moves.map(m => m.path.D)) / ENTER_SPEED;
@@ -1030,8 +1039,12 @@
       if (moveMode === 'enter') {
         moves = null; state = 'play'; layout();
       } else {
-        /* home: the rail is the "again" */
+        /* home: the rail is the "again" — fully folded, so the chip
+           eases back to rack size (Roger 2026-12-29) */
         moves = null; ghost = null;
+        const stHome = stations();
+        Rail.sleep(stHome.find(h => h.t === table));
+        if (duoOn) Rail.sleep(stHome.find(h => h.t === table2));
         segs = []; rail = []; segs2 = []; rail2 = [];
         spawned = null; remaining = [];
         hasInteracted = false;
@@ -1101,12 +1114,15 @@
         const asleep = pm && !valid && !chosen;
         const a = ((quiet && !chosen) || asleep) ? 0.3 : 1;
         /* the chosen one simply grows, its eyes still on the partners
-           on offer. The page keeps its own gaze (eyeLook) and blink
-           clock (blinkScale) — one animal, one clock, shared with the
-           board creature — and the shared component does the drawing */
-        const selK = chosen ? Rail.LIVING_HEAD_SCALE : 1;
+           on offer — the chip is either rack size or the snake's own
+           head size, eased in place, never a jump (Roger 2026-12-29).
+           The page keeps its own gaze (eyeLook) and blink clock
+           (blinkScale) — one animal, one clock, shared with the board
+           creature — and the shared component does the drawing */
+        const sd = Rail.size(h, segD || h.r * 2, now);
+        const selK = sd / (h.r * 2);
         Rail.head(ctx, h, now, {
-          d: h.r * 2 * selK,
+          d: sd,
           alpha: a,
           weight: 700,
           numeralAlpha: 0.85,
@@ -1458,9 +1474,6 @@
         ? HouseSnake.FACES[winAct].f(wk) : { l: 1, r: 1 };
       ctx.fillStyle = PAL.page;
       ctx.fillRect(0, 0, W, H);
-      /* the rail stays home while a snake is out — the active head
-         remains clear and enlarged, the others receding */
-      if (HEADS) drawRail(now, true);
 
       // a still patch earns a restless wriggle — a travelling sway,
       // draw-time only, so dealt positions (and drop targets) never move
@@ -1673,6 +1686,13 @@
           }
         }
       });
+
+      /* the rail draws over the snake so a homecoming body folds in
+         BEHIND its chip and an emerging head pours out from under it
+         (Roger 2026-12-29 — the chip is the snake's home). The pose
+         never reaches the rail strip in play, so nothing else sees
+         the change */
+      if (HEADS) drawRail(now, true);
 
       if (spawned) {
         const age = (now - spawned.born) / 1000;
@@ -1968,9 +1988,10 @@
       if (e.key === 'p' || e.key === 'P') setPause(!manualPause);
     });
 
+    let timeOffset = 0;              // ?advance=N audit bake — never play
     function frame(now) {
       try {
-        if (!manualPause) draw(now);
+        if (!manualPause) draw(now + timeOffset);
       } catch (e) { /* a bad frame must not kill the loop */ }
       /* the controls keep their edge — nothing to pause on a waiting
          rail, nothing to watch while a round is in flight */
@@ -1995,6 +2016,15 @@
         L.forEach(s => { s.filled = true; s.blank = false; }));
       remaining = []; spawned = null;
       finish();
+      /* ?done&advance=N — audit hook in the family pattern: bake the
+         celebration and the way home forward for stills */
+      const adv = parseFloat(qs.get('advance'));
+      if (adv > 0) {
+        const t0 = performance.now();
+        for (let k = 1, n = Math.ceil(adv / 0.016); k <= n; k++)
+          draw(t0 + k * 16);
+        timeOffset = adv * 1000;
+      }
     }
     if (qs.get('demo') === '1'
         || (!qs.has('t') && !qs.has('done') && !demoSeen())) startDemo();

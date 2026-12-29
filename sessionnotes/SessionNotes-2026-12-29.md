@@ -78,3 +78,27 @@ against this baseline — never baked in.
 - Uncommitted docs (deliberate): DATA-MAP-PLAIN.md,
   MEASURE-INTERPRET-ADJUST.md, measure-interpret-adjust.html.
 - Server :8000 serving the working tree — iPad homework continues.
+
+## iPad diary examined (Roger's paste)
+
+- The `undefined` Roger saw: **diary.html's** ask column read `e.n`;
+  honeycomb/twist/snake ask by `t` (table), not `n` — a viewer gap,
+  not bad data. Fixed 3a64f49 (asks by table render `×3 ×6 ×9`;
+  ball's post-rename `t` hole shows in ans; finished arrays print
+  readably).
+- The diary itself is healthy — and the field-state stamps visibly
+  mark the build transition: old entries carry the eight-flag
+  settings stamp + old fields (clear, misses array, choice, rung,
+  open, duo); post-strip entries the two-flag stamp + new fields
+  (scalar misses, no clear). Like-with-like is readable straight off.
+- First-answer premium, real: per-chain firsts ran 2–13s while
+  follows held ~0.4s. Extremes: a 30s hunt for ×2's first cell in a
+  [2,5,10] round including a refused 49 — the case commencement
+  borders exist for. Twist refused 64 with wants [3,63] — a
+  transposition near-miss, refusal-as-information.
+- Shared-cell writes verified live: n:10 answered for t:2 (slot 5)
+  AND t:5 (slot 2) at identical ms — one tap, two facts, both
+  recorded.
+- Minor quirk noted, not chased: tilt-snake writes `asked` twice per
+  round (reset() fires on layout settle AND setTable) — harmless to
+  finished-counted reads; revisit if a reader ever counts asked.

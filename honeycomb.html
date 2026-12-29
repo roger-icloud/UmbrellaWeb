@@ -454,6 +454,7 @@
       run.forEach((cell, k) => {
         if (cell.v === null) cell.v = t * (k + 1);
         if (!cell.ts.includes(ti)) cell.ts.push(ti);
+        if (k === 0) (cell.commences = cell.commences || []).push(ti);
       });
       runs[ti].push(run);
     }
@@ -858,24 +859,6 @@
         ctx.globalAlpha = 0.30; ctx.stroke(); ctx.globalAlpha = 1;
       }));
 
-      /* commencement circles: where each run begins — drawn under
-         the cells, in the run's table colour, only while that first
-         cell stands unfound. A shared commencement wears both
-         rings, slightly offset so each still reads */
-      if (COMMENCE && state === 'play')
-        runs.forEach((truns, ti) => truns.forEach(run => {
-          const c0 = run[0];
-          if (c0.found) return;
-          const p = centre(g, c0);
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, rad * (1.06 + 0.07 * ti), 0, Math.PI * 2);
-          ctx.strokeStyle = tableColour(tables[ti]);
-          ctx.globalAlpha = COMMENCE_ALPHA;
-          ctx.lineWidth = 2.5;
-          ctx.stroke();
-          ctx.globalAlpha = 1;
-        }));
-
       /* the revealed area rides under the cells — a soft glow whose
          edge is deliberately fuzzy (it designates, it doesn't point) */
       const la = WASH ? lensAlpha(now) : 0;
@@ -977,6 +960,22 @@
           ? tableColour(tables[cell.disp ?? cell.ts[0]])
           : cell.v === null ? (LIGHT ? '#d5cec0' : '#31455a') : (LIGHT ? '#a89f8d' : '#41587a');
         ctx.lineWidth = 1.2; ctx.stroke();
+
+        /* commencement borders (Roger 2026-12-28): a run's first
+           cell wears a narrow border in its table colour while it
+           stands unfound — a start, as twist's paths have one. A
+           shared commencement strokes a second border just inside,
+           so both tables still read. */
+        if (COMMENCE && !cell.found && cell.commences) {
+          cell.commences.forEach((ti, i) => {
+            hexPath(x, y, rad * (1 - 0.13 * i), ry * (1 - 0.13 * i));
+            ctx.strokeStyle = tableColour(tables[ti]);
+            ctx.globalAlpha = COMMENCE_ALPHA;
+            ctx.lineWidth = 2.4;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+          });
+        }
 
         /* undealt cells draw as sockets only — the grid promises
            numbers before any arrive (Roger, 2026-11-24) */

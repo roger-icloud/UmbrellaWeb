@@ -344,13 +344,16 @@ class GameModel {
         this.railReserve = this.snakeRadius * 2 * 1.2;
         
         if ((oldSize.width === 0 && oldSize.height === 0) || this.balls.length === 0) {
-            this.reset();
+            this.reset(true);
         } else {
             this.snakePosition = this.clamped(this.snakePosition);
         }
     }
     
-    reset() {
+    reset(quiet) {
+        /* quiet: a machine-side redeal (layout settle, ?size=) asks
+           nothing — the asked line belongs to the table pick
+           (Roger 2026-12-29) */
         if (this.boardSize.width <= 0 || this.boardSize.height <= 0) return;
         
         this.snakePosition = {
@@ -382,7 +385,7 @@ class GameModel {
             });
         }
         this.balls = generatedBalls;
-        if (window.UW && UW.note)
+        if (!quiet && window.UW && UW.note)
             UW.note('asked', { game: 'snake', t: this.table });
     }
     
@@ -1390,7 +1393,7 @@ const sizeParam = +new URLSearchParams(location.search).get('size');
 if (sizeParam >= 0.5 && sizeParam <= 1.6) {
     game.sizeKnob = sizeParam;
     game.configureBoard(game.boardSize);
-    game.reset();
+    game.reset(true);
 }
 if (window.UW) UW.boot('snake');
 const startT = +new URLSearchParams(location.search).get('t');

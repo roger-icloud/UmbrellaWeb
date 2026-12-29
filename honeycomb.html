@@ -830,18 +830,8 @@
         ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillStyle = cell.found
           ? tableInk(tables[cell.disp ?? cell.ts[0]])
-          : (flashing ? '#e0a53a'
-             : revK > 0 && !cell.ts.length
-               ? 'rgba(138,151,163,' + (1 - 0.5 * revK) + ')'
-             : (LIGHT ? '#7d8894' : '#8a97a3'));
+          : (flashing ? '#e0a53a' : (LIGHT ? '#7d8894' : '#8a97a3'));
         ctx.fillText(cell.v, x, y + 1);
-        /* the inverted numeral cross-fades in over its grey self */
-        if (revK > 0 && cell.ts.length) {
-          ctx.globalAlpha = revK;
-          ctx.fillStyle = LIGHT ? '#f2f2f0' : '#101418';
-          ctx.fillText(cell.v, x, y + 1);
-          ctx.globalAlpha = 1;
-        }
         if (lift > 0) {
           hexPath(x, y, rad, ry);
           ctx.fillStyle = '#fff';
@@ -1162,7 +1152,10 @@
     }
 
     function frame(now) {
-      try { draw(now); } catch (e) { /* a bad frame must not kill the loop */ }
+      /* a bad frame must not kill the loop — but it must not hide
+         either: first throw per load goes to the console */
+      try { draw(now); }
+      catch (e) { if (!draw.__threw) { draw.__threw = true; console.error(e); } }
       requestAnimationFrame(frame);
     }
     requestAnimationFrame(frame);

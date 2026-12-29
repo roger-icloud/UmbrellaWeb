@@ -200,3 +200,15 @@ meant "no drags". Braced on the branch; a fix owed to main.
   honest — it costs clear) rather than with OFFERED assists.
 - Next venture: the same session on a touch device (this was
   mouse on the mini) — ms semantics shift again (press vs click).
+
+**Touch vs mouse — Roger's iPad session (my81jdv0wrx, 12 rounds):**
+touch ~2x faster in honeycomb taps (~0.45s vs ~0.95s), ~30% faster
+elsewhere — but SAME accuracy profile (refusals: near-miss
+distractors both sessions). The time saved was travel, not
+cognition; search (first-cell premium) unchanged. Confound noted:
+second-session practice tangled with device. Roger: "begins to
+confirm something I have suspected for years — direct interaction
+reduces encumbrance... certainly faster." First ball data in the
+wild (3 rounds, all clean, ambiguous-ball `others` choices are new
+evidence); twist refusal `wants:[3,63]` counted twice in misses[]
+— minor double-count to fix later.

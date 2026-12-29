@@ -1015,6 +1015,10 @@ window.Anim = (function () {
      drifted rainbow arithmetic exactly; daylight takes the rod cloth
      shades from palette.js — one source file, per Roger 2026-12-07 */
   function tblShade(tbl) {
+    /* no table yet (Tilt Snake's free pick, 2026-12-29): the creature
+       keeps the family snake green until a head assigns it one */
+    if (!tbl)
+      return { hi: '#4fd6a8', lo: '#2aa178', edge: '#238a66', ink: '#fff' };
     /* same unification: the palette's specification in every mode —
        dark's head shades shift slightly onto the palette's copies,
        which is the price and point of specifying once */

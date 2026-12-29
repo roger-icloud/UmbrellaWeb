@@ -281,7 +281,8 @@ body.landscape .joystick-container {
 class GameModel {
     constructor() {
         this.snakePosition = { x: 150, y: 150 };
-        this.table = 2;
+        this.table = null;   // no boot deal — the pick deals the
+                             // table, as on every other game (2026-12-29)
         this.balls = [];
         this.tailSegments = [];
         this.nextNumber = 1;
@@ -372,20 +373,23 @@ class GameModel {
         
         /* tables, not counting — the prototype was always a tables
            snake in intent (Roger 2026-12-12): the balls are this
-           table's multiples in order, ordinals 1..12 underneath */
+           table's multiples in order, ordinals 1..12 underneath.
+           No table, no balls — the snake waits unassigned until a
+           head is picked (Roger 2026-12-29) */
         const generatedBalls = [];
-        for (let ordinal = 1; ordinal <= this.targetBallCount; ordinal++) {
-            const position = this.randomBallPosition(generatedBalls.map(b => b.position));
-            generatedBalls.push({
-                id: `ball-${ordinal}`,
-                ordinal: ordinal,
-                number: ordinal * this.table,
-                position: position,
-                isCollected: false
-            });
-        }
+        if (this.table)
+            for (let ordinal = 1; ordinal <= this.targetBallCount; ordinal++) {
+                const position = this.randomBallPosition(generatedBalls.map(b => b.position));
+                generatedBalls.push({
+                    id: `ball-${ordinal}`,
+                    ordinal: ordinal,
+                    number: ordinal * this.table,
+                    position: position,
+                    isCollected: false
+                });
+            }
         this.balls = generatedBalls;
-        if (!quiet && window.UW && UW.note)
+        if (!quiet && this.table && window.UW && UW.note)
             UW.note('asked', { game: 'snake', t: this.table });
     }
     
@@ -940,7 +944,7 @@ function layoutRail() {
     /* a table in play must always have its home in the rail, even when
        the rotation would not newly offer it (a ?t= audition, or a round
        started before the record moved on) */
-    if (!offer.includes(game.table)) offer.unshift(game.table);
+    if (game.table && !offer.includes(game.table)) offer.unshift(game.table);
     /* the shared machinery lives in rail.js (2026-12-25); what stays
        here is that the rail derives from the living creature's size —
        canvas px, no blink clock, the active table always present */

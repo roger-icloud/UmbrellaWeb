@@ -4,24 +4,153 @@
   <script src="palette.js?v=7"></script>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Guest record — retired</title>
+  <title>Diary — adult view</title>
   <style>
     body { margin: 0; padding: 24px; font-family: Andika, -apple-system, sans-serif;
            background: var(--pal-page, #f2f2f0); color: var(--pal-ink, #1e262e); }
-    h1 { font-size: 20px; }
-    .quiet { opacity: .7; font-size: 15px; max-width: 34em; line-height: 1.5; }
+    h1 { font-size: 20px; } h2 { font-size: 16px; margin: 22px 0 6px; }
+    table { border-collapse: collapse; margin: 6px 0 14px; }
+    td, th { border: 1px solid var(--pal-surfEdge, #ddd6c8); padding: 4px 8px;
+             font-size: 13px; text-align: right; }
+    th { text-align: left; }
+    td.n { opacity: .45; }
+    .quiet { opacity: .65; font-size: 13px; }
+    .none { font-size: 15px; opacity: .7; margin-top: 30px; }
+    select { font: inherit; margin-left: 8px; }
   </style>
   <link rel="stylesheet" href="fonts/andika.css">
 </head>
 <body>
-<h1>Guest record — retired</h1>
-<p class="quiet">This view read the old <code>uw_guest</code> record —
-the interpretation layer that sat over the diary. That record is gone
-(2026-12-29): the diary (<code>uw-diary</code>) is the one store now,
-and every judgement it used to pre-compute — clears, fluency, verdicts,
-the summit — is a question to be derived from the raw entries when the
-adult view is rebuilt.</p>
-<p class="quiet">Until then the diary itself is inspectable in the
-browser console: <code>JSON.parse(localStorage.getItem('uw-diary'))</code></p>
+<h1>Diary — what this device has seen</h1>
+<div class="quiet" id="meta"></div>
+<div id="out"></div>
+<script>
+'use strict';
+/* the adult view, rebuilt over the diary (2026-12-29): raw data per
+   number fact per table — counts and medians, no judgements. A cell
+   reads "n readings · median seconds"; the summary row per table adds
+   rounds, refusals, and the first-answer premium (the median of the
+   FIRST answered line of each round beside the median of the rest —
+   orientation cost kept visible, not folded into the middle). */
+const sec = ms => ms == null ? '—' : (Math.round(ms / 100) / 10) + 's';
+const median = a => {
+  if (!a.length) return null;
+  const s = [...a].sort((x, y) => x - y);
+  return s[(s.length - 1) >> 1];
+};
+const d = JSON.parse(localStorage.getItem('uw-diary') || '[]');
+const out = document.getElementById('out');
+const meta = document.getElementById('meta');
+
+if (!d.length) {
+  meta.textContent = 'Nothing recorded on this device yet.';
+} else {
+  const games = [...new Set(d.filter(e => e.answered === undefined)
+    .map(e => e.game).filter(Boolean))];
+  const setts = d.filter(e => e.v === 'settings');
+  const last = setts.length ? setts[setts.length - 1] : null;
+  meta.innerHTML = d.length + ' entries · ' +
+    [...new Set(d.map(e => e.s))].length + ' visits' +
+    (last ? ' · latest field-state: ' + Object.keys(last)
+      .filter(k => !['v', 'at', 's'].includes(k))
+      .map(k => k + '=' + last[k]).join(' ') : '') +
+    ' <select id="gf"><option value="">all games</option>' +
+    games.map(g => '<option>' + g + '</option>').join('') + '</select>';
+
+  function render(filter) {
+    const ev = d.filter(e => !filter || e.game === filter);
+    /* ---- per-fact matrix: answered lines carry t (table) and slot
+       (the multiplicand) or n = t×slot to divide out ---- */
+    const facts = {};   // t -> m -> [ms]
+    const refusedByT = {};
+    const roundsByT = {};
+    const helpedByT = {};
+    const firsts = {}, rests = {};   // t -> [ms] first-of-round vs rest
+    /* round boundaries: an asked/open/finished line (or a new visit)
+       makes the next answered the round's first */
+    const roundFirst = {};   // 's|game|t' -> already-seen-first flag
+    for (const e of ev) {
+      if (e.v === 'answered' && e.t && e.ms != null) {
+        const t = e.t, m = e.slot !== undefined ? e.slot
+          : (e.n !== undefined && e.n % t === 0 ? e.n / t : null);
+        if (m == null) continue;
+        (facts[t] = facts[t] || {})[m] =
+          (facts[t][m] || []).concat(e.ms);
+        const key = e.s + '|' + e.game + '|' + t;
+        if (!roundFirst[key]) {
+          roundFirst[key] = true;
+          (firsts[t] = firsts[t] || []).push(e.ms);
+        } else (rests[t] = rests[t] || []).push(e.ms);
+      } else if (e.v === 'refused') {
+        const ts = Array.isArray(e.t) ? e.t : [e.t];
+        ts.forEach(t => {
+          if (t) refusedByT[t] = (refusedByT[t] || 0) + 1;
+        });
+      } else if (e.v === 'finished') {
+        const ts = Array.isArray(e.t) ? e.t : [e.t];
+        ts.forEach(t => {
+          if (!t) return;
+          roundsByT[t] = (roundsByT[t] || 0) + 1;
+          roundFirst[e.s + '|' + e.game + '|' + t] = false;   // round ended
+        });
+      } else if (e.v === 'helped') {
+        if (e.t) helpedByT[e.t] = (helpedByT[e.t] || 0) + 1;
+      } else if (e.v === 'asked' || e.v === 'open') {
+        /* a new round begins — the next answered per table is a first */
+        const ts = Array.isArray(e.t) ? e.t : [e.t];
+        ts.forEach(t => { roundFirst[e.s + '|' + e.game + '|' + t] = false; });
+      }
+    }
+    const tables = Object.keys(facts).map(Number).sort((a, b) => a - b);
+    if (!tables.length) {
+      out.innerHTML = '<div class="none">No answered facts' +
+        (filter ? ' for ' + filter : '') + ' yet.</div>';
+      return;
+    }
+    const ms = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+    let h = '<h2>Per fact — readings · median</h2><table><tr><th>table</th>' +
+      ms.map(m => '<th>×' + m + '</th>').join('') + '</tr>';
+    tables.forEach(t => {
+      h += '<tr><th>×' + t + '</th>';
+      ms.forEach(m => {
+        const a = facts[t][m];
+        h += a ? '<td>' + a.length + ' · ' + sec(median(a)) + '</td>'
+               : '<td class="n">·</td>';
+      });
+      h += '</tr>';
+    });
+    /* column feet: the multiplicand's weight across tables */
+    h += '<tr><th>all</th>';
+    ms.forEach(m => {
+      const all = tables.flatMap(t => facts[t][m] || []);
+      h += all.length ? '<td>' + all.length + ' · ' + sec(median(all)) + '</td>'
+                      : '<td class="n">·</td>';
+    });
+    h += '</tr></table>';
+
+    h += '<h2>Per table</h2><table><tr><th>table</th><th>rounds</th>' +
+      '<th>answered</th><th>refused</th><th>helped</th><th>median</th>' +
+      '<th>first answer</th><th>the rest</th></tr>';
+    tables.forEach(t => {
+      const all = Object.values(facts[t]).flat();
+      h += '<tr><th>×' + t + '</th>' +
+        '<td>' + (roundsByT[t] || 0) + '</td>' +
+        '<td>' + all.length + '</td>' +
+        '<td>' + (refusedByT[t] || 0) + '</td>' +
+        '<td>' + (helpedByT[t] || 0) + '</td>' +
+        '<td>' + sec(median(all)) + '</td>' +
+        '<td>' + (firsts[t] ? firsts[t].length + ' · ' + sec(median(firsts[t])) : '—') + '</td>' +
+        '<td>' + (rests[t] ? rests[t].length + ' · ' + sec(median(rests[t])) : '—') + '</td>' +
+        '</tr>';
+    });
+    h += '</table>';
+    out.innerHTML = h;
+  }
+
+  render('');
+  document.getElementById('gf').addEventListener('change', e =>
+    render(e.target.value));
+}
+</script>
 </body>
 </html>

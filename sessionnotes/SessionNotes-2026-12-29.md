@@ -110,3 +110,25 @@ pages): the deal should fade in — the table's colour arrives gently
 and the numbers appear randomly during the fade rather than all at
 once. Less abrupt; part of a new common structure to build elsewhere
 later. Data work takes precedence now — park for the family build.
+
+## The chip is the snake's home — unified completion (Roger's spec)
+
+One lifecycle for tilt-snake, puzzle, twist — shared routine in
+anim.js, case branches only where a game truly differs:
+
+- Pick: chip grows to living-snake-head size in place — concentric
+  scaling, no sideways motion. Snake emerges at pick (puzzle pours
+  out and forms its pose; tilt-snake same act, no pose).
+- Round: chip stays head-sized — the open home.
+- Completion: snake returns, folds in behind its head segment by
+  segment; last segment in → chip contracts to rack size, same
+  concentric motion. Ready for another pick.
+- Twist: three awake heads/snakes — ALL hold until round end (shared
+  cells' split-colour wedges are live evidence for paths still
+  playing — an early departure would dismantle the emphasis), then
+  sequential returns, no flourish; each head contracts on its own
+  reunion.
+- REPLACES current exits (homeDirect, puzzle departure, twist's) —
+  not an additional mode. Pose-lab vocabulary stays in the lab.
+- OPEN: deselect (tap an awake head to put it back before the deal)
+  — assumed: chip quietly contracts, no snake.

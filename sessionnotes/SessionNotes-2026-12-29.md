@@ -61,6 +61,17 @@ premium as its own column (Roger's standing request — orientation
 cost visible, not folded into medians). Game filter + latest
 field-state shown. Verified headless with seeded entries.
 
+## Roger's framing (verbatim, the design brief going forward)
+
+"what is needed is simple and plain and consistent upon which to
+build new and better and sparingly." Tilt ball is SECOND PHASE —
+"so dependent on other games" (its ladder reads cross-game
+evidence); slopTax itself he flags as needing refining or removal,
+but parked with the ball revision. The current build is the
+foundation: four games, all tables, no assists, one raw record,
+one honest reader. Future mechanisms are named additions measured
+against this baseline — never baked in.
+
 ## Still standing
 
 - 9 unpushed commits on main; live site still pre-diary.

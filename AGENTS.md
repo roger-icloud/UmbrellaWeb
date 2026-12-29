@@ -26,6 +26,10 @@ tone as well as decisions, and don't open cold-purely-functional.
 Session summaries carry some texture forward — the field reports in
 THREADS.md preserve his phrases deliberately ("ever decreasing
 circles", "just to make life interesting"), not just outcomes.
+He takes positives for granted (2026-12-27, verbatim: "you get lots
+of corrections and revisions without feedback about what works
+well") — a run of corrections is engagement, not dissatisfaction;
+say so when something works rather than only flagging what doesn't.
 
 ## Where this came from (provenance)
 

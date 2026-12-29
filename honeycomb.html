@@ -798,9 +798,13 @@
          (Roger 2026-11-15: hover left it lit forever) */
       if (!press) return;
       const g = geom();
+      /* raw-baseline fix (also a main-branch bug found via this data,
+         2026-12-27): the helped note and lensUsed flag must live INSIDE
+         the arming condition — unbraced, they ran on ANY held drag, so
+         every little drag silently wrote "helped" and broke clear */
       if (press.mode === null &&
           Math.hypot(e.clientX - press.x, e.clientY - press.y) >
-            g.pitch * SHADE_SLOP)
+            g.pitch * SHADE_SLOP) {
         press.mode = 'lens';
         if (state === 'play') {
           if (!lensUsed && window.UW && UW.note)
@@ -808,6 +812,7 @@
               askedFor: true });
           lensUsed = true;
         }
+      }
       if (press.mode === 'lens')
         lensUpdate(e.clientX, e.clientY, press.type, false);
     });

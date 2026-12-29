@@ -37,3 +37,12 @@
   "desklamp" — unambiguous and unique. Goes in the nomenclature
   pass. Version-stamping of entries deferred — "visibility is an
   issue for later".
+- **Desklamp categorised (Roger):** "truly an added hint in
+  different clothes" — stays OFF in raw alongside the offered
+  nudges; the child's-tool question is parked for later builds.
+- **Commencement circles — BUILT (Roger's spec, "simple, not
+  clever, consistent"):** honeycomb marks each run's first cell
+  (t×1) with a table-coloured ring while unfound — a start, the
+  way twist's paths have one. Tunables COMMENCE/COMMENCE_ALPHA
+  ready for the settings object. A shared commencement wears both
+  rings at slightly different radii.

@@ -111,7 +111,6 @@
   <script src="anim.js?v=39"></script>
   <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
-  <script src="guest.js?v=7"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
   <script>
@@ -159,13 +158,13 @@
     let headSt = [], chosenT = 0;
     /* single-table game: the rail is the record's offer only
        (Roger 2026-12-18) — the active three plus any topped table,
-       no reach; unearned tables simply absent. guest.js missing →
-       the school opening, never the whole rail */
+       no reach; unearned tables simply absent. Which tables stand
+       open is settings.js's tableWindow policy — 'all' in raw */
     /* the rail's shared machinery — layout, blink, hit, head drawing —
        lives in rail.js (2026-12-25); what stays here is the pedagogy:
        which tables are offered and which is awake */
     function layoutHeadSt() {
-      const av = window.UWG ? UWG.avail() : { active: [2, 5, 10], reach: [], topped: [] };
+      const av = UWS.avail();
       headSt = Rail.layout({
         W, H, offer: [...av.active, ...av.topped],
         botReserve: BOT_RESERVE, prev: headSt
@@ -274,9 +273,7 @@
           doneMs = performance.now() - startT;
           state = 'done';
           logEvent('complete', { table, ms: Math.round(doneMs) });
-          /* the guest record (Roger 2026-12-18): clear means no cell
-             ever flashed a refusal this round */
-          if (window.UWG) UWG.run(table, { clear: roundRefusals === 0, game: 'patterns' });
+          /* clear means no cell ever flashed a refusal this round */
           if (window.UW) UW.completed('patterns', [table]);
           if (window.UW && UW.note)
             UW.note('finished', { game: 'patterns', t: table,

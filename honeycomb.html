@@ -105,7 +105,6 @@
   <script src="anim.js?v=39"></script>
   <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
-  <script src="guest.js?v=7"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
 
@@ -342,10 +341,10 @@
        (Roger 2026-12-18): active three, then the next three up the
        school ladder wearing their ahead-of-you dimness, then any
        topped table (unlocking never blocks). Beyond the reach the
-       tables are simply absent. guest.js missing → the school
-       opening only, never the whole rail */
+       tables are simply absent. Which tables stand open at all is
+       settings.js's tableWindow policy — 'all' in the raw build */
     function layoutHeadSt() {
-      const av = window.UWG ? UWG.avail() : { active: [2, 5, 10], reach: [], topped: [] };
+      const av = UWS.avail();
       /* the shared machinery lives in rail.js (2026-12-25); what stays
          here is the offer itself and the reach flag it carries */
       headSt = Rail.layout({
@@ -395,9 +394,9 @@
 
     /* ---------- the deal ---------- */
     let runs = [], tables = [], state = 'idle', beatT0 = 0;
-    let roundMisses = 0, lampUsed = false, lastFindT = 0;  // the round's evidence
+    let roundMisses = 0, desklampUsed = false, lastFindT = 0;  // the round's evidence
     let roundT0 = 0;                 // deal wall-clock — the finished line's span
-    let roundEv = {};             // per-table find intervals — the verdict's raw material
+    // (roundEv went with the verdict — the diary's answered entries are the material now)
     let dealtTri = false;
 
     const isMember = (v, t) => v % t === 0 && v / t >= 1 && v / t <= MEMBERS;
@@ -591,7 +590,7 @@
       }
       cells.forEach(c => { if (c.v === null) c.v = distractor(); });
       lastT = null;
-      roundMisses = 0; lampUsed = false; lastFindT = performance.now(); roundEv = {};
+      roundMisses = 0; desklampUsed = false; lastFindT = performance.now();
       roundT0 = lastFindT;
       state = 'play';
       if (window.UW && UW.note)
@@ -699,15 +698,13 @@
         cell.order = [disp, ...cell.ts.filter(t => t !== disp)];
         cell.shown = 1;
         lastT = disp;
-        if (window.UWG) {
+        {
           const nowF = performance.now();
           cell.ts.forEach(ti => {
             const tv = tables[ti];
             if (cell.v % tv === 0) {
               /* ×1 excluded — trivially known, no evidence value
                  (Roger 2026-12-11, see TUNABLES.md) */
-              if (cell.v / tv !== 1) UWG.fact(tv, cell.v / tv, nowF - lastFindT, 0);
-              (roundEv[tv] = roundEv[tv] || []).push(nowF - lastFindT);
               if (window.UW && UW.note)
                 UW.note('answered', { game: 'honeycomb', t: tv, n: cell.v,
                   slot: cell.v / tv, ms: Math.round(nowF - lastFindT) });
@@ -718,16 +715,12 @@
         if (foundCount() === totalMembers()) {
           state = 'beat'; beatT0 = performance.now();
           UW.completed('search', tables);
-          if (window.UWG)
-            tables.forEach(tv =>
-              UWG.run(tv, { clear: roundMisses === 0 && !lampUsed, game: 'honeycomb',
-                verdict: UWG.verdict(tv, roundEv[tv] || [], roundMisses, lampUsed) }));
             /* note: roundMisses is round-global, shared across the round's
                tables — same first-pass imprecision as duo, recorded not hidden */
           if (window.UW && UW.note)
             UW.note('finished', { game: 'honeycomb', t: tables.slice(),
-              misses: roundMisses, helped: lampUsed || undefined,
-              clear: roundMisses === 0 && !lampUsed,
+              misses: roundMisses, helped: desklampUsed || undefined,
+              clear: roundMisses === 0 && !desklampUsed,
               ms: Math.round(performance.now() - roundT0) });
         }
         label();
@@ -809,7 +802,7 @@
       if (!press) return;
       const g = geom();
       /* raw-baseline fix (also a main-branch bug found via this data,
-         2026-12-27): the helped note and lampUsed flag must live INSIDE
+         2026-12-27): the helped note and desklampUsed flag must live INSIDE
          the arming condition — unbraced, they ran on ANY held drag, so
          every little drag silently wrote "helped" and broke clear */
       if (press.mode === null &&
@@ -817,10 +810,10 @@
             g.pitch * LAMP_SLOP) {
         press.mode = 'lamp';
         if (state === 'play') {
-          if (!lampUsed && window.UW && UW.note)
+          if (!desklampUsed && window.UW && UW.note)
             UW.note('helped', { game: 'honeycomb', how: 'desklamp',
               askedFor: true });
-          lampUsed = true;
+          desklampUsed = true;
         }
       }
       if (press.mode === 'lamp')

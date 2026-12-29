@@ -262,7 +262,6 @@
   <script src="anim.js?v=39"></script>
   <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
-  <script src="guest.js?v=6"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
 
@@ -287,20 +286,10 @@
                                       // this rung brings the second snake
     ];
     const BIG_FROM = 7;         // "large" means ×7 and above
-    /* ---- adaptive placement (first connection, 2026-12-09) ----
-       the count never changes — challenge travels in placement
-       (draft principle 4). Two silent steerings, both evidence-driven:
-       PRACTICE_BIAS — blanks preferentially land on facts needing
-       evidence (silent) or practice (slowest facts); STRUGGLE_MAXRUN —
-       a struggling child gets the same number of blanks but spread,
-       never in long consecutive runs. Nothing reads as backwards. */
-    const PRACTICE_BIAS = 0.6;  // chance a blank prefers a silent/slowest fact
-    const STRUGGLE_MAXRUN = 1;  // consecutive-run cap while struggling
-    /* a clear round must be substantial to count toward the summit:
-       five or more blanks completed with no errors or hints
-       (Roger 2026-12-09). Duo rounds are exempt pending their own
-       rule — three blanks per snake is by design, not thinness */
-    const MIN_BLANKS_CLEAR = 5;
+    /* ---- adaptive placement: retired with uw_guest (2026-12-29) ----
+       PRACTICE_BIAS and STRUGGLE_MAXRUN steered blanks by the record's
+       per-fact states — derived assistance, gone with the record.
+       The count was never the challenge anyway — placement was. */
     const DROP_TOL = 1.1;       // drop acceptance radius, in segment diameters
     const SPAWN_POS = { x: 0.88, y: 0.12 }; // normalized point the numbers appear at
     /* the number's arrival — a moment after the snake, with a pop
@@ -460,8 +449,7 @@
     let lastAct = 0;             // last touch — a still patch wriggles
     let misses = 0;
     let hesits = 0;            // pieces left waiting past HESITATE_SECS
-    let roundEv = {};          // per-table placement intervals this round —
-                               // the verdict's raw evidence (invisible pass)
+    // (roundEv went with the verdict — the diary is the evidence now)
     let poseSeed = 0;            // seed of the dealt pose — shareable
     let cheerT = 0;              // when the celebration began
     let winAct = 'wink';         // this completion's closing expression
@@ -540,10 +528,8 @@
        avail(), re-synced at boot and after every completion. */
     let unlocked = [];
     function syncUnlocked() {
-      if (window.UWG) {
-        const av = UWG.avail();
-        unlocked = [...av.active, ...av.topped];
-      } else unlocked = [2, 5, 10];   /* fail closed — cold start, not the whole school */
+      const av = UWS.avail();
+      unlocked = [...av.active, ...av.topped];
     }
     syncUnlocked();
     if (qs.has('t') && !unlocked.includes(+qs.get('t')))
@@ -735,25 +721,11 @@
         return out;
       }
       const r = Object.assign({}, LADDER[Math.min(rung, LADDER.length - 1)]);
-      /* ---- the evidence consults (invisible) ---- */
-      const rec = window.UWG && UWG.load().tables[table];
-      const lv = rec && rec.lastVerdict;
-      const st = window.UWG ? UWG.factStates(table) : {};
-      /* facts needing attention: silent (too few readings) or slowest
-         (consistently slow) — blanks over-serve them, which gathers
-         evidence exactly where missing AND practises where needed */
-      const needy = Object.keys(st)
-        .filter(m => st[m].state === 'silent' || st[m].state === 'slowest')
-        .map(Number);
-      /* every unmeasured multiplicand is needy too — absence of a
-         record entry means no evidence at all */
-      for (let i = 2; i < N; i++) if (!(i in st) && !needy.includes(i)) needy.push(i);
-      if (lv && lv.reading === 'struggle' && r.run > 1) {
-        /* support reshapes placement, never count: same blanks, spread */
-        r.run = Math.min(r.run, STRUGGLE_MAXRUN);
-        if (r.run <= 1) r.run = 0;   // the spread logic below already
-                                     // keeps single blanks apart
-      }
+      /* ---- the evidence consults went with uw_guest ----
+         Practice weighting and struggle-reshaping were derived
+         assistance; blanks now deal by the ladder alone. If either
+         returns it will read the diary as a derived view (Roger
+         2026-12-29). */
       if (r.run > 1) {
         const last = N - r.run;
         const lo = Math.random() < r.big ? Math.min(Math.max(2, BIG_FROM), last) : 2;
@@ -768,13 +740,8 @@
           ? pool.filter(i => !out.includes(i - 1) && !out.includes(i + 1))
           : pool;
         if (!free.length) free = pool;
-        /* practice weighting: prefer facts needing evidence or practice */
-        const want = free.filter(i => needy.includes(i));
-        if (want.length && Math.random() < PRACTICE_BIAS) free = want;
-        else {
-          const big = free.filter(i => i >= BIG_FROM);
-          if (big.length && Math.random() < r.big) free = big;
-        }
+        const big = free.filter(i => i >= BIG_FROM);
+        if (big.length && Math.random() < r.big) free = big;
         out.push(take(any(free)));
       }
       return out;
@@ -839,7 +806,7 @@
       layout();
       spawnNext(SPAWN_DELAY);
       hasInteracted = false;
-      misses = 0; hesits = 0; roundEv = {};
+      misses = 0; hesits = 0;
       state = 'play';
       startT = performance.now();
       lastAct = startT;
@@ -881,8 +848,8 @@
     }
     function syncChips() {
       const pm = partnerMode();
-      const av2 = window.UWG ? UWG.avail() : null;
-      const offer2 = av2 ? [...av2.active, ...av2.topped] : [2, 5, 10];   /* fail closed */
+      const av2 = UWS.avail();
+      const offer2 = [...av2.active, ...av2.topped];
       chipBtns.forEach((b, i) => {
         const t = i + 2, m = MADE_RING > 0 && made.includes(t);
         b.style.display = offer2 && !offer2.includes(t) ? 'none' : '';
@@ -924,9 +891,8 @@
       return railGeom(n).r;
     }
     function stations() {
-      const av = window.UWG ? UWG.avail() : null;
-      const offer = av ? [...av.active, ...av.topped]
-        : [2, 5, 10];   /* fail closed */
+      const av = UWS.avail();
+      const offer = [...av.active, ...av.topped];
       return Rail.layout({ W, H, offer, right: 54,
         rCap: RAIL_HEAD_R, botReserve: BOT_RESERVE });
     }
@@ -1303,10 +1269,6 @@
         const ms = performance.now() - spawned.born;
         if (ms > HESITATE_SECS * 1000) hesits++;
         const ts = pieceTable(spawned.value, spawned.sn);
-        if (window.UWG) {
-          UWG.fact(ts, spawned.value / ts, ms, pieceWrong);
-          (roundEv[ts] = roundEv[ts] || []).push(ms);
-        }
         /* diary: the choice and how long it took — first means this
            piece was never refused while in hand */
         if (window.UW && UW.note)
@@ -1357,19 +1319,10 @@
          reveal plays when the snake arrives home */
       pendingReveal = grantUnlock();
       UW.completed('puzzle', duoOn ? [table, table2] : [table]);
-      if (window.UWG) {
-        /* the round verdict rides into the record — computed, never
-           shown to the child. In duo the refusal count is shared
-           between the tables (first-pass imprecision, noted) */
-        const substantial = blanks.length >= MIN_BLANKS_CLEAR;
-        const v1 = UWG.verdict(table, roundEv[table] || [], misses, false);
-        UWG.run(table, { clear: misses === 0 && (duoOn || substantial),
-          game: 'puzzle', verdict: v1 });
-        if (duoOn) {
-          const v2 = UWG.verdict(table2, roundEv[table2] || [], misses, false);
-          UWG.run(table2, { clear: misses === 0, game: 'puzzle', verdict: v2 });
-        }
-      }
+      /* the round verdict rode into uw_guest — gone with the record;
+         the diary's finished line below is the evidence now. In duo
+         the refusal count is shared between the tables (first-pass
+         imprecision, noted) */
       /* the diary's finished line: what the round was (which rung,
          how many blanks) and how it went — the verdict the per-piece
          evidence adds up to */

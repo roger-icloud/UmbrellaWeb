@@ -3,7 +3,6 @@
 
 <head>
   <script src="palette.js?v=7"></script>
-  <script src="guest.js?v=6"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
   <script src="gate.js?v=3"></script>
@@ -737,13 +736,10 @@
       run.pose = everFailed ? 'quiet' : 'celebrate';
       run.lean = 0;
       /* the assessment passes only on a first-time clear run — the
-         full celebration, not the repaired quiet salute. That is the
-         graduation: the objective confirmation the summit invited
-         (Roger's skier rule, wired 2026-12-09) */
-      if (window.UWG) {
-        UWG.run(TABLE, { clear: !everFailed, game: 'skier' });
-        if (!everFailed) UWG.graduate(TABLE);
-      }
+         full celebration, not the repaired quiet salute. That was the
+         graduation the summit invited (Roger's skier rule) — the
+         invitation machinery went with uw_guest; a derived view over
+         the diary would re-derive it when one is built */
       if (window.UW && UW.note)
         UW.note('finished', { game: 'skier', t: TABLE,
           clear: !everFailed });

@@ -156,7 +156,6 @@
   <script src="anim.js?v=39"></script>
   <script src="rail.js?v=1"></script>
   <script src="progress.js"></script>
-  <script src="guest.js?v=7"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
 
@@ -245,10 +244,10 @@
        (Roger 2026-12-18): active three, then the next three up the
        school ladder wearing their ahead-of-you dimness, then any
        topped table — unlocking never blocks. Beyond the reach the
-       tables are simply absent; guest.js missing → the school
-       opening only */
+       tables are simply absent; which tables stand open at all is
+       settings.js's tableWindow policy — 'all' in the raw build */
     function layoutHeadSt() {
-      const av = window.UWG ? UWG.avail() : { active: [2, 5, 10], reach: [], topped: [] };
+      const av = UWS.avail();
       /* the shared machinery lives in rail.js (2026-12-25); what stays
          here is the offer itself and the reach flag it carries */
       headSt = Rail.layout({
@@ -322,7 +321,6 @@
     let onPath = [];           // onPath[ti] = Map(key -> index in path)
     let lastCollectT = 0;
     let tableMisses = [];      // refusals while each table was in progress
-    let roundEv = {};           // per-table intervals — verdict evidence
     let state = 'idle';        // idle | play | celebrate | done
     let startT = 0, doneMs = 0;
 
@@ -683,7 +681,6 @@
       genBoard();
       idx = tables.map(() => 0);
       tableMisses = tables.map(() => 0);
-      roundEv = {};
       rippleAt = tables.map(() => 0);
       allRippledAt = 0;
       runIdx = -1;
@@ -754,12 +751,6 @@
           idx[ti]++;
           cell.claims.add(ti);
           accepted = true;
-          if (window.UWG) {
-            /* ×1 excluded — trivially known, no evidence value
-               (Roger 2026-12-11, see TUNABLES.md) */
-            if (idx[ti] !== 1) UWG.fact(tables[ti], idx[ti], now - lastCollectT, 0);
-            (roundEv[tables[ti]] = roundEv[tables[ti]] || []).push(now - lastCollectT);
-          }
           logEvent('collect', { table: tables[ti], v: cell.v, ord: idx[ti] });
           if (window.UW && UW.note)
             UW.note('answered', { game: 'twist', t: tables[ti],
@@ -779,10 +770,6 @@
           allRippledAt = Math.max(...rippleAt) + rippleDurMs;
           logEvent('complete', { tables, ms: Math.round(doneMs) });
           UW.completed('comb', tables);
-          if (window.UWG)
-            tables.forEach((tv, ti) =>
-              UWG.run(tv, { clear: tableMisses[ti] === 0, game: 'twist',
-                verdict: UWG.verdict(tv, roundEv[tv] || [], tableMisses[ti], false) }));
           if (window.UW && UW.note)
             UW.note('finished', { game: 'twist', t: tables.slice(),
               misses: tableMisses.slice(),

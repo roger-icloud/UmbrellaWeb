@@ -171,7 +171,6 @@
     <button id="playBtn" aria-label="play">▶ Play</button>
   </div>
   <script src="progress.js?v=1"></script>
-  <script src="guest.js?v=6"></script>
   <script src="evidence.js?v=1"></script>
   <script src="settings.js?v=1"></script>
   <script src="snake.js?v=2"></script>
@@ -482,7 +481,7 @@
     let roundT0 = 0;           // deal wall-clock — the finished line's span
     let roundInterlude = null; // {t0, secs, adv} during the table-rest
     const roundFed = new Set();     // hole values fed this round — the record's evidence
-    let roundHoles = {};          // v -> {fed, ref} — the persistent record's per-table evidence
+    // (roundHoles went with uw_guest — the diary's finished line is the record)
     let glints = [];           // {hole, at, s, kind:'spark'|'glow'}
     let newHoleVs = STAGES[0].holes.slice(); /* values that arrived
         this stage — drawn with a soft halo until their first ball
@@ -799,18 +798,8 @@
          evidence is which tables were actually FED — sunk in a numbered
          hole — not which holes merely stood open */
       if (window.UW && roundFed.size) UW.completed('tilt-ball', [...roundFed]);
-      /* …and the persistent guest record (Roger 2026-12-18): one run
-         per table actually fed, clear iff nothing was ever offered to
-         it in error. Facts are NOT written — a ball's time-to-sink is
-         steering noise, not a fluency reading, and must not pollute
-         the shared medians the other games answer to. */
-      if (window.UWG) {
-        for (const v of Object.keys(roundHoles)) {
-          const rh = roundHoles[v];
-          if (!rh.fed) continue;
-          UWG.run(Number(v), { clear: rh.ref === 0, game: 'ball' });
-        }
-      }
+      /* facts are NOT written — a ball's time-to-sink is steering
+         noise, not a fluency reading (Roger 2026-12-18) */
       if (window.UW && UW.note)
         UW.note('finished', { game: 'ball', fed: [...roundFed],
           dealt: dealtCount, clean: cleanSinks,
@@ -906,7 +895,6 @@
       layOut(now);
       hasTaken.clear();
       roundFed.clear();
-      roundHoles = {};
       for (const h of activeHoles())
         if (h.born === undefined) h.born = now;
       buildRack(now);
@@ -1221,11 +1209,8 @@
           if (!refused) cleanSinks++;
           slop = 0;
           sunk.push({ v: ballNum, hole: sink.hole });
-          if (sink.hole.v) {
+          if (sink.hole.v)
             roundFed.add(sink.hole.v);
-            const rh = roundHoles[sink.hole.v] || (roundHoles[sink.hole.v] = { fed: 0, ref: 0 });
-            rh.fed++;
-          }
           hasTaken.add(sink.hole);
           /* the fed count — a numbered hole that reaches its appetite
              is sated: this very gulp becomes the transformation, the
@@ -1279,10 +1264,6 @@
               if (window.UW && UW.note)
                 UW.note('refused', { game: 'ball', n: ballNum,
                   tried: h.v, ms: Math.round(now - liveSince) });
-              if (h.v) {
-                const rh = roundHoles[h.v] || (roundHoles[h.v] = { fed: 0, ref: 0 });
-                rh.ref++;
-              }
               ballTax *= SLOP_TAX;   /* Roger 2026-11-18: each wrong-home
                  bounce bleeds speed — chains die naturally, and careless
                  steering costs pace rather than earning a scolding */

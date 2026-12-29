@@ -38,6 +38,29 @@ and please ask if there are any matters arising." Commits:
   window needs a clean-rounds count, which is a derived view not
   yet built.
 
+## The strip-down (Roger: "nothing of the fancy stuff")
+
+`faff1dc` — hints, window, and progression excised entirely rather
+than gated: desklamp, riffs, socket-breathe, earned halo, chip
+suggestions, school window/avail(), puzzle's unlock+reveal,
+progress.js's suggest/far vocabulary all deleted (git history
+holds them verbatim — "no parked code" is free). Rails offer all
+eleven tables; the user picks the difficulty. settings.js stripped
+to commence + slopTax + SCHOOL + the diary stamp. Kept:
+commencement borders (start markers), made rings on chips
+(session feedback, gates nothing), ball untouched.
+
+Roger on the three step-3 casualties: puzzle's adaptive steers
+"needed a clean rework"; skier's graduation "unimportant —
+candidate for complete rethink"; school window explained and
+parked correctly.
+
+`3105563` — uw-record rebuilt as a diary reader: per-fact matrix
+(readings · median ms) + per-table summary with the first-answer
+premium as its own column (Roger's standing request — orientation
+cost visible, not folded into medians). Game filter + latest
+field-state shown. Verified headless with seeded entries.
+
 ## Still standing
 
 - 9 unpushed commits on main; live site still pre-diary.

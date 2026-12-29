@@ -164,9 +164,8 @@
        lives in rail.js (2026-12-25); what stays here is the pedagogy:
        which tables are offered and which is awake */
     function layoutHeadSt() {
-      const av = UWS.avail();
       headSt = Rail.layout({
-        W, H, offer: [...av.active, ...av.topped],
+        W, H, offer: UWS.SCHOOL.slice(),
         botReserve: BOT_RESERVE, prev: headSt
       });
     }

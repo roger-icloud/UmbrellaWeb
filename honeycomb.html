@@ -139,16 +139,6 @@
                       first — each pair crossing once (0.5; △ in the
                       params line when one is dealt)
        ?sound=0       mute the crossover arpeggio
-       ?desklamp=0        disable the desklamp (Roger's reveal:
-                      press-and-drag — a soft-glow circle rides above
-                      the finger; inside it non-members go amber =
-                      "discounted completely", members invert to
-                      black-on-white. Lives only under the circle;
-                      release holds the reveal a beat for the tap)
-       ?halo=N        hex radius of the revealed area (1 = flower)
-       ?linger=S      s the reveal persists after release (1.2)
-       ?amber=0..1    discount strength (fainter + wider = the
-                      more-able dial, Roger 2026-11-10)
        ?tall=N        force the vertical stretch (0 = circles even
                       on a phone; unset = auto under TALL_BELOW)
        ?flip=spin|tumble|off   completion turn (spin default; tumble
@@ -191,18 +181,9 @@
     // heavy when the board sits dead-centre; spends only slack, never
     // reaches the rail)
     const MAX_VAL = 144;               // numerals live in 2..144
-    const HALO_N = 1;                  // hex radius of the revealed area
-    const HALO_LIFT = 2.1;             // pitches above a touch finger
-    const LAMP_SLOP = 1e9;            /* drag (pitches) that arms the desklamp
-       — raw-baseline: no drag ever arms it; the desklamp is off */
-    const LINGER = 1.2;                // s reveal holds after release
-    const LINGER_FADE = 0.7;           // s it then fades over
-    const REV_FADE = 0.28;             // s a cell eases into its reveal
-    /* commencement circles (Roger 2026-12-28): the desklamp was a
-       hint in different clothes and stays off; what a run CAN tell
+    /* commencement borders (Roger 2026-12-28): what a run can tell
        you for free is where it commences — a start, as twist's paths
-       have. Ring the first cell of every run while it stands unfound
-       — simple, not clever, consistent. */
+       have. The desklamp it replaced is in git history. */
     const COMMENCE = !window.UWS || UWS.SETTINGS.commence;   // settings.js is the switch
     const COMMENCE_ALPHA = 0.75;       // ring strength while unfound
 
@@ -265,11 +246,6 @@
        ask for impossible geometry, the clamp says so in the label —
        the deal never pretends a line it can't draw (Roger 11-10) */
     if (MEMBERS > 2 * SIDE - 1) MEMBERS = 2 * SIDE - 1;
-    const DESKLAMP = (window.UWS && UWS.SETTINGS.desklamp) && qs.get('desklamp') !== '0';
-    const HALO = Math.max(0, Math.min(3,
-      qs.has('halo') ? +qs.get('halo') | 0 : HALO_N));
-    const LINGER_S = Math.max(0, num('linger', LINGER));
-    const AMBER = Math.max(0, Math.min(1, num('amber', 1)));
     const TRI_P = Math.max(0, Math.min(1, num('tri', 0.5)));
     const TALL_Q = qs.has('tall')
       ? Math.max(0, Math.min(TALL_MAX, num('tall', 1))) : null;
@@ -326,10 +302,6 @@
     const tableColour = t => PAL.tableColour(t).a;   // one
     // specification, both coats (Roger's joinery, 2026-12-11)
     const tableInk = t => LIGHT ? PAL.tableColour(t).ink : '#fff';
-    /* a dash of the cuisenaire colour: the table's hue lifted to a
-       pastel, for the desklamp's inverted possibles (Roger, 2026-11-10) */
-    const tableTint = t => LIGHT ? PAL.tableColour(t).a
-      : 'hsl(' + ((t * 31 + 200) % 360) + ',55%,80%)';
     const VP = Math.sqrt(3) / 2;       // vertical pitch of hex packing
 
     /* the picker is canvas station heads (Roger 2026-11-22 — "heads
@@ -337,21 +309,13 @@
        are the tables you play. Only ×2–×10 are offered — ×11/×12
        wait, as before. */
     let headSt = [];
-    /* the rail is the record's offer plus the protected reach
-       (Roger 2026-12-18): active three, then the next three up the
-       school ladder wearing their ahead-of-you dimness, then any
-       topped table (unlocking never blocks). Beyond the reach the
-       tables are simply absent. Which tables stand open at all is
-       settings.js's tableWindow policy — 'all' in the raw build */
+    /* the rail offers all eleven tables — no window, no gating
+       (Roger 2026-12-29): the user picks the difficulty */
     function layoutHeadSt() {
-      const av = UWS.avail();
-      /* the shared machinery lives in rail.js (2026-12-25); what stays
-         here is the offer itself and the reach flag it carries */
+      /* all eleven heads, no window — the user picks the tables
+         (the shared machinery lives in rail.js) */
       headSt = Rail.layout({
-        W, H,
-        offer: [...av.active.map(t => ({ t, reach: false })),
-          ...(av.reach || []).map(t => ({ t, reach: true })),
-          ...av.topped.map(t => ({ t, reach: false }))],
+        W, H, offer: UWS.SCHOOL.slice(),
         edge: 10, y: r => H - r - 12, prev: headSt
       });
     }
@@ -394,7 +358,7 @@
 
     /* ---------- the deal ---------- */
     let runs = [], tables = [], state = 'idle', beatT0 = 0;
-    let roundMisses = 0, desklampUsed = false, lastFindT = 0;  // the round's evidence
+    let roundMisses = 0, lastFindT = 0;  // the round's evidence
     let roundT0 = 0;                 // deal wall-clock — the finished line's span
     // (roundEv went with the verdict — the diary's answered entries are the material now)
     let dealtTri = false;
@@ -590,7 +554,7 @@
       }
       cells.forEach(c => { if (c.v === null) c.v = distractor(); });
       lastT = null;
-      roundMisses = 0; desklampUsed = false; lastFindT = performance.now();
+      roundMisses = 0; lastFindT = performance.now();
       roundT0 = lastFindT;
       state = 'play';
       if (window.UW && UW.note)
@@ -719,7 +683,7 @@
                tables — same first-pass imprecision as duo, recorded not hidden */
           if (window.UW && UW.note)
             UW.note('finished', { game: 'honeycomb', t: tables.slice(),
-              misses: roundMisses, helped: desklampUsed || undefined,
+              misses: roundMisses,
               ms: Math.round(performance.now() - roundT0) });
         }
         label();
@@ -734,55 +698,8 @@
       }
     }
 
-    /* the desklamp (Roger, 2026-11-10): press-and-drag opens a
-       soft-glow circle riding above the finger; inside it non-members
-       go amber ("discounted completely") while unfound members keep a
-       faint possible-glint. The reveal lives only under the circle —
-       the app insists on concentration — and on release it freezes for
-       LINGER_S before fading, the beat that lets the finger become a
-       tap. It exists only while held — a hint on demand, not a
-       permanent guide (Roger, 2026-11-15). */
-    const hexDist = (a, b) =>
-      (Math.abs(a.q - b.q) + Math.abs(a.r - b.r) +
-       Math.abs(a.q + a.r - b.q - b.r)) / 2;
     let lastT = null;   // table whose chain was last continued
     let press = null;   // {x,y,mode,type} — mode null until slop
-    let halo = null;    // {x,y,cover:Set,hover:bool,held:0}
-    const revealT = new Map();  // cell -> entry time, eases the reveal
-
-    function nearest(x, y) {
-      const g = geom();
-      let best = null, bd = g.pitch * 0.9;
-      for (const cell of cells) {
-        const p = centre(g, cell);
-        const d = Math.hypot(x - p.x, (y - p.y) / g.tall);
-        if (d < bd) { bd = d; best = cell; }
-      }
-      return best;
-    }
-
-    function lampUpdate(x, y, type, hover) {
-      const g = geom();
-      const lift = type === 'mouse' ? 0 : HALO_LIFT * g.pitch;
-      const anchor = nearest(x, y - lift);
-      if (!anchor) { halo = null; return; }
-      const cover = new Set(
-        cells.filter(c => !c.found && hexDist(c, anchor) <= HALO));
-      const t = performance.now();
-      cover.forEach(c => { if (!revealT.has(c)) revealT.set(c, t); });
-      revealT.forEach((t0, c) => { if (!cover.has(c)) revealT.delete(c); });
-      halo = { x, y: y - lift, cover, hover, held: 0 };
-    }
-
-    /* reveal strength: 1 while held, holds through LINGER_S after
-       release, then fades over LINGER_FADE */
-    function lampAlpha(now) {
-      if (!halo) return 0;
-      if (!halo.held) return 1;
-      const age = (now - halo.held) / 1000;
-      if (age <= LINGER_S) return 1;
-      return Math.max(0, 1 - (age - LINGER_S) / LINGER_FADE);
-    }
 
     cv.addEventListener('pointerdown', e => {
       /* a head tap toggles its table any time — heads never lock */
@@ -793,45 +710,14 @@
       if (cv.setPointerCapture) cv.setPointerCapture(e.pointerId);
     });
 
-    cv.addEventListener('pointermove', e => {
-      if (!DESKLAMP || state !== 'play') return;
-      /* the desk lamp exists only while held — finger or mouse
-         button — a hint on demand, never a permanent guide
-         (Roger 2026-11-15: hover left it lit forever) */
-      if (!press) return;
-      const g = geom();
-      /* raw-baseline fix (also a main-branch bug found via this data,
-         2026-12-27): the helped note and desklampUsed flag must live INSIDE
-         the arming condition — unbraced, they ran on ANY held drag, so
-         every little drag silently wrote "helped" and broke clear */
-      if (press.mode === null &&
-          Math.hypot(e.clientX - press.x, e.clientY - press.y) >
-            g.pitch * LAMP_SLOP) {
-        press.mode = 'lamp';
-        if (state === 'play') {
-          if (!desklampUsed && window.UW && UW.note)
-            UW.note('helped', { game: 'honeycomb', how: 'desklamp',
-              askedFor: true });
-          desklampUsed = true;
-        }
-      }
-      if (press.mode === 'lamp')
-        lampUpdate(e.clientX, e.clientY, press.type, false);
-    });
-
     function release(e, claim) {
       if (press && press.mode === null && claim && state === 'play')
         claimAt(e.clientX, e.clientY);
       if (press && press.mode === 'head') { press = null; return; }
-      if (halo && !halo.hover)
-        halo.held = (press && press.mode === 'lamp')
-          ? performance.now()                // freeze for the linger
-          : halo.held;                       // a tap leaves it be
       press = null;
     }
     cv.addEventListener('pointerup', e => release(e, true));
     cv.addEventListener('pointercancel', e => release(e, false));
-    cv.addEventListener('pointerleave', () => { if (!press) halo = null; });
 
     /* ---------- draw ---------- */
     function draw(now) {
@@ -852,20 +738,6 @@
         ctx.strokeStyle = tableColour(tables[ti]);
         ctx.globalAlpha = 0.30; ctx.stroke(); ctx.globalAlpha = 1;
       }));
-
-      /* the revealed area rides under the cells — a soft glow whose
-         edge is deliberately fuzzy (it designates, it doesn't point) */
-      const la = DESKLAMP ? lampAlpha(now) : 0;
-      if (halo && la <= 0) { halo = null; revealT.clear(); }
-      if (halo) {
-        const hr = g.pitch * (HALO + 0.9);
-        const grad = ctx.createRadialGradient(
-          halo.x, halo.y, hr * 0.3, halo.x, halo.y, hr);
-        grad.addColorStop(0, 'hsla(210,8%,62%,' + 0.10 * la + ')');
-        grad.addColorStop(1, 'hsla(210,8%,62%,0)');
-        ctx.fillStyle = grad;
-        ctx.fillRect(halo.x - hr, halo.y - hr, 2 * hr, 2 * hr);
-      }
 
       for (const cell of cells) {
         const { x, y } = centre(g, cell);
@@ -923,28 +795,6 @@
             ctx.stroke();
             ctx.restore();
           }
-        }
-
-        /* the desklamp reveals: under the circle, non-members go amber
-           ("discounted completely"); unfound members invert to black
-           on white — both eased in over REV_FADE so nothing snaps */
-        const revT = (halo && la > 0 && !cell.found &&
-          halo.cover.has(cell)) ? revealT.get(cell) : undefined;
-        const revK = revT === undefined ? 0
-          : Math.min(1, (now - revT) / 1000 / REV_FADE) * la;
-        if (revK > 0 && !cell.ts.length) {
-          hexPath(x, y, rad, ry);
-          ctx.fillStyle = 'rgba(224,165,58,' + 0.34 * AMBER * revK + ')';
-          ctx.fill();
-        } else if (revK > 0) {
-          hexPath(x, y, rad, ry);
-          ctx.fillStyle = LIGHT ? 'rgba(30,38,46,' + revK + ')' : 'rgba(240,244,247,' + revK + ')';
-          ctx.fill();
-          /* a dash of the table's colour in the white */
-          ctx.globalAlpha = 0.45 * revK;
-          ctx.fillStyle = tableTint(tables[cell.ts[0]]);
-          ctx.fill();
-          ctx.globalAlpha = 1;
         }
 
         hexPath(x, y, rad, ry);
@@ -1011,20 +861,6 @@
         }
       }
 
-      /* the travelling edge — a blurred margin band, not a drawn
-         line (Roger: a hazy boundary the reveal lives inside) */
-      if (halo && la > 0) {
-        const R = g.pitch * (HALO + 0.62), band = g.pitch * 0.45;
-        const edge = ctx.createRadialGradient(
-          halo.x, halo.y, R - band, halo.x, halo.y, R + band);
-        edge.addColorStop(0, 'hsla(210,8%,62%,0)');
-        edge.addColorStop(0.5, 'hsla(210,8%,62%,' + 0.30 * la + ')');
-        edge.addColorStop(1, 'hsla(210,8%,62%,0)');
-        ctx.fillStyle = edge;
-        ctx.fillRect(halo.x - R - band, halo.y - R - band,
-          2 * (R + band), 2 * (R + band));
-      }
-
       if (state === 'beat' &&
           (now - beatT0) / 1000 > BEAT_S * MEMBERS + 0.4) {
         state = 'done';
@@ -1044,33 +880,17 @@
       for (const h of headSt) {
         const on = tables.includes(h.t);
         const cap = !on && tables.length >= MAX_TABLES;
-        /* the riff: while the board insists on three, unchosen heads
-           pulse slightly bigger and brighter (Roger, 2026-11-24) */
-        const riff = (window.UWS && UWS.SETTINGS.riff) && state === 'idle' && !on && !h.reach   // pick-me pulse — settings.js is the switch
-          ? (Math.sin(now / 320 + h.t * 1.3) + 1) / 2 : 0;
-        /* the reach wears its dimness — selectable but visibly
-           ahead-of-you; never pulsing an invitation (Roger 2026-12-18) */
-        const a = on ? 1 : cap ? 0.42 : h.reach ? 0.55 : 1;
+        /* capped-out tables dim a touch — "that's enough for this
+           board" said by light */
+        const a = on ? 1 : cap ? 0.42 : 1;
         const selK = on ? Rail.LIVING_HEAD_SCALE : 1;
-        const sd = h.r * 2 * (1 + 0.09 * riff) * selK;
         /* selection grammar shared with Tables Twist (Roger 2026-12-25):
            the chosen head simply takes its awake size — no coloured
            ring, no bounce */
         Rail.head(ctx, h, now, {
-          d: sd, alpha: a, sq: Rail.blink(h, now), ink: tableInk(h.t)
+          d: h.r * 2 * selK, alpha: a,
+          sq: Rail.blink(h, now), ink: tableInk(h.t)
         });
-        /* the riff ring is this page's own invitation — the shared
-           rail draws the head, the page draws its decorations */
-        if (riff > 0) {
-          ctx.save();
-          ctx.globalAlpha = a;
-          ctx.strokeStyle = 'rgba(255,240,200,' + (0.08 + 0.20 * riff).toFixed(3) + ')';
-          ctx.lineWidth = 2;
-          ctx.beginPath();
-          ctx.arc(h.x, h.y, h.r * (1 + 0.09 * riff) + 4, 0, Math.PI * 2);
-          ctx.stroke();
-          ctx.restore();
-        }
       }
     }
 
@@ -1197,14 +1017,14 @@
 
     /* the new ending (Roger, 2026-11-24): the cameo gets a beat to be
        acknowledged — wink seen — then the board tumbles home by itself
-       to an empty grid and a riffing rail. No Again? prompt: the heads
+       to an empty grid and a waiting rail. No Again? prompt: the heads
        offer the next game, the menu needs no extra nav. */
     function autoReturn() {
       setTimeout(() => {
         resumeFlip();
         buildComb();          // sockets again, not nothing
         runs = []; tables = [];
-        lastT = null; press = null; halo = null; revealT.clear();
+        lastT = null; press = null;
         state = 'idle';
         const pr = document.getElementById('backPrompt');
         if (pr) pr.remove();

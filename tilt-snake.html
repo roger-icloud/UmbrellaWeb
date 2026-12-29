@@ -310,12 +310,9 @@ class GameModel {
         this.headHistory = [];
         this.segmentSpacing = 50;
         this.minimumHistoryDistance = 2;
-        /* the hint is earned by waiting, not given (Roger 2026-12-14):
-           the active ball wears no marker at all until HINT_DELAY_MS
-           has passed without collection — then a quiet silver-grey
-           halo, the family's hint register, never the loud orange */
-        this.hintDelayMs = (window.UWS && UWS.SETTINGS.earnedHalo) ? 4000 : Infinity;   // earned halo: settings.js is the switch
-        this.nextActiveAt = 0;
+        this.nextActiveAt = 0;   /* round clock — "your turn again"
+            stamped on the diary's ms; the earned-halo hint went with
+            the assists (in git history) */
     }
     
     configureBoard(size) {
@@ -1251,19 +1248,6 @@ function headBlinkSq(now) {
 }
 
 function drawBall(ball) {
-    const isActive = ball.ordinal === game.nextNumber;
-    const hintDue = isActive && performance.now() - game.nextActiveAt > game.hintDelayMs;
-    
-    /* the hint halo — silver-grey, the family's quiet register — only
-       after the wait, never before */
-    if (hintDue) {
-        ctx.beginPath();
-        ctx.arc(ball.position.x, ball.position.y, game.ballRadius + 5 * game.scale, 0, Math.PI * 2);
-        ctx.strokeStyle = 'rgba(150, 155, 160, 0.85)';
-        ctx.lineWidth = 4 * game.scale;
-        ctx.stroke();
-    }
-    
     // numeral-bearing object — the family's quiet surface, not a blue marble
     ctx.beginPath();
     ctx.arc(ball.position.x, ball.position.y, game.ballRadius, 0, Math.PI * 2);
@@ -1397,13 +1381,10 @@ function gameLoop(currentTime) {
     requestAnimationFrame(gameLoop);
 }
 
-/* the rail's offer (Roger 2026-12-18): the active three plus any
-   topped table, unlocking never blocks; unearned tables are simply
-   absent — never padlocked, never grey (the puzzle's rule).
-   settings.js's tableWindow policy says which tables stand open */
+/* the rail offers all eleven tables — no window, no gating
+   (Roger 2026-12-29): the user picks the difficulty */
 function offeredTables() {
-    const av = UWS.avail();
-    return [...av.active, ...av.topped];
+    return UWS.SCHOOL.slice();
 }
 const sizeParam = +new URLSearchParams(location.search).get('size');
 if (sizeParam >= 0.5 && sizeParam <= 1.6) {

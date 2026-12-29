@@ -568,6 +568,7 @@
         const vals = Array.from({ length: MEMBERS }, (_, i) => tables[ti] * (i + 1));
         const placed = placeRun(vals, ti);
         if (!placed) return false;
+        (placed[0].commences = placed[0].commences || []).push(ti);
         runs[ti].push(placed);
       }
       return true;

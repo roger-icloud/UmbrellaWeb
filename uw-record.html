@@ -29,10 +29,10 @@
 /* the adult view, rebuilt over the diary (2026-12-29): raw data per
    number fact per table — counts and medians, no judgements. A cell
    reads "n readings · median seconds"; the summary row per table adds
-   rounds (counted when dealt — an asked-but-unanswered round still
-   shows), refusals, and the first-answer premium (the median of the
-   FIRST answered line of each round beside the median of the rest —
-   orientation cost kept visible, not folded into the middle). */
+   completed rounds, the overall median, and the first-answer premium
+   (the median of the FIRST answered line of each round beside the
+   median of the rest — orientation cost kept visible, not folded
+   into the middle). */
 const sec = ms => ms == null ? '—' : (Math.round(ms / 100) / 10) + 's';
 const median = a => {
   if (!a.length) return null;
@@ -63,58 +63,38 @@ if (!d.length) {
     /* ---- per-fact matrix: answered lines carry t (table) and slot
        (the multiplicand) or n = t×slot to divide out ---- */
     const facts = {};   // t -> m -> [ms]
-    const refusedByT = {};
     const roundsByT = {};
-    const helpedByT = {};
     const firsts = {}, rests = {};   // t -> [ms] first-of-round vs rest
     /* round boundaries: an asked/open/finished line (or a new visit)
        makes the next answered the round's first. Rounds count when
-       dealt — an asked line opens one per named table; a finished
-       line counts only if no asked opened it (twist writes no
-       asked); an answered with no open round counts too, so orphan
-       data is never invisible. */
+       completed — refused and helped lines stay in the diary but
+       earn no column (Roger 2026-12-29: no meaning until answer
+       attempts and help matter again). */
     const roundFirst = {};   // 's|game|t' -> already-seen-first flag
-    const open = {};         // 's|game|t' -> a dealt round in flight
     const key = (e, t) => e.s + '|' + e.game + '|' + t;
-    const countRound = t => { roundsByT[t] = (roundsByT[t] || 0) + 1; };
     for (const e of ev) {
       if (e.v === 'answered' && e.t && e.ms != null) {
         const t = e.t, m = e.slot !== undefined ? e.slot
           : (e.n !== undefined && e.n % t === 0 ? e.n / t : null);
         if (m == null) continue;
-        const k = key(e, t);
-        if (!open[k]) { countRound(t); open[k] = true; }
         (facts[t] = facts[t] || {})[m] =
           (facts[t][m] || []).concat(e.ms);
+        const k = key(e, t);
         if (!roundFirst[k]) {
           roundFirst[k] = true;
           (firsts[t] = firsts[t] || []).push(e.ms);
         } else (rests[t] = rests[t] || []).push(e.ms);
-      } else if (e.v === 'refused') {
-        const ts = Array.isArray(e.t) ? e.t : [e.t];
-        ts.forEach(t => {
-          if (t) refusedByT[t] = (refusedByT[t] || 0) + 1;
-        });
       } else if (e.v === 'finished') {
         const ts = Array.isArray(e.t) ? e.t : [e.t];
         ts.forEach(t => {
           if (!t) return;
-          const k = key(e, t);
-          if (!open[k]) countRound(t);
-          open[k] = false;
-          roundFirst[k] = false;             // round ended
+          roundsByT[t] = (roundsByT[t] || 0) + 1;
+          roundFirst[key(e, t)] = false;     // round ended
         });
-      } else if (e.v === 'helped') {
-        if (e.t) helpedByT[e.t] = (helpedByT[e.t] || 0) + 1;
       } else if (e.v === 'asked' || e.v === 'open') {
         /* a round dealt — the next answered per table is a first */
         const ts = Array.isArray(e.t) ? e.t : [e.t];
-        ts.forEach(t => {
-          if (!t) return;
-          countRound(t);
-          open[key(e, t)] = true;
-          roundFirst[key(e, t)] = false;
-        });
+        ts.forEach(t => { if (t) roundFirst[key(e, t)] = false; });
       }
     }
     const tables = [...new Set(Object.keys(facts)
@@ -147,15 +127,12 @@ if (!d.length) {
     h += '</tr></table>';
 
     h += '<h2>Per table</h2><table><tr><th>table</th><th>rounds</th>' +
-      '<th>answered</th><th>refused</th><th>helped</th><th>median</th>' +
+      '<th>median</th>' +
       '<th>first answer</th><th>the rest</th></tr>';
     tables.forEach(t => {
       const all = Object.values(facts[t] || {}).flat();
       h += '<tr><th>×' + t + '</th>' +
         '<td>' + (roundsByT[t] || 0) + '</td>' +
-        '<td>' + all.length + '</td>' +
-        '<td>' + (refusedByT[t] || 0) + '</td>' +
-        '<td>' + (helpedByT[t] || 0) + '</td>' +
         '<td>' + sec(median(all)) + '</td>' +
         '<td>' + (firsts[t] ? firsts[t].length + ' · ' + sec(median(firsts[t])) : '—') + '</td>' +
         '<td>' + (rests[t] ? rests[t].length + ' · ' + sec(median(rests[t])) : '—') + '</td>' +

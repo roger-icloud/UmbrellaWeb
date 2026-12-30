@@ -63,3 +63,24 @@ Settled (Roger, same sitting): the map is 12×12 — the games' real
 reach, not the 10×10 "hundred square" form. Refusals score against
 the held value (n), not the socket's wanted — convention written
 into DATA-MAP.md so future readers and adults meet it acknowledged.
+
+## Afternoon continuations
+
+- **Puzzle three-pose — the transition is settled**: not a tour; a
+  tight spin-dryer circle under a second, the re-pose happening
+  inside the spin (costume change behind the pirouette). Twice per
+  round; 3 poses × 4 blanks = all 12 multiples exercised. Dead-time
+  reservation answered — it's punctuation, not a paragraph.
+- **OPEN DESIGN Q (notebook, Roger): scoring games.** Am I against
+  scores where the user competes mainly against their own? Contemplated:
+  a tilt labyrinth with holes — high-value holes remote from the
+  start, earning on numeric + fine-motor skill, the score as motive.
+  Devin's take in-conversation: the family objection was never to
+  measurement but to reward theatre (coins for attendance). A
+  golf/self-best score in a game that IS a skill test is honest —
+  the score is the game's content, not its applause. Watch-items:
+  score must measure the intended skill honestly (else children
+  optimise the score, not the learning); hole-value semantics TBD —
+  where does the number live (position? factoring? the ball itself?) —
+  that decides whether it's a math game with a score or a motor game
+  with numbers.

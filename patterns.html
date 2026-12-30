@@ -111,7 +111,7 @@
   <script src="anim.js?v=40"></script>
   <script src="rail.js?v=2"></script>
   <script src="progress.js"></script>
-  <script src="evidence.js?v=1"></script>
+  <script src="evidence.js?v=2"></script>
   <script src="settings.js?v=1"></script>
   <script>
     'use strict';
@@ -228,7 +228,11 @@
     }
     function scheduleOrientationCheck() {
       checkOrientation();
-      setTimeout(checkOrientation, 350);   // re-read once the turn settles
+      /* the turn's last resize can carry the OLD facing's dims (iOS
+         lies mid-flip) and no later event fires — re-measure the
+         board once it settles, not only the overlay */
+      setTimeout(() => { checkOrientation(); resize(); }, 350);
+      setTimeout(resize, 700);
     }
     window.addEventListener('orientationchange', scheduleOrientationCheck);
     window.addEventListener('resize', scheduleOrientationCheck);

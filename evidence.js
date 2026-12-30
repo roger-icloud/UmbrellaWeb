@@ -47,6 +47,15 @@
   window.addEventListener('storage', e => {
     if (e.key === KEY) mem = null;
   });
+  /* …and the same on waking. A suspended tab can miss the storage
+     event entirely (iOS drops events to frozen tabs); without this a
+     clear made while the game slept is resurrected whole the next
+     time it notes — the "won't clear" report (Roger, 2026-12-30) */
+  const invalidate = () => { mem = null; };
+  document.addEventListener('visibilitychange',
+    () => { if (!document.hidden) invalidate(); });
+  window.addEventListener('pageshow', invalidate);
+  window.addEventListener('focus', invalidate);
 
   /* a visit = one tab's sitting: stamped once, so "same session"
      can be read off the diary without inventing session machinery */

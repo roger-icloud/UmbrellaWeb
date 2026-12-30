@@ -262,7 +262,7 @@
   <script src="anim.js?v=40"></script>
   <script src="rail.js?v=2"></script>
   <script src="progress.js"></script>
-  <script src="evidence.js?v=1"></script>
+  <script src="evidence.js?v=2"></script>
   <script src="settings.js?v=1"></script>
 
   <script>
@@ -1379,8 +1379,15 @@
       rotOverlay.classList.toggle('hidden',
         !handheld || H >= W);
     }
-    window.addEventListener('resize', checkOrientation);
-    if (window.visualViewport) window.visualViewport.addEventListener('resize', checkOrientation);
+    /* the turn's last resize can carry the OLD facing's dims (iOS lies
+       mid-flip) and no later event fires — re-measure once it settles */
+    function settleCheck() {
+      checkOrientation();
+      setTimeout(() => { checkOrientation(); resize(); }, 350);
+      setTimeout(resize, 700);
+    }
+    window.addEventListener('resize', settleCheck);
+    if (window.visualViewport) window.visualViewport.addEventListener('resize', settleCheck);
 
     /* ---------- draw ---------- */
     function numeral(v, cx, cy, size, colour) {

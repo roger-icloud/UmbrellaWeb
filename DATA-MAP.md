@@ -182,3 +182,18 @@ things they can succeed at. Evidence flows generously downward
 (mastery in one game can ease introductions elsewhere) and the record
 stays truthful (a hint-used round is not clear — bookkeeping honesty,
 not penalty).
+
+### Reader convention: scoring a value's accuracy (agreed 2026-12-30)
+
+For the 12×12 accuracy map (rolling last-10 touches per product,
+opacity = accuracy — see SessionNotes-2026-12-30 idea 5): every diary
+line naming a value is a touch. `answered` with `first:true` scores
+clean; `first:false` and `refused` score flawed. One acknowledged
+reading, not an obvious one: a refusal names TWO values — `n`/`tried`
+(what the child held) and `wants` (where they put it). The flaw
+scores against the HELD value (`n`): the fact being exercised was
+"where does 32 belong", not "what goes in 40's seat". Recondite but
+chosen (Roger); the alternative — scoring the socket's wanted value —
+would penalise a fact the child may never have tried to use.
+Out-of-range touches (e.g. honeycomb `tried:132`) score against the
+value as tapped and simply don't land on the square.

@@ -58,3 +58,8 @@
 
 Field note: "games now very playable and really seem more cohesive
 particularly with a common completion which is now tidy".
+
+Settled (Roger, same sitting): the map is 12×12 — the games' real
+reach, not the 10×10 "hundred square" form. Refusals score against
+the held value (n), not the socket's wanted — convention written
+into DATA-MAP.md so future readers and adults meet it acknowledged.

@@ -102,8 +102,10 @@ is for the next session's agent, not for Roger.
   `ROGERS TEXT` markers); two table-snakes (×3, ×9) live on a border
   frame around the prose — see the intro frame section below
 - `tilt-snake.html` — tilt/drag/tap snake collects ×t in order
-- `snake-puzzle.html` — assemble a table on a posed snake; 4 blanks,
-  values spawn one at a time, drag home (port of Swift `TailPuzzleModel`)
+- `snake-puzzle.html` — assemble a table on a posed snake; a round is
+  the whole table: 3 poses × 4 blanks (the 12 numbered seats dealt into
+  disjoint sets), a sub-second spin re-poses between fills; values
+  spawn one at a time, drag home (port of Swift `TailPuzzleModel`)
 - `tables-twist.html` — connected path of multiples in a hex comb; 1–3
   tables, crossover cells shared by paths (split-colour when claimed by
   two, wedge by three), twin cells, ambiguity rejection, kin glow.

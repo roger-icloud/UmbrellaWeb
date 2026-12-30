@@ -296,6 +296,15 @@
        and a spreading ring: "here I am, ready to be placed" */
     const SPAWN_DELAY = 0.9;    // s after the snake before the first number
     const SPAWN_NEXT = 0.35;    // s after a placement before the next number
+    /* a round is now the whole table (Roger 2026-12-31): three poses,
+       four blanks each, every numbered seat blank exactly once — the
+       puzzle's ~12 answers level it with the other games' rounds */
+    const POSES_PER_ROUND = 3;
+    const REPOSE_SECS = 0.8;    // the between-pose spin — one tight
+                                // whirl, under a second; the pose
+                                // change happens inside it
+    const REPOSE_TIGHT = 0.75;  // how far the body balls up mid-spin
+                                // (0 = stays stretched, 1 = a knot)
     const FLOURISH_SECS = 0.6;  // the pop: grows past full size, settles
     const RING_SECS = 0.9;      // the ring of light spreading from it
     const READY_EVERY = 0;      // no ambient rings — the larger circle is
@@ -450,6 +459,13 @@
     let hesits = 0;            // pieces left waiting past HESITATE_SECS
     // (roundEv went with the verdict — the diary is the evidence now)
     let poseSeed = 0;            // seed of the dealt pose — shareable
+    /* the three-pose round: which pose is live (1-based, 0 in duo),
+       the dealt partition of the twelve seats, the spin in flight,
+       and the round's blank count for the finished line */
+    let poseIdx = 0;
+    let poseGroups = null;       // [[i,i,i,i],[…],[…]] or null (duo/demo)
+    let repose = null;           // {t0, cx, cy, from[], to[]} — the spin
+    let blanksTotal = 0;
     let cheerT = 0;              // when the celebration began
     let winAct = 'wink';         // this completion's closing expression
     const qs = new URLSearchParams(location.search);
@@ -637,7 +653,8 @@
         UW.note('asked', { game: 'puzzle', t: ts, n: value,
           for: value / ts,
           open: L.filter(s => s.blank).map(s => s.expected / ts),
-          rung: rung + 1, duo: duoOn || undefined });
+          rung: rung + 1, pose: poseIdx || undefined,
+          duo: duoOn || undefined });
       }
       homeSpawn();
     }
@@ -781,8 +798,26 @@
         };
         extra(segs, xA); extra(segs2, xB);
         remaining.sort(() => Math.random() - 0.5);
+        poseIdx = 0; poseGroups = null; blanksTotal = blanks.length;
       } else {
-        blanks = pickBlanks(fixedBlanks);
+        /* solo: three poses unless a caller fixed the blanks —
+           the demo's deal keeps its own single pose (poseIdx 0) */
+        poseIdx = fixedBlanks !== undefined ? 0 : 1;
+        poseGroups = null; blanksTotal = 0;
+        if (fixedBlanks !== undefined) {
+          blanks = pickBlanks(fixedBlanks);   // the demo's deal
+        } else {
+          /* the twelve numbered seats split into three sets of four —
+             every seat is blank exactly once across the round, so the
+             x1 foothold takes its turn too (Roger 2026-12-31) */
+          const pool = [];
+          for (let i = 1; i < N; i++) pool.push(i);
+          pool.sort(() => Math.random() - 0.5);
+          poseGroups = [pool.slice(0, 4), pool.slice(4, 8),
+            pool.slice(8, 12)];
+          blanks = poseGroups[0].slice();
+        }
+        blanksTotal += blanks.length;
         remaining = [];
         for (const j of blanks) {
           segs[j].filled = false; segs[j].blank = true;
@@ -1064,13 +1099,71 @@
         if (WAKE_TWINKLE) wakeT = { t0: now + 350 };
       }
     }
+
+    /* the between-pose spin (Roger 2026-12-31): the body tumbles into
+       a tight knot and unfurls into a fresh pose — a pirouette hides
+       the costume change. Positions are computed in polar terms about
+       the board centre: radii shrink to the knot and grow back while a
+       shared spin offset turns the whole body — the pose morph rides
+       inside the scramble. */
+    function beginRepose() {
+      poseSeed = pinSeed !== null ? pinSeed + poseIdx
+        : Math.floor(Math.random() * 1e9);
+      rail = Anim.pose({
+        board: { x: bX, y: bY, w: bW, h: bH },
+        segD, count: N,
+        family: qs.get('pose') || 'any',
+        seed: poseSeed
+      }).rail;
+      const sq = Math.min(bW, bH);
+      const cx = bX + bW / 2, cy = bY + bH / 2;
+      const pol = (x, y) =>
+        ({ r: Math.hypot(x - cx, y - cy), a: Math.atan2(y - cy, x - cx) });
+      repose = {
+        t0: performance.now(), cx, cy,
+        from: segs.map(s => pol(s.x, s.y)),
+        to: rail.map(p => pol(
+          bX + (bW - sq) / 2 + p.x * sq,
+          bY + (bH - sq) / 2 + p.y * sq))
+      };
+      moves = null; moveMode = '';
+      state = 'repose';
+    }
+    function stepRepose(now) {
+      const k = Math.min(1, (now - repose.t0) / (REPOSE_SECS * 1000));
+      const e = k * k * (3 - 2 * k);          // smoothstep morph
+      const shrink = 1 - Math.sin(Math.PI * k) * REPOSE_TIGHT;
+      const spin = Math.PI * 4 * e;           // two turns, easing out
+      for (let i = 0; i < N; i++) {
+        const f = repose.from[i], t = repose.to[i];
+        const a = f.a + (t.a - f.a) * e + spin;
+        const r = (f.r + (t.r - f.r) * e) * shrink;
+        segs[i].x = repose.cx + Math.cos(a) * r;
+        segs[i].y = repose.cy + Math.sin(a) * r;
+      }
+      if (k < 1) return;
+      repose = null;
+      /* landed whole — then this pose's gaps open and play resumes */
+      blanks = poseGroups[poseIdx];
+      for (const j of blanks) {
+        segs[j].filled = false; segs[j].blank = true;
+      }
+      blanksTotal += blanks.length;
+      remaining = blanks.map(j => segs[j].expected);
+      remaining.sort(() => Math.random() - 0.5);
+      poseIdx++;
+      state = 'play';
+      spawnNext(SPAWN_DELAY);
+    }
+
     /* the rail itself — dormant heads with their numerals; made
        tables keep a faint ring, and an active table stays present
        and enlarged while its snake is out */
     function drawRail(now, quiet) {
       const st = stations();
       const isOut = state === 'play' || state === 'celebrate' ||
-        state === 'enter' || state === 'leave' || state === 'dance';
+        state === 'enter' || state === 'leave' || state === 'dance' ||
+        state === 'repose';
       /* the partners genuinely on offer: earned heads that cross the
          played table. None at all → partner mode stands down and the
          child picks any earned snake as usual */
@@ -1259,7 +1352,14 @@
             first: pieceWrong === 0, rung: rung + 1 });
         pieceWrong = 0;
         spawnNext(SPAWN_NEXT);
-        if (!spawned) finish();
+        /* a pose complete: spin and re-pose until the third — only
+           then does the round end (duo and the demo keep the old
+           single-pose finish) */
+        if (!spawned) {
+          if (poseIdx > 0 && poseIdx < POSES_PER_ROUND && !demo)
+            beginRepose();
+          else finish();
+        }
       } else if (hit) {
         // a real target, but not this number's home — refusal is information
         shakeTgt = { sn: hitSn, i: hitI }; shakeT = performance.now();
@@ -1311,7 +1411,9 @@
       if (window.UW && UW.note)
         UW.note('finished', { game: 'puzzle', t: table,
           t2: duoOn ? table2 : undefined, rung: rung + 1,
-          blanks: blanks.length, misses, hesit: hesits,
+          blanks: blanksTotal,
+          poses: poseGroups ? POSES_PER_ROUND : undefined,
+          misses, hesit: hesits,
           ms: Math.round(performance.now() - startT) });
       syncUnlocked();
       doneMs = Math.round(performance.now() - startT);
@@ -1459,6 +1561,7 @@
          written into segs so the usual body draw below does the rest */
       if (state === 'enter' || state === 'leave' || state === 'dance')
         stepMove(now);
+      if (state === 'repose') stepRepose(now);
       // the celebration's clock: 0 while playing
       const el = state === 'celebrate' ? (now - cheerT) / 1000
         : state === 'done' ? Infinity : -1;
@@ -1971,6 +2074,7 @@
       if (ghost) { ghost.t0 += dt; if (ghost.t1) ghost.t1 += dt; }
       if (wakeT) wakeT.t0 += dt;
       if (moves) moveT0 += dt;
+      if (repose) repose.t0 += dt;
       cheerT += dt; nextBlinkAt += dt;
       if (blinkT0 >= 0) blinkT0 += dt;
       lastAct += dt; startT += dt;
@@ -2022,16 +2126,23 @@
       [segs, segs2].forEach(L =>
         L.forEach(s => { s.filled = true; s.blank = false; }));
       remaining = []; spawned = null;
+      if (poseGroups) { poseIdx = POSES_PER_ROUND; blanksTotal = 12; }
       finish();
-      /* ?done&advance=N — audit hook in the family pattern: bake the
-         celebration and the way home forward for stills */
-      const adv = parseFloat(qs.get('advance'));
-      if (adv > 0) {
-        const t0 = performance.now();
-        for (let k = 1, n = Math.ceil(adv / 0.016); k <= n; k++)
-          draw(t0 + k * 16);
-        timeOffset = adv * 1000;
-      }
+    }
+    /* ?repose — audit hook: a pose complete, catch the spin mid-turn */
+    if (qs.has('repose') && segs.length) {
+      segs.forEach(s => { s.filled = true; s.blank = false; });
+      remaining = []; spawned = null;
+      beginRepose();
+    }
+    /* ?done&advance=N / ?repose&advance=N — audit hook in the family
+       pattern: bake forward for stills */
+    const adv = parseFloat(qs.get('advance'));
+    if (adv > 0 && (qs.has('done') || qs.has('repose'))) {
+      const t0 = performance.now();
+      for (let k = 1, n = Math.ceil(adv / 0.016); k <= n; k++)
+        draw(t0 + k * 16);
+      timeOffset = adv * 1000;
     }
     if (qs.get('demo') === '1'
         || (!qs.has('t') && !qs.has('done') && !demoSeen())) startDemo();

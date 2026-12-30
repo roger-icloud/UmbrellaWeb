@@ -84,3 +84,28 @@ into DATA-MAP.md so future readers and adults meet it acknowledged.
   where does the number live (position? factoring? the ball itself?) —
   that decides whether it's a math game with a score or a motor game
   with numbers.
+
+## Three-pose round — BUILT (Roger: "by itself", duo suspended for rethink)
+
+Solo rounds now run the whole table: the twelve numbered seats are
+dealt into three disjoint sets of four; each fill completes a pose,
+the snake does one tight sub-second spin-dryer whirl (ball-up knot,
+polar morph about board centre — the costume change inside the
+pirouette), unfurls into a fresh pose, and the next four gaps open.
+Third pose fills → the usual celebrate → slink home. ~12 answers a
+round — level with the other games.
+
+- **New state `repose`** + `beginRepose`/`stepRepose`; tunables
+  `POSES_PER_ROUND`, `REPOSE_SECS` (0.8), `REPOSE_TIGHT` (0.75).
+- **Diary**: `asked` gains `pose:1|2|3` (absent in duo/demo);
+  `finished` reports `blanks:12` + `poses:3`. Rung arithmetic
+  untouched — ladder revision is a parked question (Roger).
+- **Duo unchanged** — suspended pending rethink; its deal/finish
+  path is the old one (`poseIdx 0` → no pose fields in its lines).
+- **Demo unchanged** — still one pose (its own fixed-blanks deal).
+- **Audit hooks**: `?repose` jumps to a just-filled pose and starts
+  the spin; `&advance=N` bakes forward — works for `?done` and
+  `?repose` alike. Verified headless: knot mid-spin, unfurl arc,
+  landed pose + fresh sockets + spawned piece, all-12 celebration.
+- Roger: rungs need revisiting anyway — the ladder's adaptive axis
+  (gap count) is now structural, not adaptive.

@@ -132,3 +132,45 @@ anim.js, case branches only where a game truly differs:
   not an additional mode. Pose-lab vocabulary stays in the lab.
 - OPEN: deselect (tap an awake head to put it back before the deal)
   — assumed: chip quietly contracts, no snake.
+- Deselect CONFIRMED quiet-contract (Roger) — spec complete.
+
+## Built: chip-as-home (commit 5e93b39)
+
+rail.js Rail.wake/sleep + eased Rail.size (state carried through
+layout like the blink clock); anim.js travelPath/travelPathHome/
+travelAt (the station↔spine journey geometry), roostSecs opt, docked
+flag. Per-game wiring as spec'd; twist = homeDirect ×3 sequential.
+Verification stills caught the chip riding dockPos mid-flight — a
+sideways motion — removed; the chip holds station now. Puzzle got
+the ?done&advance=N audit hook (virtual-time budgets don't advance
+the animation clock). anim.js v40, rail.js v2 bumped.
+
+## iPad diary, morning haul (Roger's paste 2026-12-30?)
+
+Data clean throughout: one asked per snake round (phantom boot-ask
+gone), complete asked→answered→finished chains, stripped settings
+stamp (commence/slopTax) marking the epoch.
+
+Notables:
+- Snake never writes refused — by mechanics not oversight: only the
+  target ball is collidable, a wrong-ball touch is a non-event.
+  Whether it SHOULD refuse is a design question for later.
+- ms:16 on the last ball of a ×2 round — head carried through two
+  balls nearly simultaneously. Honest collision timing.
+- Refusal has three field signatures across games: twist wants:
+  [array of live cells]; puzzle wants:<socket value> + atT; honeycomb
+  just t:[tables]. One verb, three shapes — flag for DATA-MAP.
+- Puzzle near-miss refusals: 32 dropped on 40's socket, 36 on 28's —
+  plausible-multiple-wrong-socket. answered.first:false correctly
+  marks second-chance drops.
+- Rung arithmetic visible in data: clean+unhesitant round +3
+  (rung 1→4 on first ×4), one-miss rounds +1 (4→5, 5→6).
+- The 114.6s honeycomb answer ([3,5,10] ×10 slot 1): wall-clock
+  act-to-act — tea break or hunt, diary can't tell. Honest but an
+  interpretation caveat for the record page.
+- Twist no shared-cell double-writes this batch (honeycomb's keep
+  landing: 27→×3+×9, 15→×3+×5, 30→×5+×10) — deal-dependent, not
+  a gap. Path play order is free (4→6→2, 10→5→2, 4→12→8…) — the
+  child drives whichever path's next cell shows first.
+- Two settings stamps 18s apart = one reload mid-visit (cache ghost
+  or manual refresh); stamps mark page loads, not sessions.

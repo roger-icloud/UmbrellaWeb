@@ -273,23 +273,12 @@
        Same for every child (exploratory, not yet adaptive); held for
        the visit only. gaps = empty places, big = how strongly the gaps
        lean to the large multiples, run = gaps side by side */
-    const LADDER = [
-      { gaps: 4, big: 0,   run: 0 },  // as it was
-      { gaps: 4, big: 0.7, run: 0 },  // larger multiples more often
-      { gaps: 5, big: 0.7, run: 0 },  // a fifth gap
-      { gaps: 5, big: 0.7, run: 2 },  // a pair side by side
-      { gaps: 6, big: 0.8, run: 3 },  // a run of three
-      { gaps: 7, big: 0.8, run: 3 },  // seven gaps, a run of three
-      { gaps: 9, big: 0.8, run: 4 },  // nine gaps, a run of four
-      { gaps: 11, big: 0, run: 0 },   // bald — every place but the x1
-                                      // foothold is missing; finishing
-                                      // this rung brings the second snake
-    ];
-    const BIG_FROM = 7;         // "large" means ×7 and above
-    /* ---- adaptive placement: retired with uw_guest (2026-12-29) ----
-       PRACTICE_BIAS and STRUGGLE_MAXRUN steered blanks by the record's
-       per-fact states — derived assistance, gone with the record.
-       The count was never the challenge anyway — placement was. */
+    /* ---- the ladder went with the three-pose round (2026-12-31) ----
+       Every round is the whole table now: three poses, four blanks
+       each, dealt fresh — there is no progression to climb. What
+       "harder" might mean instead is a parked design question; the
+       two-snake crossover machinery below is preserved dormant (?duo
+       still auditions it) pending its own rethink (Roger). */
     const DROP_TOL = 1.1;       // drop acceptance radius, in segment diameters
     const SPAWN_POS = { x: 0.88, y: 0.12 }; // normalized point the numbers appear at
     /* the number's arrival — a moment after the snake, with a pop
@@ -318,7 +307,7 @@
        resemble refusals in form — a soft breathing halo — but quiet
        silver-grey where refusals are gentle amber. Same everywhere. */
     // (the socket-breathe hint's silver-grey consts went with it)
-    const ROW_BACK = 3;         // refusals in a round that row you back
+    /* (ROW_BACK went with the ladder, 2026-12-31) */
     const TOUCH_LIFT = 1.0;     // bead-widths the piece rides above a finger
     const TOUCH_RING = 0.95;    // the doughnut: a coin the finger pushes,
                                 // not a stick it balances
@@ -337,18 +326,13 @@
     const GAZE_EASE = 0.14;     // per-frame approach of gaze to its target
     const BLINK_MIN = 2.4, BLINK_MAX = 6;  // s between blinks
     const BLINK_SECS = 0.28;    // lid dip duration
-    /* the celebration — the snake stays where it is: its segments light
-       ×1…×12, a satisfied wiggle, then it looks up at you and winks */
-    const BEAT_STAGGER = 0.11;  // s between segment highlights, head → tail
-    const BEAT_HOLD = 0.45;     // each highlight lingers this long
-    const CHEER_AT = 1.6;       // s in: the wiggle starts, over the beat's tail
-    const CHEER_SECS = 1.4;     // s of wiggling
-    const CHEER_AMP = 0.3;      // peak sway, × segD
-    const LOOK_AT = 2.8;        // s in: the head turns to face you
-    const LOOK_SECS = 0.5;      // s for the turn
-    const WINK_AT = 3.5;        // s in: one slow wink
-    const WINK_SECS = 0.7;      // s for the wink, held shut in the middle
-    const ASK_AT = 4.2;         // s in: "Another snake?" fades up
+    /* the farewell (Roger, 2026-12-31 — shortened): a look both ways,
+       one wake-up waggle, then home. The old arc — reinforcement beat,
+       wiggle, face-turn, repertoire act — ran 5s+ and was retired */
+    const FINI_LOOK = 0.8;      // s of looking, one sweep left→right→rest
+    const FINI_WAG = 1.1;       // s of waggling, rising and dying
+    const FINI_END = FINI_LOOK + FINI_WAG;
+    const CHEER_AMP = 0.3;      // peak sway of the waggle, × segD
     const MADE_RING = 0.7;      // ring a finished table's chip keeps; 0 = none
     /* the opening — once per device, on the first visit */
     const DEMO_TABLE = 2;       // easy to follow
@@ -453,7 +437,7 @@
     let state = 'choose';        // choose | play | celebrate | done —
     // Roger 2026-11-18: the board opens uncommitted; the first chip
     // tap deals (the old default ×3 choice is the visitor's now)
-    let startT = 0, doneMs = 0;
+    let startT = 0;
     let lastAct = 0;             // last touch — a still patch wriggles
     let misses = 0;
     let hesits = 0;            // pieces left waiting past HESITATE_SECS
@@ -467,7 +451,7 @@
     let repose = null;           // {t0, cx, cy, from[], to[]} — the spin
     let blanksTotal = 0;
     let cheerT = 0;              // when the celebration began
-    let winAct = 'wink';         // this completion's closing expression
+    // (winAct went with the long celebration, 2026-12-31)
     const qs = new URLSearchParams(location.search);
     /* snake heads as the picker (Roger, 2026-11-21): a rail of heads
        along the foot, each stamped with its table while dormant. A tap
@@ -521,18 +505,8 @@
     let rail2 = [], segs2 = [];     // its pose and beads
     let xA = -1, xB = -1, xVal = 0; // crossover: index in each, value
     let xQueue = [];               // which snake each shared disk is for
-    let duoNext = false;            // set once the bald rung is finished
     let duoPick = 0;                // partner the child chose (0 = auto-pair)
     let duoOn = false;              // this deal plays two snakes
-    // the ladder rung, for this visit only; ?rung=N starts on rung N (from 1)
-    const RUNG_KEY = 'snakePuzzleRung';
-    let rung = 0;
-    function setRung(n) {
-      rung = Math.max(0, Math.min(LADDER.length - 1, n));
-      try { sessionStorage.setItem(RUNG_KEY, String(rung)); } catch (e) {}
-    }
-    try { rung = +sessionStorage.getItem(RUNG_KEY) || 0; } catch (e) {}
-    if (qs.has('rung')) setRung((+qs.get('rung') || 1) - 1);
     /* the rail shows only earned heads (Roger, 2026-11-21): a solitary
        ×2 at first; every completion earns the next numeral into the
        row, revealed as the snake arrives home. Unearned stations are
@@ -567,9 +541,10 @@
        ?cameo=on brings it back for audition */
     const CAMEO = qs.get('cameo') === 'on';
     const EXPR = qs.get('expr');
-    /* ?expr=<face> also forces the celebration's closing action on
-       the little head (shared repertoire in snake.js); ?duo=a,b or
-       bare ?duo deals the two-snake crossover round (see below) */
+    /* ?expr=<face> forces the cameo's expression (shared repertoire
+       in snake.js); ?duo=a,b or bare ?duo deals the two-snake
+       crossover round — parked machinery, reachable only by param
+       while its rethink sits on the back burner (Roger 2026-12-31) */
 
     const chipRow = document.getElementById('chipRow');
     const rotOverlay = document.getElementById('rotOverlay');
@@ -653,7 +628,7 @@
         UW.note('asked', { game: 'puzzle', t: ts, n: value,
           for: value / ts,
           open: L.filter(s => s.blank).map(s => s.expected / ts),
-          rung: rung + 1, pose: poseIdx || undefined,
+          pose: poseIdx || undefined,
           duo: duoOn || undefined });
       }
       homeSpawn();
@@ -715,50 +690,22 @@
       else rail2 = lastB2;   // rare: accept the crossing anyway
     }
 
-    /* which places are empty: a fixed count (the opening) is spread
-       evenly; otherwise the current rung of the ladder decides. Never
-       the head, never ×1 — the first multiple stays as the foothold */
+    /* pick `fixed` blank seats at random — never the head, never ×1;
+       only the demo's deal still calls this, since real rounds deal
+       the three-pose partition (which does take ×1's seat in turn) */
     function pickBlanks(fixed) {
       const pool = [];
       for (let i = 2; i < N; i++) pool.push(i);
-      const take = i => { pool.splice(pool.indexOf(i), 1); return i; };
-      const any = list => list[Math.floor(Math.random() * list.length)];
       const out = [];
-      if (fixed !== undefined) {
-        while (out.length < fixed && pool.length) out.push(take(any(pool)));
-        return out;
-      }
-      const r = Object.assign({}, LADDER[Math.min(rung, LADDER.length - 1)]);
-      /* ---- the evidence consults went with uw_guest ----
-         Practice weighting and struggle-reshaping were derived
-         assistance; blanks now deal by the ladder alone. If either
-         returns it will read the diary as a derived view (Roger
-         2026-12-29). */
-      if (r.run > 1) {
-        const last = N - r.run;
-        const lo = Math.random() < r.big ? Math.min(Math.max(2, BIG_FROM), last) : 2;
-        const s0 = lo + Math.floor(Math.random() * (last - lo + 1));
-        for (let i = 0; i < r.run; i++) out.push(take(s0 + i));
-      }
-      // after the first rung the other gaps keep a neighbour each, so
-      // the only gaps side by side are the run the rung asks for
-      const apart = r.big > 0 || r.run > 0;
-      while (out.length < r.gaps && pool.length) {
-        let free = apart
-          ? pool.filter(i => !out.includes(i - 1) && !out.includes(i + 1))
-          : pool;
-        if (!free.length) free = pool;
-        const big = free.filter(i => i >= BIG_FROM);
-        if (big.length && Math.random() < r.big) free = big;
-        out.push(take(any(free)));
-      }
+      while (out.length < fixed && pool.length)
+        out.push(pool.splice((Math.random() * pool.length) | 0, 1)[0]);
       return out;
     }
 
     function deal(fixedBlanks) {
       poseSeed = pinSeed !== null ? pinSeed
         : Math.floor(Math.random() * 1e9);
-      duoOn = DUO || duoNext;
+      duoOn = DUO;
       /* two bodies need more room — smaller beads on duo deals so
          poses can still breathe on narrow screens */
       segD = duoOn ? Math.round(segDBase * 0.85) : segDBase;
@@ -870,7 +817,7 @@
       chipRow.appendChild(b);
     }
     function partnerMode() {
-      return state === 'choose' && (duoNext || duoOn);
+      return state === 'choose' && duoOn;
     }
     function syncChips() {
       const pm = partnerMode();
@@ -963,7 +910,9 @@
     let moveT0 = 0, moveMode = '';
     let ghost = null;         /* {t0, dur} — the herald: a pale partner
                                  dancing beside the homecoming snake,
-                                 announcing the duet rung (Roger) */
+                                 announcing the duet. Dormant — reached
+                                 only via beginDance, which the parked
+                                 duo machinery no longer triggers */
     function beginEnter() {
       const st = stations();
       /* stations() is the restricted offer — find by table value,
@@ -1090,7 +1039,6 @@
            board is the child's. No deal follows — they choose */
         if (demo && demo.phase === 'home') {
           table = demo.keep;
-          duoNext = demo.duoKeep;
           demo = null;
           window.UW_SPECTATOR = false;
           demoRing.classList.remove('on');
@@ -1349,7 +1297,7 @@
         if (window.UW && UW.note)
           UW.note('answered', { game: 'puzzle', t: ts, n: spawned.value,
             slot: spawned.value / ts, ms: Math.round(ms),
-            first: pieceWrong === 0, rung: rung + 1 });
+            first: pieceWrong === 0 });
         pieceWrong = 0;
         spawnNext(SPAWN_NEXT);
         /* a pose complete: spin and re-pose until the third — only
@@ -1374,27 +1322,18 @@
             t: pieceTable(spawned.value, spawned.sn),
             n: spawned.value, wants: hit.expected,
             atT: duoOn && hitSn === 1 ? table2 : table,
-            ms: Math.round(performance.now() - spawned.born),
-            rung: rung + 1 });
+            ms: Math.round(performance.now() - spawned.born) });
         homeSpawn(true);
       } else {
         homeSpawn(true); // dropped on empty ground: quietly goes home
       }
     });
 
-    /* the win: the snake celebrates where it lies — the reinforcement
-       beat (×1…×12 light in turn), a satisfied wiggle, a look straight
-       at the child and a wink. Then "Another snake?" */
+    /* the win (Roger, 2026-12-31): the snake looks both ways, gives
+       one wake-up waggle, and goes home — the long celebration with
+       its beat, wink and repertoire act was retired as too slow */
     function finish() {
       state = 'celebrate';
-      /* finishing the bald rung promotes the next deal to two
-         snakes — the rung the whole ladder was climbing toward */
-      if (!duoOn && rung >= LADDER.length - 1) duoNext = true;
-      /* fluent play shortens the ramp: a clean round jumps two rungs,
-         a clean AND unhesitating one jumps three; a refusal-heavy round
-         quietly rows back one (Roger 2026-11-19) */
-      setRung(rung + (misses === 0 ? (hesits === 0 ? 3 : 2)
-        : misses >= ROW_BACK ? -1 : 1));
       addMade(table);
       if (duoOn) addMade(table2);
       /* every completion earns the next head into the row — the
@@ -1405,27 +1344,19 @@
          the diary's finished line below is the evidence now. In duo
          the refusal count is shared between the tables (first-pass
          imprecision, noted) */
-      /* the diary's finished line: what the round was (which rung,
-         how many blanks) and how it went — the verdict the per-piece
-         evidence adds up to */
+      /* the diary's finished line: what the round was (how many
+         blanks, how many poses) and how it went — the verdict the
+         per-piece evidence adds up to */
       if (window.UW && UW.note)
         UW.note('finished', { game: 'puzzle', t: table,
-          t2: duoOn ? table2 : undefined, rung: rung + 1,
+          t2: duoOn ? table2 : undefined,
           blanks: blanksTotal,
           poses: poseGroups ? POSES_PER_ROUND : undefined,
           misses, hesit: hesits,
           ms: Math.round(performance.now() - startT) });
       syncUnlocked();
-      doneMs = Math.round(performance.now() - startT);
       cheerT = performance.now();
-      /* the close of the celebration varies: one action from the
-         shared repertoire plays on the little head — the whole snake
-         stays put, the head does the acting (Roger, 2026-11-15).
-         ?expr=<name> forces it for a look. */
-      winAct = HouseSnake.FACES[EXPR] ? EXPR
-        : HouseSnake.FACE_NAMES[
-            (Math.random() * HouseSnake.FACE_NAMES.length) | 0];
-      nextBlinkAt = cheerT + (WINK_AT + WINK_SECS + 1.5) * 1000;
+      nextBlinkAt = cheerT + FINI_END * 1000 + 1500;
       blinkT0 = -1;
       syncChips();
     }
@@ -1565,23 +1496,22 @@
       // the celebration's clock: 0 while playing
       const el = state === 'celebrate' ? (now - cheerT) / 1000
         : state === 'done' ? Infinity : -1;
-      /* the prompt waits for the action's end plus its hold, so the
-         long ones (yaw, tour) are never cut off mid-act */
-      const actEnd = WINK_AT + HouseSnake.FACES[winAct].dur + .8;
-      if (state === 'celebrate' && el >= Math.max(ASK_AT, actEnd)) {
+      if (state === 'celebrate' && el >= FINI_END) {
         /* heads mode: no prompt — the snake slinks home and the rail
-           itself is the "again?" (Roger, 2026-11-21) */
-        /* a solo finish that just promoted the ladder to two snakes
-           gets the duet announcement first — the ghost's dance */
-        if (HEADS) {
-          if (!duoOn && duoNext) beginDance(); else beginLeave();
-        } else showDone();
+           itself is the "again?" (Roger, 2026-11-21). The duet's
+           ghost announcement went with the ladder (the duo machinery
+           itself is parked, not deleted — see ?duo) */
+        if (HEADS) beginLeave(); else showDone();
       }
-      const ease = k => { k = Math.max(0, Math.min(1, k)); return k * k * (3 - 2 * k); };
-      const face = el < 0 ? 0 : ease((el - LOOK_AT) / LOOK_SECS);
-      const wk = (el - WINK_AT) / HouseSnake.FACES[winAct].dur;
-      const fac = wk >= 0 && wk <= 1
-        ? HouseSnake.FACES[winAct].f(wk) : { l: 1, r: 1 };
+      /* during the look phase the eyes sweep once across, with a
+         touch of head yaw so the motion reads at bead size */
+      const face = 0;
+      const lk = el >= 0 && el < FINI_LOOK ? el / FINI_LOOK : -1;
+      const fac = lk >= 0
+        ? { l: 1, r: 1,
+            gx: Math.sin(lk * Math.PI * 2) * 0.45,
+            yaw: Math.sin(lk * Math.PI * 2) * 0.18 }
+        : { l: 1, r: 1 };
       ctx.fillStyle = PAL.page;
       ctx.fillRect(0, 0, W, H);
 
@@ -1596,7 +1526,7 @@
       });
       const idleAge = (now - lastAct) / 1000;
       let wob = null, wob2 = null;
-      const ck = (el - CHEER_AT) / CHEER_SECS;
+      const ck = (el - FINI_LOOK) / FINI_WAG;
       const dw = demo && demo.phase === 'pause'
         ? (now - demo.t0) / 1000 : -1;
       if (ck > 0 && ck < 1) {
@@ -1709,11 +1639,7 @@
                2026-11-19). Both-blank still falls through to the
                dashed dual ring below */
             const af = segs[xA].filled, bf = segs2[xB].filled;
-            const ord = sn.sn ? N + i : i;
-            const bk = el - ord * BEAT_STAGGER;
-            const pop = bk > 0 && bk < BEAT_HOLD ?
-              Math.sin(bk / BEAT_HOLD * Math.PI) : 0;
-            const rr = r * (1 + pop * 0.12);
+            const rr = r;
             ctx.save();
             ctx.beginPath();
             ctx.rect(cx - rr, cy - rr, rr, rr * 2); ctx.clip();
@@ -1742,11 +1668,6 @@
               }
               ctx.setLineDash([]);
             }
-            if (pop > 0) {
-              ctx.lineWidth = 2.5;
-              ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
-              ctx.stroke();
-            }
             numeral(s.expected, cx, cy, segD * 0.34, segInk(sn.tbl));
           } else if (s.blank) {
             ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7);
@@ -1767,20 +1688,8 @@
             }
             ctx.setLineDash([]);
           } else {
-            // the reinforcement beat: each member swells and rings in
-            // turn — snake B's sweep follows snake A's
-            const ord = sn.sn ? N + i : i;
-            const bk = el - ord * BEAT_STAGGER;
-            const pop = bk > 0 && bk < BEAT_HOLD ?
-              Math.sin(bk / BEAT_HOLD * Math.PI) : 0;
-            const rr = r * (1 + pop * 0.12);
-            ctx.beginPath(); ctx.arc(cx, cy, rr, 0, 7);
+            ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7);
             ctx.fillStyle = tableColour(sn.tbl); ctx.fill();
-            if (pop > 0) {
-              ctx.lineWidth = 2.5;
-              ctx.strokeStyle = 'rgba(255,255,255,' + (0.85 * pop) + ')';
-              ctx.stroke();
-            }
             numeral(s.expected, cx, cy, segD * 0.34, segInk(sn.tbl));
           }
           if (flashTgt && flashTgt.sn === sn.sn && flashTgt.i === i) {
@@ -1958,11 +1867,8 @@
     let wakeT = null;                  // {t0} — the rail's wake sweep
 
     function startDemo() {
-      /* a duet at first sight would teach the wrong lesson — the
-         show always plays solo; the duet rung resumes after it */
-      demo = { phase: 'wait', t0: 0, keep: table, idx: -1, from: null,
-               duoKeep: duoNext };
-      duoNext = false;
+      /* the show always plays solo */
+      demo = { phase: 'wait', t0: 0, keep: table, idx: -1, from: null };
       /* the machine is about to play itself — the diary must not
          mistake the performance for the child (spectator rule) */
       window.UW_SPECTATOR = true;
@@ -2022,7 +1928,6 @@
         darkA = Math.min(1, (now - d.t0) / 1000 / DEMO_DARK);
         if (darkA >= 1) {
           table = d.keep;
-          duoNext = d.duoKeep;
           segs = []; rail = []; segs2 = []; rail2 = [];
           spawned = null; remaining = []; duoOn = false;
           hasInteracted = false;

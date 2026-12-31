@@ -109,3 +109,29 @@ round — level with the other games.
   landed pose + fresh sockets + spawned piece, all-12 celebration.
 - Roger: rungs need revisiting anyway — the ladder's adaptive axis
   (gap count) is now structural, not adaptive.
+
+## Puzzle shortened + de-progressed (Roger, morning verdict 2026-12-31)
+
+"The three pose is great; the completion is now too long." Done:
+
+- **Farewell rewritten**: the snake looks once in both directions
+  (eyes sweep + a touch of head yaw, ~0.8s), gives one wake-up
+  waggle (~1.1s), and goes home. FINI_LOOK/FINI_WAG/FINI_END are
+  the tunables. The old arc — reinforcement beat (×1…×12 lighting),
+  satisfied wiggle, face-turn, repertoire act, prompt — ran 5s+.
+  All its constants (BEAT_*, CHEER_AT/SECS, LOOK_*, WINK_*, ASK_AT)
+  and winAct are gone; `?expr` survives only for the cameo.
+- **Rungs dumped**: LADDER, setRung, RUNG_KEY, ?rung, ROW_BACK,
+  pickBlanks' adaptive branch — all gone. No `rung` field in diary
+  lines any more. The earned-heads rail needed nothing: unlocked was
+  already vestigial (all heads from the start).
+- **Duo dance + two snakes parked, not deleted**: duoNext and its
+  promotion are gone; beginDance/ghost unreachable. The crossover
+  machinery (DUO_PAIRS, dealCrossover, segs2, pieceTable, split-bead
+  draw) stays — `?duo=a,b` still auditions it. Roger: "the
+  intersection and combination of two poses is worth keeping on the
+  back burner" — discussion next session.
+- **DATA-MAP updated**: rung field removed; pose/poses documented;
+  the ladder section now records that it no longer exists.
+- Verified headless: look phase, waggle sway, home by ~2.6s, rail
+  back to "tap a snake"; boot emerge unaffected.

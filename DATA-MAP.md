@@ -20,13 +20,13 @@ timing yet, skier doesn't need them (the run is the mark).
 **NOT wired at all:** mix-patterns, pattern-snake — and nothing in the
 museum/, labs or redirect stubs (deliberate: benches aren't evidence).
 
-## The ladder — snake-puzzle sessionStorage `snakePuzzleRung` / `snakePuzzleMade` (SESSION-ONLY)
+## The puzzle — sessionStorage `snakePuzzleMade` (SESSION-ONLY)
 
-The puzzle's progression rung (how many blanks, single/duo) and which
-tables were made — SESSION ONLY, per tab: closing the tab forgets the
-ladder entirely. (Correction issued 2026-12-16: yesterday's answer
-wrongly said the ladder persists across sessions.) Roger 2026-12-16:
-"the rungs of a ladder in puzzle are in urgent need of revision."
+`snakePuzzleRung` and the whole ladder are GONE (2026-12-31): a round
+is now always the whole table — three poses of four blanks each —
+with no progression. What remains is `snakePuzzleMade` (which tables
+were made this session — the rail's faint rings). The duo/crossover
+machinery is parked, reachable only by `?duo`, pending rethink.
 
 ## The visit record — progress.js (SESSION-ONLY, in-memory)
 
@@ -72,7 +72,7 @@ which means first wiring the games that don't yet write to it.
 - `open` — what was open for it (puzzle: blank slots as multiplicands;
   ball: open hole tables)
 - `for` — puzzle: the home slot (n ÷ t) · `t` — its table
-- `rung` — ladder rung the deal sat at · `duo` — two-snake round
+- `pose` — puzzle: which pose of the round (1–3) · `duo` — two-snake round
 - `arr` — ball arrangement (`latt` `rack` `wide` `pyr` `seven`)
 - `opened`, `host` — ball bonus-open: a hole opened mid-ball, over `host`
 
@@ -103,7 +103,7 @@ poses its questions differently:
 - **snake-puzzle** — asked: piece spawn (`open` = blank slots). answered:
   piece homed (`slot` = ordinal, `first` = never refused in hand).
   refused: wrong seat (`wants` = the value the seat wanted). helped:
-  socket-breathe (`askedFor`). finished: rung/blanks/misses/hesit.
+  socket-breathe (`askedFor`). finished: blanks/poses/misses/hesit.
 - **tilt-ball** (live now matches the lab) — asked: ball fed or
   swap-launched (`open` = live hole values, `via:'swap'` when the rack
   trade dealt it). answered: sink (`choice` = hole, `others` = other
@@ -135,8 +135,9 @@ poses its questions differently:
   `clear` = first-time clean run.
 
 `finished` — the round summary:
-- `t`, `t2` — table(s) played · `rung` — ladder position reached
-- `blanks` — gaps dealt · `misses` — refusals · `hesit` — pieces left
+- `t`, `t2` — table(s) played
+- `blanks` — gaps dealt · `poses` — puzzle: poses exercised (3) ·
+  `misses` — refusals · `hesit` — pieces left
   waiting past 5s (HESITATE_SECS) · `clear` — misses === 0
 - `dealt` — balls dealt · `fed` — which hole tables were fed ·
   `clean` — clean sink count (ball lab) · `ms` — round duration

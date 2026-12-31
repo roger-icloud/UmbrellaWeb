@@ -98,13 +98,15 @@
   const W_WIN = 10;        // per-cell window of newest touches
   const W_FULL = 6;        // touches before the reading is full weight
   const W_SPAN = 2;        // a fully-evidenced weak cell draws ×3
-  function weights() {
+  /* the shared census: every diary line lands on a cell or off the
+     map — the one place the scoring convention lives */
+  function census(entries) {
     const cells = {};      // 't:m' -> [1 clean | 0 flawed, ...]
     const mark = (t, m, clean) => {
       if (t >= 2 && t <= 12 && m >= 1 && m <= 12 && m === (m | 0))
         (cells[t + ':' + m] || (cells[t + ':' + m] = [])).push(clean);
     };
-    for (const e of load()) {
+    for (const e of (entries || load())) {
       if (e.v === 'answered' && typeof e.t === 'number')
         mark(e.t, typeof e.slot === 'number' ? e.slot : e.n / e.t,
              e.first === false ? 0 : 1);
@@ -116,9 +118,25 @@
             mark(t, e.n / t, 0);
       }
     }
-    const w = {};
-    for (const k of Object.keys(cells)) {
-      const t = cells[k].slice(-W_WIN);
+    return cells;
+  }
+  /* UW.cells() — the map's raw material: per cell {c, f} clean and
+     flawed touch counts over the window (for the diagonal split and
+     the provisional numeral) */
+  function cells(entries) {
+    const raw = census(entries), out = {};
+    for (const k of Object.keys(raw)) {
+      const t = raw[k].slice(-W_WIN);
+      let c = 0;
+      for (const v of t) c += v;
+      out[k] = { c, f: t.length - c, n: t.length };
+    }
+    return out;
+  }
+  function weights(entries) {
+    const raw = census(entries), w = {};
+    for (const k of Object.keys(raw)) {
+      const t = raw[k].slice(-W_WIN);
       const acc = t.reduce((a, b) => a + b, 0) / t.length;
       const conf = Math.min(1, t.length / W_FULL);
       w[k] = 1 + W_SPAN * (1 - acc) * conf;
@@ -129,4 +147,5 @@
   window.UW = window.UW || {};
   UW.note = note;
   UW.weights = weights;
+  UW.cells = cells;
 })();

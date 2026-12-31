@@ -176,3 +176,24 @@ which is exactly the built formula (W_FULL=6 ramp, W_SPAN=2 peak).
 Style note recorded in global AGENTS.md — "You present conclusions
 cut and dried, I work towards them as my understanding develops":
 reason aloud in design talks; let Roger arrive alongside.
+
+## The raffle, in Roger's own formulation (keep verbatim)
+
+"Every fact treated the same is where we start AND where we want to
+arrive. Adaptation is the temporary deformation between those two
+flats — and its disappearance is the evidence of learning."
+
+The allocation settled verbally: 100-ticket pool per table; secure
+cells hold 1 ticket each (the floor IS the retest — a fact that
+never reappears can never re-prove its security); the remainder
+splits among evidenced-weak cells proportional to flaw fraction.
+The shared pool makes "how many weak facts" self-balancing — one
+blind spot gets concentrated attention, many spread it thin. All
+cells secure → the spare returns everyone to uniform: the system
+correctly idles. Two nested raffles: a table-level lottery (which
+table a deal offers) over a seat-level one (which multiples).
+Constraints are ticket multipliers (unlocked = 0, position, biases);
+hints stay on the evidence side — helped lines mark the record,
+never the allocation. Roger's epistemology, recorded: "not trusting
+what I don't understand and can picture" — the raffle survives
+because it is picturable.

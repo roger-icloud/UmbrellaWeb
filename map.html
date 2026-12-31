@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="mobile-web-app-capable" content="yes">
+<title>the 12×12 — how the facts are faring</title>
+<style>
+  body { margin:0; padding:18px; background:#101418; color:#cfd8de;
+         font-family: Andika, -apple-system, system-ui, sans-serif;
+         display:flex; flex-direction:column; align-items:center; }
+  h1 { font-size:17px; font-weight:normal; color:#8fa0aa;
+       margin:4px 0 14px; }
+  #grid { display:grid; gap:3px; }
+  .hd { display:flex; align-items:center; justify-content:center;
+        font-size:11px; color:#5c6a72; }
+  .cell { position:relative; display:flex; align-items:center;
+          justify-content:center; border-radius:5px;
+          font-size:12px; color:#0c1013; }
+  .cell.empty { background:#1a2126; }
+  .cell .v { position:relative; z-index:1;
+             text-shadow:0 0 3px rgba(255,255,255,.55); }
+  .cell .n { position:absolute; right:3px; bottom:1px; z-index:1;
+             font-size:9px; color:#0c1013; opacity:.8; }
+  #method { max-width:560px; margin:22px 0 8px; font-size:13px;
+            line-height:1.55; color:#9fb0ba; }
+  #method b { color:#cfd8de; font-weight:normal; }
+  #legend { display:flex; gap:18px; margin-top:14px; font-size:12px;
+            color:#8fa0aa; }
+  .sw { display:inline-block; width:14px; height:14px;
+        border-radius:3px; vertical-align:-2px; margin-right:5px; }
+</style>
+</head>
+<body>
+<h1>the 12&times;12 &mdash; how the facts are faring</h1>
+<div id="grid"></div>
+<div id="legend">
+  <span><span class="sw" style="background:#35c795"></span>clean answers</span>
+  <span><span class="sw" style="background:#e0a53a"></span>flawed touches</span>
+  <span><span class="sw" style="background:#1a2126"></span>no evidence yet</span>
+</div>
+<div id="method">
+  <p><b>What you're looking at.</b> Each cell is one fact &mdash;
+  the row's table times the column's place, so the ×7 row's 4th cell
+  is 28 as a &times;7 fact. It is deliberately <b>not</b> the same
+  cell as the ×4 row's 7th: to the learner 4×7 and 7×4 may be
+  different facts, and the data is left free to show whether they are.</p>
+  <p><b>What the colours mean.</b> Each cell splits along its diagonal
+  by the record: <b>green for clean answers</b> (the fact landed first
+  time), <b>amber for flawed touches</b> &mdash; a second-chance
+  answer, a refusal, or a hint. A wholly green cell has never slipped;
+  a sliver of amber keeps the one slip honest.</p>
+  <p><b>How much we know.</b> Only the newest ten touches per cell
+  count. While a cell has fewer than six touches its tally shows in
+  the corner &mdash; <b>the number means "still counting, not yet
+  trusted"</b>; it disappears once the reading is firm. Every fact is
+  treated the same at the start, and being treated the same again is
+  what mastery looks like.</p>
+</div>
+<script src="evidence.js?v=4"></script>
+<script>
+/* ?paste renders a pasted diary (grid-tonight-data.js) instead of the
+   live one — a snapshot mode, and the file's own test rig */
+const qs = new URLSearchParams(location.search);
+function render(data) {
+  const cells = (window.UW && UW.cells) ? UW.cells(data) : {};
+  const grid = document.getElementById('grid');
+  const N = 12, ROWS = 11;                 // tables ×2..×12
+  const size = Math.min(52, Math.floor(
+    (Math.min(innerWidth, innerHeight * 0.72) - 60) / N));
+  grid.style.gridTemplateColumns =
+    'repeat(' + (N + 1) + ', ' + size + 'px)';
+  grid.style.gridAutoRows = size + 'px';
+  const mk = (cls, text) => {
+    const d = document.createElement('div');
+    d.className = cls; if (text !== undefined) d.textContent = text;
+    grid.appendChild(d); return d;
+  };
+  mk('hd', '');
+  for (let m = 1; m <= N; m++) mk('hd', m);
+  for (let t = 2; t <= 12; t++) {
+    mk('hd', '×' + t);
+    for (let m = 1; m <= N; m++) {
+      const k = t + ':' + m, rec = cells[k];
+      const el = mk('cell');
+      const v = document.createElement('span');
+      v.className = 'v'; v.textContent = t * m;
+      el.appendChild(v);
+      if (!rec || !rec.n) { el.classList.add('empty'); continue; }
+      const p = rec.c / rec.n * 100;
+      el.style.background =
+        'linear-gradient(135deg,#35c795 0 ' + p + '%,#e0a53a ' +
+        p + '% 100%)';
+      if (rec.n < 6) {                      // still counting
+        const n = document.createElement('span');
+        n.className = 'n'; n.textContent = rec.n;
+        el.appendChild(n);
+      }
+    }
+  }
+}
+if (qs.has('paste')) {
+  const s = document.createElement('script');
+  s.src = 'grid-tonight-data.js';
+  s.onload = () => render(typeof DIARY !== 'undefined' ? DIARY : null);
+  document.head.appendChild(s);
+} else render();
+</script>
+</body>
+</html>

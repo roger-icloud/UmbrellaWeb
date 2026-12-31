@@ -135,3 +135,28 @@ round — level with the other games.
   the ladder section now records that it no longer exists.
 - Verified headless: look phase, waggle sway, home by ~2.6s, rail
   back to "tap a snake"; boot emerge unaffected.
+
+## The two registers — vocabulary and first build (Roger, same morning)
+
+Roger's frame, settled: **level** (or position) = progression, counted
+in *rounds* (finished lines) spread across games — breadth is the
+point, a tilt specialist can't climb on tilt alone. **The weight
+table** = per-cell exercise need from the per-fact lines — the
+adaptive arm. Shape (how asked — gap-runs, swaps, mid-table starts)
+is the third dial, orthogonal to which-facts.
+
+Built: `UW.weights()` in evidence.js — the shared derived reader.
+Per value, last-10 window: answered+first:true clean; first:false,
+refused, helped flawed; weight 1 → 1+W_SPAN(2) with a 6-touch
+confidence ramp (little evidence, little say). Untouched = 1.
+Verified on tonight's real diary in node: 32/36 heaviest (the two
+puzzle refusals), 132 counted (off-square), all else ~1.
+
+First consumer: puzzle's pose partition now draws seats weighted —
+a weak seat may rejoin a later pose while a strong one rests
+(REUSE_W 0.4 damping keeps coverage mostly intact). No diary → all
+weights 1 → near the old disjoint shuffle.
+
+Landmarks noted for the map: the whole construct is diary → derived
+views → three dials (offer/weight/shape) → play; only the diary is
+stored. Level machinery (the offer dial) is the big unsettled piece.

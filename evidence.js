@@ -81,6 +81,39 @@
     return e;
   }
 
+  /* ---------- derived view: practice weights (2026-12-31) ----------
+     UW.weights() — a reader, not a record: per value (2..144), how
+     much extra exercise a fact deserves, recomputed from the diary
+     on every call. The 12×12 map is this same census made visible.
+     Scoring (the DATA-MAP convention): an answered line is a clean
+     touch when first:true, flawed when first:false; refused and
+     helped lines count against the value handled (n). Weight is 1
+     with no evidence and rises toward 1+W_SPAN as a well-evidenced
+     cell stays flawed — little evidence, little say. */
+  const W_WIN = 10;        // per-cell window of newest touches
+  const W_FULL = 6;        // touches before the reading is full weight
+  const W_SPAN = 2;        // a fully-evidenced weak cell draws ×3
+  function weights() {
+    const cells = {};      // value -> [1 clean | 0 flawed, ...]
+    for (const e of load()) {
+      const v = e.n;
+      if (typeof v !== 'number' || v < 1 || v > 144) continue;
+      if (e.v === 'answered')
+        (cells[v] || (cells[v] = [])).push(e.first === false ? 0 : 1);
+      else if (e.v === 'refused' || e.v === 'helped')
+        (cells[v] || (cells[v] = [])).push(0);
+    }
+    const w = {};
+    for (const v of Object.keys(cells)) {
+      const t = cells[v].slice(-W_WIN);
+      const acc = t.reduce((a, b) => a + b, 0) / t.length;
+      const conf = Math.min(1, t.length / W_FULL);
+      w[v] = 1 + W_SPAN * (1 - acc) * conf;
+    }
+    return w;
+  }
+
   window.UW = window.UW || {};
   UW.note = note;
+  UW.weights = weights;
 })();

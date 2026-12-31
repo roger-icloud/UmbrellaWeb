@@ -262,7 +262,7 @@
   <script src="anim.js?v=40"></script>
   <script src="rail.js?v=2"></script>
   <script src="progress.js"></script>
-  <script src="evidence.js?v=2"></script>
+  <script src="evidence.js?v=3"></script>
   <script src="settings.js?v=1"></script>
 
   <script>
@@ -294,6 +294,8 @@
                                 // change happens inside it
     const REPOSE_TIGHT = 0.75;  // how far the body balls up mid-spin
                                 // (0 = stays stretched, 1 = a knot)
+    const REUSE_W = 0.4;        // a seat already blanked this round
+                                // draws at this fraction of its weight
     const FLOURISH_SECS = 0.6;  // the pop: grows past full size, settles
     const RING_SECS = 0.9;      // the ring of light spreading from it
     const READY_EVERY = 0;      // no ambient rings — the larger circle is
@@ -754,14 +756,34 @@
         if (fixedBlanks !== undefined) {
           blanks = pickBlanks(fixedBlanks);   // the demo's deal
         } else {
-          /* the twelve numbered seats split into three sets of four —
-             every seat is blank exactly once across the round, so the
-             x1 foothold takes its turn too (Roger 2026-12-31) */
-          const pool = [];
-          for (let i = 1; i < N; i++) pool.push(i);
-          pool.sort(() => Math.random() - 0.5);
-          poseGroups = [pool.slice(0, 4), pool.slice(4, 8),
-            pool.slice(8, 12)];
+          /* the twelve numbered seats dealt into three sets of four,
+             weighted by the diary's practice weights: a weak seat may
+             rejoin a later pose while a strong one rests — exact-once
+             coverage bends toward the blind spots (Roger 2026-12-31).
+             Used seats draw at REUSE_W of their weight, so coverage
+             still mostly holds; no diary → all weights 1 → the deal
+             is nearly the old disjoint shuffle */
+          const wtab = (window.UW && UW.weights) ? UW.weights() : {};
+          const wOf = i => wtab[i * table] || 1;
+          const used = new Set();
+          poseGroups = [];
+          for (let p = 0; p < POSES_PER_ROUND; p++) {
+            const g = [], cand = [];
+            for (let i = 1; i < N; i++) cand.push(i);
+            while (g.length < 4 && cand.length) {
+              let tot = 0;
+              for (const i of cand)
+                tot += wOf(i) * (used.has(i) ? REUSE_W : 1);
+              let r = Math.random() * tot, pick = cand[cand.length - 1];
+              for (const i of cand) {
+                r -= wOf(i) * (used.has(i) ? REUSE_W : 1);
+                if (r <= 0) { pick = i; break; }
+              }
+              cand.splice(cand.indexOf(pick), 1);
+              g.push(pick); used.add(pick);
+            }
+            poseGroups.push(g);
+          }
           blanks = poseGroups[0].slice();
         }
         blanksTotal += blanks.length;

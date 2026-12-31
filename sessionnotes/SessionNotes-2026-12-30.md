@@ -160,3 +160,19 @@ weights 1 → near the old disjoint shuffle.
 Landmarks noted for the map: the whole construct is diary → derived
 views → three dials (offer/weight/shape) → play; only the diary is
 stored. Level machinery (the offer dial) is the big unsettled piece.
+
+## Cells, not values — commutation stays distinct (Roger's call)
+
+Weights now key by (table, multiplicand) — 't:m' — the 12×12's own
+census. Twins are separate facts until the data says otherwise:
+verified, 8:4 reads 1 while 4:8 reads 1.5 (the refusal). Off-cell
+touches (a value divisible by no offered table) are off-map.
+
+Roger's thresholds, his words: adaptive when a cell passes ~5-6
+touches (halfway between no data and the 10 kept); always-wrong
+served more, always-right less, scaled by how securely known —
+which is exactly the built formula (W_FULL=6 ramp, W_SPAN=2 peak).
+
+Style note recorded in global AGENTS.md — "You present conclusions
+cut and dried, I work towards them as my understanding develops":
+reason aloud in design talks; let Roger arrive alongside.

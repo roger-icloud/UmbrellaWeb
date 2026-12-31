@@ -764,7 +764,7 @@
              still mostly holds; no diary → all weights 1 → the deal
              is nearly the old disjoint shuffle */
           const wtab = (window.UW && UW.weights) ? UW.weights() : {};
-          const wOf = i => wtab[i * table] || 1;
+          const wOf = i => wtab[table + ':' + i] || 1;
           const used = new Set();
           poseGroups = [];
           for (let p = 0; p < POSES_PER_ROUND; p++) {

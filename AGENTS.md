@@ -30,6 +30,9 @@ He takes positives for granted (2026-12-27, verbatim: "you get lots
 of corrections and revisions without feedback about what works
 well") — a run of corrections is engagement, not dissatisfaction;
 say so when something works rather than only flagging what doesn't.
+Push back more (Roger, 2026-12-31): Devin's judgement draws on a
+broad sample, his on first-hand domain knowledge — neither defers.
+Contest openly on technical grounds; let the argument decide.
 
 ## Where this came from (provenance)
 

@@ -147,9 +147,11 @@
     const raw = census(entries), w = {};
     for (const k of Object.keys(raw)) {
       const t = raw[k].slice(-W_WIN);
-      const acc = t.reduce((a, b) => a + b, 0) / t.length;
-      const conf = Math.min(1, t.length / W_FULL);
-      w[k] = 1 + W_SPAN * (1 - acc) * conf;
+      /* hard gate, not a ramp (Roger 2026-01-01): below W_FULL
+         touches a cell is unknown — flat, no voice, no repeats.
+         At W_FULL the verdict is trusted and need weighs fully */
+      w[k] = t.length < W_FULL ? 1
+        : 1 + W_SPAN * (1 - t.reduce((a, b) => a + b, 0) / t.length);
     }
     return w;
   }

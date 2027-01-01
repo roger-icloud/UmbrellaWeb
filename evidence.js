@@ -96,8 +96,14 @@
      Weight is 1 with no evidence and rises toward 1+W_SPAN as a
      well-evidenced cell stays flawed — little evidence, little say. */
   const W_WIN = 10;        // per-cell window of newest touches
-  const W_FULL = 6;        // touches before the reading is full weight
+  const W_FULL = 6;        // the gate: touches before a verdict is heard
   const W_SPAN = 2;        // a fully-evidenced weak cell draws ×3
+  const TRUST_SPAN = 1;    // touches over which the trusted voice
+                         // fades in after the gate: 1 = arrives whole
+                         // (the loud step, for development); raise it
+                         // toward W_WIN-W_FULL+1 for the quiet ramp
+                         // once the principles are proved (Roger,
+                         // option D, 2026-01-01)
   /* the shared census: every diary line lands on a cell or off the
      map — the one place the scoring convention lives */
   function census(entries) {
@@ -149,9 +155,12 @@
       const t = raw[k].slice(-W_WIN);
       /* hard gate, not a ramp (Roger 2026-01-01): below W_FULL
          touches a cell is unknown — flat, no voice, no repeats.
-         At W_FULL the verdict is trusted and need weighs fully */
-      w[k] = t.length < W_FULL ? 1
-        : 1 + W_SPAN * (1 - t.reduce((a, b) => a + b, 0) / t.length);
+         At W_FULL the verdict is heard; TRUST_SPAN decides whether
+         its voice arrives whole or fades in over the window's tail */
+      if (t.length < W_FULL) { w[k] = 1; continue; }
+      const acc = t.reduce((a, b) => a + b, 0) / t.length;
+      const trust = Math.min(1, (t.length - W_FULL + 1) / TRUST_SPAN);
+      w[k] = 1 + W_SPAN * (1 - acc) * trust;
     }
     return w;
   }

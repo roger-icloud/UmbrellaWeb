@@ -93,31 +93,68 @@ still make poor weave partners — the deal tells that story itself.
 
 ## Mistake filing — what a refusal names
 
-### 2026-01-01 — three games, three answers (one open)
+### 2026-01-01 — the whole family surveyed
 
-The games' validity models differ, and so must the meaning of a
-refusal:
+Roger's direction: refusals should conform to a common grammar — no
+game may tell a different story with the same word. Survey of what a
+wrong act writes today:
 
-- **Puzzle** (posed, seat-known): a refused drop stains the piece's
-  own cell — determinate, single stain.
-- **Twist** (sequential, three paths): a wrong tap stains *every*
-  still-waiting next cell (up to three) — intent is unknowable, so
-  all candidates take the mark. Widest interpretation; sits in
-  tension with the single-stain lean — flagged for review.
-- **Honeycomb** (any-order): a refused tap on a value divisible by no
-  active table stains **nothing** — unfiled, same disease twist had
-  before `56e4211`, but structural: with any order legal, there is no
-  unique "the cell you meant". Divisible taps stain `t : n/t`, which
-  may be a slot outside the dealt run (tapping 44 on a ×4/10-member
-  phone board stains cell 4:11 — a fact never offered).
+| Game | Validity model | Refused line carries | Census stains |
+|---|---|---|---|
+| Puzzle | piece → its seat | `t, n, wants` | piece's cell (determinate) |
+| Twist | next member, any of 3 paths | `wantCells` = all waiting | **all** waiting cells (≤3) |
+| Skier | gate's product | `t, n, tried, slot` | gate's cell (determinate) |
+| Honeycomb | any unfound member | `n, t:[active]` | only if `n%t==0`, else **none** |
+| Patterns | any unlit multiple | `n, t` | only if `n%t==0`, else **none** |
+| Tilt-ball | ball → a fitting hole | `n:ball, tried:hole` | **none** — no `t` at all |
+| Tilt-snake | collect in order | — | no refusal mechanic exists (wrong balls inert scenery — attendance, not discrimination) |
 
-**Open design question:** how should an any-order refusal name its
-target? Candidate: near-miss attribution — the planted distractors
-(`NEAR_P`) sit beside real members, so a refused tap within a small
-value-delta of an unfound member means "reached for that member,
-grabbed its neighbour" — file amber there; a tap matching nothing
-files nothing (recognition failure without a named fact). See the
-chat this day for the option space before implementing.
+**Two mistake classes emerge:**
+
+- **Class 1 — wrong answer to a known question.** The seat/gate/path
+  names the fact under test; refusal = "didn't produce it" → stain
+  that cell. Puzzle, twist, skier. Determinate.
+- **Class 2 — false membership claim.** The child asserts v belongs
+  where it doesn't; the intended fact is unknowable. Honeycomb
+  distractors, patterns non-multiples, tilt-ball wrong holes. Today
+  these file nothing (or a stray `n%t` cell like 4:11, possibly never
+  offered). Sub-cases: *2a boundary* (44 is a true ×4 multiple, just
+  outside the dealt run — right fact, wrong scope); *2b recognition*
+  (v belongs to nothing — near-miss distractors were planted to
+  catch exactly this); *2c re-tap* (already found — noise, no stain).
+
+**The response taxonomy lives in `mistakes.html`** — Roger's
+one-line-each list grown into a sortable working table (title /
+description / detection / resolution, ordered by importance to the
+picture's truth). Governing principle agreed 2026-01-01: the diary
+logs observables; the census reads patterns into verdicts — a line
+never guesses intent.
+
+**Candidate grammar:** the refused line always carries the *pair* —
+tried value and wanted fact(s) — the pair is the evidence (puzzle's
+existing principle). Class 1 stains the wanted cell. Class 2 stains
+only when a plausible intended fact exists — near-miss attribution:
+file amber on the unfound member nearest the tried value within a
+small delta ("reached for 24, grabbed 25"); otherwise the line stands
+as an unnamed recognition failure — recorded, unfilled. Twist's
+≤3-stain breadth sits in tension with the single-stain lean — under
+review together.
+
+### Forward note — multi-snake, uncoloured-spawn puzzle (mulling, not built)
+
+Roger's seed: more snakes, spawns uncoloured so the child must decide
+**which** snake as well as **where** (duo-snakes lesson), longer
+blank runs, longer snakes. Grammar implications to hold:
+
+- Uncoloured spawn makes membership the first question — a right-
+  value/wrong-snake drop is Class 2 *inside* a Class-1 game. Note
+  14 belongs to both ×2:7 and ×7:2 — grid facts can share the value;
+  the *seat* still names the wanted fact, so staining stays
+  determinate if the rule is "the wanted cell takes the amber, the
+  tried pair explains the confusion direction".
+- Longer snakes (slots > 12) exceed the 12×12 grid — cells outside
+  the map need either a wider grid or an accepted no-file, decided
+  when the variant is designed.
 
 Also unresolved from 2025-12-31's sleep: **single-stain** — one fumble
 currently files twice (the refused line + the `first:false` answer).

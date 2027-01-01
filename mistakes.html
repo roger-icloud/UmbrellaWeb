@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinds of response — mistake grammar</title>
+<style>
+  body { margin: 0; background: #f6f2ea; color: #2c3440;
+         font: 16px/1.5 -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 60rem; margin: 0 auto; padding: 2rem 1.2rem 4rem; }
+  h1 { font-size: 1.5rem; margin: 0 0 .3rem; }
+  .sub { color: #6d7a85; margin: 0 0 1.6rem; }
+  table { border-collapse: collapse; width: 100%; }
+  th, td { text-align: left; vertical-align: top; padding: .55rem .7rem;
+           border-bottom: 1px solid #ddd5c4; }
+  th { color: #8a6d1f; font-weight: 600; font-size: .85rem;
+       letter-spacing: .04em; border-bottom: 2px solid #e0a53a; }
+  td.num { color: #b0a48a; width: 1.6rem; }
+  td.ti { font-weight: 600; white-space: nowrap; }
+  tr:hover td { background: #fbf8f1; }
+  .note { margin-top: 1.4rem; color: #6d7a85; font-size: .92rem; }
+</style>
+</head>
+<body>
+<main>
+<h1>Kinds of response — the mistake grammar</h1>
+<p class="sub">A working table (Roger &amp; Devin, 2026-01-01). The diary
+logs <em>observables</em> — what was tried, what was wanted, how fast,
+where the act landed. The census reads patterns into <em>verdicts</em> —
+a line never guesses at intent. Ordered by importance to the picture's
+truth; the order is an argument, not a decree.</p>
+<table>
+<tr><th></th><th>Title</th><th>Description</th><th>Detection</th><th>Resolution</th></tr>
+
+<tr><td class="num">1</td><td class="ti">Right answer</td>
+<td>The baseline record — answered, first time or after a refusal.
+Taken at face value.</td>
+<td>The <code>answered</code> line: first/clean flag, ms.</td>
+<td>Files green. A green inside a suspect session inherits the
+suspicion — quarantine is per-session, not per-line.</td></tr>
+
+<tr><td class="num">2</td><td class="ti">Don't know</td>
+<td>The fact isn't yet in the learner's field — the one the whole
+system exists to work with.</td>
+<td>Never a single line: persistent amber on a cell across rounds and
+games — the census's settled verdict.</td>
+<td>Earned weight in the draw (repeats), amber on the map. The target
+the raffle stretches toward.</td></tr>
+
+<tr><td class="num">3</td><td class="ti">Systematic wrong</td>
+<td>Nested inside don't-know: the learner knows <em>something</em> and
+mis-files it — digit swap (54 for 45), off-by-one (48 for 6&times;9),
+wrong table, twin confusion.</td>
+<td>The tried/wanted pair repeating the same transform — read the
+<em>shape</em> of misses, not their count.</td>
+<td>The pair is the lesson: contrast the two facts deliberately rather
+than blanket repetition.</td></tr>
+
+<tr><td class="num">4</td><td class="ti">Someone else playing</td>
+<td>A different pair of hands on the same identity — sibling, parent,
+friend.</td>
+<td>Session-level regime shift: fluency, timing distribution and
+tables played all jump at once. The person can't be named; "doesn't
+fit this learner's record" can.</td>
+<td>No in-app notification, no penalty. The session is marked suspect
+and excluded from the learner's picture; the adult is told plainly:
+<em>"There seems to be more than one individual using this identity —
+it is not possible to get a single coherent picture of the user's
+needs."</em> Consequences, not accusations.</td></tr>
+
+<tr><td class="num">5</td><td class="ti">Lucky right</td>
+<td>A guess that lands — green filed on a fact that wasn't known.</td>
+<td>Only contextual: green preceded by refusal clusters, or landing
+amid scatter-tap noise. A lone lucky hit is nearly invisible —
+member-density odds make it common enough to matter.</td>
+<td>Mostly self-correcting: one lucky green inside the newest-ten
+window can't outvote a genuinely weak cell. A noise floor to
+remember, not a per-event chase.</td></tr>
+
+<tr><td class="num">6</td><td class="ti">Right answer, wrong hands</td>
+<td>Knew it — the gesture missed. Drag released early, drop an inch
+off the seat, tap on a seam. (The chess-app wound.)</td>
+<td>Aim vs landing: the drag's <em>path</em> named the right seat
+before the release point failed. Needs position kept through the
+gesture — most games don't log it yet.</td>
+<td>Where detectable, file as a motor slip — "aimed right, landed
+wrong" is not "aimed wrong".</td></tr>
+
+<tr><td class="num">7</td><td class="ti">Poor motor skills</td>
+<td>The persistent version of wrong-hands: imprecision as a trait,
+not an event — young hands, small targets, device edges.</td>
+<td>Imprecision spread across a whole session rather than clustered
+at tired moments.</td>
+<td>Adult-facing accessibility note possible. Dropzones may need to
+forgive more — held in tension with the need for honest evidence
+(puzzle's generous dropzone already papers some of this over).</td></tr>
+
+<tr><td class="num">8</td><td class="ti">Probing</td>
+<td>Tapping the cells adjacent to a spot in turn, hunting the right
+one — structured exploration (Roger's term: adjacent sweeps, e.g.
+walking the cells around a twist position).</td>
+<td>Spatially sequential refusals — the tries walk the board, a
+cluster around one seat or region.</td>
+<td>Benign: searching, not whole-field ignorance. Stains only the
+hunted cell, if anything — the sweep is how a stuck child works.</td></tr>
+
+<tr><td class="num">9</td><td class="ti">Guessing</td>
+<td>The disparate version of probing — scattered tries with no spatial
+or numeric thread between them.</td>
+<td>Refusals spread across unrelated cells, short inter-tap gaps, no
+pattern in the tried values.</td>
+<td>A mild stain on the wanted cell; a guessing <em>bout</em> (rate
+spike) may mark the whole stretch rather than each tap.</td></tr>
+
+<tr><td class="num">10</td><td class="ti">Testing the toy</td>
+<td>Re-tapping exactly what just refused, to watch it shake again —
+curiosity about the boundary, not forgetting.</td>
+<td>Same-target re-refusal immediately after the first — the memory
+is seconds old, so it can't be a lost fact.</td>
+<td>File nothing. Delight is not weakness; the shake is doing its job.</td></tr>
+
+<tr><td class="num">11</td><td class="ti">Distracted</td>
+<td>A one-off lapse — knew it, attention wandered.</td>
+<td>A long pause before a wrong act (distributions differ from pauses
+before right answers); mid-round abandonment; the app going to
+background is directly recordable.</td>
+<td>Mark the line as doubtful context, not a fact verdict — readable
+only as a pattern, never per-tap. Deeper knowledge of the individual
+makes it stand out.</td></tr>
+
+<tr><td class="num">12</td><td class="ti">Boundary refusal</td>
+<td>Right mathematics, wrong scope: tapping 44 during a &times;4
+ten-member run — a true multiple the deal declined.</td>
+<td>The tried value <em>is</em> a member of an active table, just
+outside the dealt range.</td>
+<td>Never stains — arguably a correct read the game refused. Its own
+line kind so the run's limits teach without punishing.</td></tr>
+
+<tr><td class="num">13</td><td class="ti">Fatigue</td>
+<td>Session drift — accuracy and speed decaying together as the round
+goes on.</td>
+<td>Per-session trend: clean early, ragged late. A shape over many
+lines, never one.</td>
+<td>Mark the session's tail rather than each cell — also a natural
+"enough for today" signal for the offer dial later.</td></tr>
+
+<tr><td class="num">14</td><td class="ti">Random / destructive</td>
+<td>Banging the screen — not engaging at all.</td>
+<td>Taps on empty ground (a player taps cells; a banger taps
+anywhere), hammering one target, acts during animations, refusal-rate
+spike.</td>
+<td>The strongest case for a session-level "not evidence" flag —
+these lines should never reach the cells.</td></tr>
+
+</table>
+<p class="note">Status: vocabulary under construction — nothing here is
+implemented. Detection column assumes future observables (gesture paths,
+tap positions, background events) that today's refused lines mostly
+don't carry yet.</p>
+</main>
+</body>
+</html>

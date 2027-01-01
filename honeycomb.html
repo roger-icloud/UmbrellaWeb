@@ -127,9 +127,9 @@
 
        ?tables=4,6    one word per table, 1–3 (chips toggle the same)
        ?t=5           shorthand for tables=5
-       ?members=N     word length — first N multiples (10 default)
+       ?members=N     word length — first N multiples (10; roomy 12)
        ?side=N        hexagon side in cells (6 → 91 cells, 11-long
-                      diameters; 7 → 169 cells, 13-long)
+                      diameters; 7 → 169 cells, 13-long; roomy 8)
        ?ordered=0     scramble members within each run
        ?near=0..1     fraction of distractors that are near-misses
        ?seed=N        deterministic deal
@@ -152,13 +152,18 @@
 
     /* ---------- tunables ---------- */
     let   SIDE = 7;                    // side 6 starves crossing arms
-    let   MEMBERS = 10;                // first ten multiples
+    let   MEMBERS = 10;                // first ten multiples (phone)
+    const ROOMY_MIN = 700;             // min(W,H) px that earns the big
+    // comb — iPad Air portrait is ~820, an iPhone 8 is 375
+    const BIG_SIDE = 8;                // roomy comb — slots for the
+    // twelve-member weave; phones keep side 7 (Roger 2026-01-01: let
+    // the small screen's limit be visible, not everyone's cap)
+    const BIG_MEMBERS = 12;            // roomy runs feed cells 11-12
     let   ORDERED = true;              // the word reads along the line
     let   NEAR_P = 0.25;               // near-miss distractor fraction
     const MAX_TABLES = 3;              // chip multi-select cap
-    const T_MAX = 10;                  // chips offered — ×11/×12 wait
-    // for the friendless question (every pair in 2..10 shares a
-    // multiple in range, so crossings always exist)
+    // the rail offers all eleven tables; ×11 weaves thin (one shared
+    // cell with ×7..×10) — the deal tells that story itself
     let   CROSS_P = 0.7;               // Roger: bias toward crossovers
     const FLASH_S = 0.38;              // refusal amber
     const BEAT_S = 0.09;               // completion stagger per member
@@ -364,6 +369,20 @@
           }
     }
 
+    /* roomy screens earn a bigger comb (Roger, 2026-01-01): a phone
+       keeps the proven side-7 ×10 weave; room buys side 8 and
+       twelve-member runs so honeycomb feeds cells 11-12 too.
+       Applied at deal time — geom() reads SIDE live, so a dealt
+       board keeps the comb it was woven on. ?side/?members win. */
+    function fitCombToRoom() {
+      const vv = window.visualViewport;
+      const roomy = Math.min(vv ? vv.width : innerWidth,
+                             vv ? vv.height : innerHeight) >= ROOMY_MIN;
+      if (!qs.has('side'))    SIDE    = roomy ? BIG_SIDE : 7;
+      if (!qs.has('members')) MEMBERS = roomy ? BIG_MEMBERS : 10;
+      if (MEMBERS > 2 * SIDE - 1) MEMBERS = 2 * SIDE - 1;
+    }
+
     /* ---------- the deal ---------- */
     let runs = [], tables = [], state = 'idle', beatT0 = 0;
     let roundMisses = 0, lastFindT = 0;  // the round's evidence
@@ -548,6 +567,7 @@
 
     function deal(ts) {
       resumeFlip();   // a fresh deal sends a held tumble home first
+      fitCombToRoom();// comb size follows the room it has
       tables = ts;
       rng = mulberry32(seed = (seed + 0x9e3779b9) >>> 0);
       /* keep the deal's promise or reroll it: every word a line,
@@ -1110,12 +1130,13 @@
 
     /* ---------- go ---------- */
     const wanted = (qs.get('tables') || qs.get('t') || '')
-      .split(',').map(Number).filter(t => t >= 2 && t <= T_MAX)
+      .split(',').map(Number).filter(t => t >= 2 && t <= 12)
       .slice(0, MAX_TABLES);
     /* Roger 2026-11-18: open uncommitted — lit chips over an empty
        board; the first tap deals. ?tables= still jumps straight in. */
     if (wanted.length) deal(wanted);
-    else buildComb();   /* an empty grid waits under the rail —
+    else { fitCombToRoom(); buildComb(); }
+                        /* an empty grid waits under the rail —
                            sockets before numbers (Roger, 2026-11-24) */
     UW.boot('search');
     resize();

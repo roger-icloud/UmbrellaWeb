@@ -61,3 +61,26 @@ Suggested shortcomings, chosen to exercise the machinery:
 5. Same weak facts across games — weights are cross-game; a ×7
    fumbled in honeycomb should weigh on puzzle's deals.
 Fluent elsewhere — the green sea is the control group.
+
+## Coda — overnight into 1 Jan (Roger testing on the iPad)
+
+- **Two deal defects found by the 12x12 map, both fixed and pushed:**
+  flat-raffle repeats could skip cells with no weak cell to justify
+  them (3917192 — repeats must be EARNED: weight > 1 to re-draw);
+  then a cleared-diary test showed even 2 flawed touches earned
+  repeats — the "gate" was a ramp in code, now a true hard gate at
+  W_FULL=6 (e8fa877). **Roger flags for later discussion: the gate
+  may have been coded ahead of the design settling — revisit.**
+- **Twist refused was unfilable** — wants held values not cells;
+  gained wantCells ('t:m') so the census can amber the wanted fact
+  (56e4211). Old lines stay unfiled.
+- **Roger's seat-10 hunt resolved:** honest data — pre-fix noise
+  plus earned repeats resting flat cells. The map was right twice.
+- **Single-stain agreed in principle (unimplemented):** refused +
+  first:false currently files two flawed touches for one mistake.
+- **100-ticket scheme re-examined by Roger:** lone blind spot gets
+  89% of draws — donate-version monopoly. Code already grades, not
+  donates (raw weights, max ~21% prominence). Prominence ceiling =
+  W_SPAN, a named dial for later.
+- **lottery.md written** (local, uncommitted) — the verbatim raffle
+  discussion for Roger to revisit.

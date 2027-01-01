@@ -112,8 +112,10 @@ poses its questions differently:
 - **tables-twist** — asked: deal (`t` = array of 1–3 tables). answered:
   path cell claimed, one line per table served (a crossover writes two
   lines, same tap — `slot` = that table's ordinal). refused: decoy/
-  out-of-order/twin tap (`wants` = each unfinished table's next value).
-  finished: per-table `misses` array + `clear`.
+  out-of-order/twin tap (`wants` = each unfinished table's next value;
+  `wantCells` = the same as `t:m` cell keys, so the amber can be filed
+  even when the tried value belongs to no offered table).
+  finished: `misses` `ms`.
 - **honeycomb** — asked: deal (`t` = array). answered: member found
   (per table served, `slot` = multiplicand). refused: non-member tap
   (`t` = dealt tables — the pair is the value against the offer).

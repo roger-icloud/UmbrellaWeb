@@ -111,6 +111,16 @@
         mark(e.t, typeof e.slot === 'number' ? e.slot : e.n / e.t,
              e.first === false ? 0 : 1);
       else if (e.v === 'refused' || e.v === 'helped') {
+        /* twist names the wanted cells directly ('t:m' keys): the
+           tried value may belong to no offered table, so the amber
+           lands on the fact the seat was waiting for */
+        if (Array.isArray(e.wantCells)) {
+          for (const k of e.wantCells) {
+            const p = String(k).split(':');
+            mark(+p[0], +p[1], 0);
+          }
+          continue;
+        }
         const ts = Array.isArray(e.t) ? e.t : [e.t];
         for (const t of ts)
           if (typeof t === 'number' && typeof e.n === 'number' &&

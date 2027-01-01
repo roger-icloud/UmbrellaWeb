@@ -34,6 +34,25 @@ Push back more (Roger, 2026-12-31): Devin's judgement draws on a
 broad sample, his on first-hand domain knowledge — neither defers.
 Contest openly on technical grounds; let the argument decide.
 
+Working protocol (Roger, 2026-01-01):
+- **Territory first for known-shape problems.** When the problem
+  has an established solution-space, lay out the map before any
+  deriving or code: the two-or-three canonical approaches, what
+  each assumes, what each costs — in plain language. Roger then
+  selects/challenges/adapts; his derivations become evaluation,
+  not invention. Do NOT port a standard solution whole — its
+  hidden assumptions arrive wearing confidence.
+- **Name conventions when writing them.** Any scoring/filed
+  convention (what counts as a touch, what counts as flawed)
+  gets stated in the same message that introduces it — the
+  "double-counting" class of defect hides inside unstated
+  conventions.
+- **No bare identifiers, ever.** Every function/const name gets
+  a plain-English tag on every use, every session — the chat
+  window is Roger's whole workplace and identifiers were written
+  by agents, for agents. `REUSE_W` = "how freely a dealt seat may
+  re-draw", not a name he carries.
+
 ## Where this came from (provenance)
 
 Roger's route here, in about three months (as of 2026-11): VB-era

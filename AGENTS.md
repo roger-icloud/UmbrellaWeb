@@ -965,6 +965,9 @@ then polish/paint what exists.
 - **DESIGN.md is the reasoning ledger (Roger 2026-01-01)**: when a
   decision lands or turns, append a dated entry under its topic —
   annotate, don't rewrite. Architecture + why, plain English.
+- **README.md is the file map (Roger 2026-01-01)**: one line per
+  file — what it holds, why you'd open it. Every new file earns a
+  line when added; the file is right if line and content disagree.
 - **NAVSTAMP is the version** (`nav.js`, MM-DD since 2026-01-01):
   bump on every push, and on its own as a cache probe — a stale
   corner date on a fresh deploy means the cache is lagging. Every

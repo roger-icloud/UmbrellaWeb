@@ -1,85 +1,77 @@
-# NumberFun — standalone web activities
+# Any Number of Times
 
-Static site, no build step. Live at
-**https://roger-icloud.github.io/UmbrellaWeb/** (GitHub Pages, auto-rebuilds
-~1 min after each push to `main`).
+A family of small exploratory activities about number. Static site —
+no build — served at **https://anynumberoftimes.com** (GitHub Pages,
+deploys from `main`).
 
-## Pages
+**This file is the map.** One line per file or folder — what it holds
+and why you'd open it. Detail lives inside the files themselves; if a
+line here and a file disagree, the file is right — fix the line.
+Every new file earns a line when it's added (Roger, 2026-01-01: a
+core file that survives content edits is the documentation that
+stays current).
 
-- `index.html` — landing/intro page. Roger's introduction sits between
-  clearly-marked HTML comments; edit the text in any editor and push.
-- `tilt-snake.html` — Tilt Snake. Tilt- or touch-steered snake collects
-  the twelve multiples of a chosen table **in order**; each becomes a
-  numbered tail segment. Wrong-order contact = amber refusal flash, no
-  penalty. Extras: tap the next numeral to autopilot toward it; idle-time
-  hint system (stronger target pulse, then a pointing arrow — all tunable).
-- `patterns.html` — Patterns. The hundred square: tap the twelve
-  multiples of a table (t…12t, any order) and watch its pattern emerge.
-  The board fills the screen at native cell size (no virtual
-  resolution — discrete space keeps its structure) and taps resolve to
-  the nearest cell centre, so below-44pt cells stay tappable.
-  `DEBUG_GRID` overlay shows the resolution boundaries.
-- `honeycomb.html` — Honeycomb Search. A hex-packed field of circles
-  (silhouette adapts to screen aspect, ~130 cells); each selected
-  table's twelve multiples hide as a connected path — the next answer
-  is always a hex-neighbour of the last find. Pick **two** tables and
-  their paths share one cell (a common multiple claimed from both
-  sides, filling split-colour); other shared multiples can appear as
-  twin cells — right number, wrong path, refusal. Ordered taps; idle
-  hints pulse next cells. Ported from SearchHexagonView's grammar.
-- `tilt-ball.html` — the original bare tilt probe (three steering modes,
-  HUD diagnostics). Development tool, not a game.
-- `feedback.html` — adult-facing feedback form → email via formsubmit.co
-  to roger.k.eve@outlook.com (`FEEDBACK_EMAIL` constant in the page).
-- `nav.js` — shared menu (top-right snake icon). Edit `ITEMS` there and
-  every page updates together. Includes a fullscreen toggle (works on
-  Android/iPad; silently no-ops where iOS refuses element fullscreen).
-  Old filenames (`snake.html`, `search.html`, `ball.html`) are redirect
-  stubs so shared links keep working.
+## Activities
 
-## Install as an app (PWA)
+- `index.html` — landing + activity tiles
+- `snake-puzzle.html` — assemble a table on a posed snake; drag values home
+- `tables-twist.html` — connected paths of multiples in a hex comb, 1–3 tables
+- `honeycomb.html` — word-search runs of a table's multiples on a hex board
+- `tilt-snake.html` — tilt/drag snake collects a table in order
+- `tilt-ball.html` — bar-billiards factors game
+- `patterns.html` — hundred-square multiples
+- `skier.html` — slalom gates lab (outside the adaptive evidence so far)
+- `mika.html`, `mix-patterns.html`, `pattern-snake.html` — pattern-family variants
+- Labs — proving grounds, not games: `carroll-lab.html`, `face-lab.html`,
+  `venn-lab.html`, `tiltball-lab.html` (+ `tiltball-lab-log.html` transcript)
+- Redirect stubs for retired names: `snake.html`, `search.html`,
+  `ball.html`, `search-lab3.html`
 
-`manifest.json` + `icon.svg`/PNGs make every page installable: browser
-menu → "Add to Home Screen". iOS launches chromeless (the
-`apple-mobile-web-app-*` meta was already present); Android/Chrome does
-a fuller install (WebAPK — own app-drawer entry). In standalone the
-menu's Fullscreen row hides itself (nothing left to toggle). No service
-worker yet, so installed pages still need a connection — offline caching
-is a deliberate future step.
+## The evidence system
 
-## Naming
+- `evidence.js` — diary readers + the per-cell census (weights over the
+  newest-ten window)
+- `map.html` — the 12×12 evidence map (`?paste` renders a pasted snapshot)
+- `diary.html`, `uw-record.html` — diary viewers (the trail / the adult record)
+- `grid-tonight.html` + `grid-tonight-data.js` — a pasted-diary snapshot
+- `DATA-MAP.md` — what every diary line and field means;
+  `DATA-MAP-PLAIN.md` — the same in plain English
 
-Continuous-space pages scale everything proportionally through a single
-K factor ("design px" world on a 375-wide board — speed, radii and
-positions stay the same fraction of screen on every device). Discrete
-grids keep structure and adapt the input layer (centroid taps).
+## Design reasoning
 
-## Conventions
+- `DESIGN.md` — the reasoning ledger: decisions by topic, dated entries,
+  annotate don't rewrite
+- `mistakes.html` — the response taxonomy: kinds of answer, detection,
+  resolution (vocabulary under construction)
+- `MEASURE-INTERPRET-ADJUST.md` / `measure-interpret-adjust.html` — the
+  measure→interpret→adjust loop, written up
+- `lottery.md` — the raffle discussion, verbatim
+- `ADAPTIVE.md`, `ADAPTIVE-PACING-DRAFT.md` — earlier adaptive drafts
+- `CONTRAPTIONS.md` — the mechanical-universe design embryo
+- `TUNABLES.md` — the named knobs, reference card
+- `THREADS.md` — session texture and field reports
+- `REFACTOR-SURVEY.md`, `UmbrellaWeb-inventory-2026-11-13.md` — one-off surveys
+- `sessionnotes/` — dated session diaries; `SessionArchive/` — exported
+  transcripts (git-ignored, on-disk only)
 
-- One file per page, tunables as constants at the top of each script.
-- Portrait assumed for tilt games; landscape = pause + "Rotate back"
-  (web pages can't force-lock orientation on iOS — the guard is the
-  ceiling; Android accepts the real lock).
-- Telemetry: snake.html keeps an in-memory `events` array with an
-  ephemeral per-load session id — wiring a POST endpoint is a future
-  step, deliberately anonymous (no cookies, no storage, no identity).
+## Shared code
 
-## Local serving (for testing unpushed edits)
+- `nav.js` — snake menu + the corner version stamp (`NAVSTAMP`, MM-DD —
+  bumped on every push; a stale stamp on a fresh deploy means the cache
+  is lagging). Every nav.js change bumps `?v=` in all pages.
+- `settings.js` — `UWS` (SCHOOL order, settings), `palette.js` — table
+  colours, `rail.js` — table-chip rail, `anim.js` — shared motion,
+  `snake.js`, `touchdrag.js`, `evidence.js` — see above,
+  `gate.js`, `hint.js`, `progress.js`
 
-```bash
-cd ~/Developer/UmbrellaWeb
-python3 -m http.server 8000        # terminal 1
-cloudflared tunnel --url http://localhost:8000   # terminal 2 → temp HTTPS URL
-```
+## Adult-facing pages
 
-On the device: open the URL in Safari/Chrome, tap the button — iOS
-requires a user-gesture `DeviceMotionEvent.requestPermission()` before
-motion data flows; Android needs no prompt.
+- `intro.html` — Roger's introduction; `rationale.html`, `help.html`,
+  `feedback.html` — the explaining pages
+- `settings.html`; `progress-flags.html` — retired, kept
 
-## Status / open questions
+## The sibling
 
-- Verified on iPhone 8 (snake + probe) via HTTPS. Android untested —
-  expect sensor-feel tuning (`TILT_DEAD`, `SMOOTHING`) rather than bugs.
-- Actual `motion events`/s on device still unmeasured (HUD shows it).
-- Parked NumberFun objective "password-free web prototype" — this repo is
-  its realisation.
+`~/Developer/Umbrella` — the Swift app. The web exists to test
+mechanics cheaply; ideas that survive graduate to Swift with their
+semantics settled.

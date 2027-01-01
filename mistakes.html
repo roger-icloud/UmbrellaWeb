@@ -52,7 +52,12 @@ the raffle stretches toward.</td></tr>
 mis-files it — digit swap (54 for 45), off-by-one (48 for 6&times;9),
 wrong table, twin confusion.</td>
 <td>The tried/wanted pair repeating the same transform — read the
-<em>shape</em> of misses, not their count.</td>
+<em>shape</em> of misses, not their count. Mechanically a short
+checklist of arithmetic tests (digit-swap, &plusmn;table,
+&plusmn;other-factor, sibling-table member, near-value) run on the
+logged pair — cheap enough at read time, retroactive over old lines,
+silent until a shape recurs. Unexplained misses can even be clustered
+by their delta to discover transforms nobody hypothesised.</td>
 <td>The pair is the lesson: contrast the two facts deliberately rather
 than blanket repetition.</td></tr>
 
@@ -77,7 +82,7 @@ member-density odds make it common enough to matter.</td>
 window can't outvote a genuinely weak cell. A noise floor to
 remember, not a per-event chase.</td></tr>
 
-<tr><td class="num">6</td><td class="ti">Right answer, wrong hands</td>
+<tr><td class="num">6</td><td class="ti">Answer known — hands fumbled</td>
 <td>Knew it — the gesture missed. Drag released early, drop an inch
 off the seat, tap on a seam. (The chess-app wound.)</td>
 <td>Aim vs landing: the drag's <em>path</em> named the right seat

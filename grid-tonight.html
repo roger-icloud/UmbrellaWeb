@@ -1,0 +1,70 @@
+<!doctype html><html><head><meta charset="utf-8"><style>
+body{font:14px Andika,-apple-system,sans-serif;background:#f5f4f0;color:#333;margin:24px}
+h1{font-size:17px;font-weight:600;margin:0 0 4px}
+.sub{color:#777;font-size:12px;margin-bottom:16px}
+table{border-collapse:collapse;background:#fff}
+td,th{width:52px;height:44px;text-align:center;border:1px solid #e2e1da;font-size:13px}
+th{background:#faf9f5;color:#999;font-weight:600;font-size:11px}
+.cell{position:relative}
+.n{color:#999}.flawed{border:2px solid #e0a53a}
+.foot{margin-top:14px;font-size:12px;color:#777;max-width:640px;line-height:1.5}
+</style></head><body>
+<h1>Tonight's table — the session's facts</h1>
+<div class="sub">green depth = clean-touches share of all touches · amber edge = a refusal touched it · row × column = the fact</div>
+<table id="g"></table>
+<div class="foot" id="foot"></div>
+<script src="grid-tonight-data.js"></script>
+<script>
+/* scoring (DATA-MAP convention 2026-12-30): every line naming a value
+   is a touch. answered first:true = clean; first:false and refused =
+   flawed. Refusals score against the HELD value; where the cell can't
+   be pinned (twist refused carries no t) the flaw lands on every dealt
+   table whose run contains the value. */
+const cells = {};            // "t,m" -> {clean, flawed, games}
+function touch(t, m, clean, game) {
+  if (!t || !m || t < 1 || t > 12 || m < 1 || m > 12) return;
+  const k = t + ',' + m;
+  cells[k] = cells[k] || { clean: 0, flawed: 0, games: new Set() };
+  cells[k][clean ? 'clean' : 'flawed']++;
+  cells[k].games.add(game);
+}
+let deal = [];               // the round's dealt tables (twist refused has no t)
+for (const e of DIARY) {
+  if (e.v === 'asked') deal = Array.isArray(e.t) ? e.t.slice() : [e.t];
+  if (e.v === 'answered' && e.slot && typeof e.t === 'number')
+    touch(e.t, e.slot, e.first !== false, e.game);
+  if (e.v === 'refused') {
+    const held = e.n !== undefined ? e.n : e.tried;
+    const tabs = typeof e.atT === 'number' ? [e.atT]
+      : typeof e.t === 'number' ? [e.t]
+      : Array.isArray(e.t) ? e.t : deal;
+    let landed = false;
+    for (const u of tabs)
+      if (held % u === 0 && held / u <= 12) { touch(u, held / u, false, e.game); landed = true; }
+  }
+}
+const g = document.getElementById('g');
+let html = '<tr><th>×</th>' + Array.from({length:12},(_,m)=>'<th>'+(m+1)+'</th>').join('') + '</tr>';
+let touched = 0, cleanT = 0, flawedT = 0;
+for (let t = 1; t <= 12; t++) {
+  html += '<tr><th>×' + t + '</th>';
+  for (let m = 1; m <= 12; m++) {
+    const c = cells[t + ',' + m];
+    if (!c) { html += '<td class="cell n">' + (t*m) + '</td>'; continue; }
+    const tot = c.clean + c.flawed, acc = c.clean / tot;
+    touched += tot; cleanT += c.clean; flawedT += c.flawed;
+    const op = (0.1 + 0.9 * acc).toFixed(2);
+    html += '<td class="cell' + (c.flawed ? ' flawed' : '') +
+      '" style="background:rgba(53,199,149,' + op + ')' +
+      '" title="' + t + '×' + m + ' — ' + c.clean + ' clean / ' +
+      c.flawed + ' flawed (' + [...c.games].join(',') + ')">' +
+      '<b>' + (t*m) + '</b></td>';
+  }
+  html += '</tr>';
+}
+g.innerHTML = html;
+document.getElementById('foot').textContent =
+  touched + ' touches tonight — ' + cleanT + ' clean, ' + flawedT +
+  ' flawed (' + Math.round(100 * cleanT / touched) +
+  '% clean overall). Cells with one visit carry a whole visit\'s verdict — the last-10 window steadies them once the data accrues.';
+</script></body></html>

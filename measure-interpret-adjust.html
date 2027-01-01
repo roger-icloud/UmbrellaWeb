@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>The evidence groundwork — measure, interpret, adjust, re-measure</title>
+<style>
+  /* print-first: Roger reads this on paper with a pen in hand */
+  body {
+    font-family: -apple-system, "Helvetica Neue", Arial, sans-serif;
+    color: #1a1a1a; background: #fff;
+    max-width: 1100px; margin: 0 auto; padding: 28px 32px 60px;
+    font-size: 12.5pt; line-height: 1.45;
+  }
+  h1 { font-size: 19pt; margin: 0 0 4px; }
+  h2 { font-size: 14.5pt; margin: 34px 0 6px; border-bottom: 2px solid #888; padding-bottom: 3px; }
+  p { margin: 8px 0; }
+  .sub { color: #555; font-size: 11pt; font-style: italic; }
+  table { border-collapse: collapse; width: 100%; margin: 10px 0 18px; }
+  th, td {
+    border: 1px solid #999; padding: 5px 8px;
+    text-align: left; vertical-align: top; font-size: 10.5pt;
+  }
+  th { background: #efefef; }
+  td:first-child { font-weight: 600; }
+  code { font-family: "SF Mono", Menlo, monospace; font-size: 9.5pt; }
+  .note { font-size: 11pt; color: #333; margin: 6px 0 12px; }
+  .scribble { height: 14mm; border-bottom: 1px dashed #bbb; margin: 8px 0 22px; }
+  ol li { margin: 5px 0; }
+  strong.k { color: #7a4a00; }
+  @media print {
+    body { max-width: none; font-size: 11pt; }
+    th, td { font-size: 9.5pt; padding: 4px 6px; }
+    h2 { page-break-after: avoid; }
+    table { page-break-inside: auto; }
+    tr { page-break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+
+<h1>The evidence groundwork</h1>
+<p class="sub">measure → interpret → adjust → re-measure. Drafted 2026-12-27,
+in dialogue — a thinking document for review and marginal notes.
+Nothing here gates the games. Stored field names appear in brackets
+where the code needs them.</p>
+
+<h2>The frame</h2>
+<p>The child's acts are the only true measurements. The game never acts —
+it <strong class="k">biases the field</strong> the child acts within (deals,
+offers, layouts, speeds, hints). Decisions about attainment are
+<strong class="k">guesses</strong>, and every adjustment the system makes changes
+the field the next measurements arrive under.</p>
+<p><strong>observe</strong> (acts <em>and inaction</em>, always with the
+field-state attached) → <strong>interpret</strong> (guess attainment, honestly)
+→ <strong>adjust</strong> the field (display and challenge together)
+→ <strong>observe again under the new bias</strong></p>
+<p>The recurring question: <strong class="k">did the child change, or did the
+field?</strong> The rule this document relies on everywhere:
+<strong class="k">no measurement without the field-state it was measured
+under.</strong></p>
+<p class="note">The honest bound: some influences are real but unrecorded —
+gravity, target proximity, head positions, the tilt path taken. We may
+choose not to record them; we may not pretend they were absent when we
+interpret.</p>
+
+<h2>Table 1 — what each game lets the child do (the complete measurables)</h2>
+<table>
+<tr><th>input kind</th><th>games</th><th>what it yields</th><th>in the diary today?</th></tr>
+<tr><td>tilt (continuous lean)</td><td>snake, ball</td><td>heading + speed demand over time</td><td>no — only its outcomes</td></tr>
+<tr><td>tap</td><td>patterns, twist, honeycomb cells; ball rack/hole/table; skier bank + socket; chips everywhere</td><td>a discrete choice: where + when</td><td>yes</td></tr>
+<tr><td>drag / drag-drop</td><td>puzzle piece→seat; ball carry; honeycomb lens</td><td>pick-up, carry time, release point</td><td>yes (release→empty = quiet return, unrecorded)</td></tr>
+<tr><td>collision</td><td>ball→hole, snake→ball, piece→seat</td><td>physics meeting intent — accept or refuse</td><td>yes, as answered/refused</td></tr>
+<tr><td>inaction</td><td>everywhere</td><td>pieces waiting &gt;5s (<code>hesit</code>), the parked spawn ball, idle gaps, untaken holes, parked tabs</td><td>partially — <code>hesit</code>, <code>passed</code>; idle untracked elsewhere</td></tr>
+<tr><td>non-occurrence</td><td>everywhere</td><td>the offer that expired</td><td><code>passed</code> (ball lab only)</td></tr>
+</table>
+<div class="scribble"></div>
+
+<h2>Table 2 — the adjustable field, by category and game</h2>
+<p class="note">These are the knobs. Every measurement is made under some
+setting of them, so their state IS the field-state the entries must carry.</p>
+<table>
+<tr><th>category</th><th>snake-puzzle</th><th>tilt-ball</th><th>tilt-snake</th><th>twist</th><th>honeycomb</th><th>patterns</th><th>skier</th></tr>
+<tr><td>questions offered</td><td>blanks count (rung), duo, one-at-a-time spawn</td><td>hole sets (STAGES), rack contents, "?" hole</td><td>the table</td><td>1–3 tables dealt</td><td>tables dealt</td><td>the table</td><td>five multiplicands</td></tr>
+<tr><td>positions / spatial bias</td><td>pose, which seats blank</td><td>head rows (near easy / far hard), spawn point</td><td>ball layout</td><td>path shapes, crossover cells</td><td>run placement, seams</td><td>fixed square</td><td>slope layout, gate spacing</td></tr>
+<tr><td>content difficulty</td><td>which tables</td><td>school-order window</td><td>school-order window</td><td>school-order window</td><td>distractors fill non-members</td><td>school-order window</td><td>question order scrambled</td></tr>
+<tr><td>pace / time</td><td>HESITATE_SECS, spawn gap</td><td>BALL_SPEED, TURN_RATE, SPEED_STAGE, SLOP_TAX, stillness-after-3</td><td>movementSpeed, 4s hint clock</td><td>FLASH_SECS</td><td>FLASH_SECS</td><td>FLASH_SECS</td><td>run pacing</td></tr>
+<tr><td>hints (what we show)</td><td>socket-breathe</td><td>—</td><td>earned halo after 4s</td><td>kin glow</td><td>wandering lens</td><td>—</td><td>—</td></tr>
+<tr><td>feedback register</td><td>shake + seat flash</td><td>cling, eject, speed tax, amber rim</td><td><em>none — inert scenery</em></td><td>cell flash</td><td>cell flash + vibrate</td><td>cell flash</td><td>fallen banners</td></tr>
+<tr><td>obstacles / decoys</td><td>—</td><td><em>planned</em></td><td><em>planned</em> (Roger 2026-12-27)</td><td>decoy cells exist</td><td>distractors</td><td>non-members</td><td>—</td></tr>
+</table>
+<div class="scribble"></div>
+
+<h2>Table 3 — what qualifies an achievement</h2>
+<p class="note">"They got 4×3 right" is a fact — but were 3×3 and 5×5 visible
+at the time? These qualifiers must ride with every measurement so a later
+reader can correct for the field.</p>
+<table>
+<tr><th>qualifier</th><th>what it changes</th><th>recorded today?</th></tr>
+<tr><td>alternatives on offer</td><td>a right choice among wrong options ≠ a right choice among none</td><td>yes: <code>open</code>, <code>others</code>, <code>t</code>, <code>wants</code></td></tr>
+<tr><td>field difficulty at the time</td><td>rung/blanks, stage, duo, arrangement</td><td>yes: <code>rung</code>, <code>blanks</code>, <code>arr</code>, <code>t</code> array</td></tr>
+<tr><td>help taken</td><td>a hinted success is qualified achievement — <code>clear</code> already excludes child-invoked hints</td><td>yes: <code>helped</code>, <code>first</code>, lens flag in finished lines</td></tr>
+<tr><td>route taken</td><td>refusals and hesitations in hand before the answer</td><td>yes: <code>first</code>, <code>wrong</code>, <code>hesit</code></td></tr>
+<tr><td>sequence position</td><td>early-vs-late in a round; ordinal answered</td><td>yes: <code>slot</code>, <code>ord</code>, timestamps</td></tr>
+<tr><td>spatial context</td><td>proximity of the target, head positions, tilt path</td><td><strong>no</strong> — acknowledged unrecorded influence</td></tr>
+<tr><td>physical ease of the input</td><td>tap vs drag vs steer — each game's <code>ms</code> confounds differently</td><td>known, not corrected</td></tr>
+</table>
+<div class="scribble"></div>
+
+<h2>Table 4 — the hint mechanisms (what we show, when, and what it costs)</h2>
+<p class="note">A hint is both an adjustable of the field (Table 2) and a
+qualifier on achievement (Table 3) — hence its own inventory. The family
+rule already encoded: an OFFERED nudge is free; an ASKED-FOR hint costs
+clean. <code>askedFor</code> carries the difference. All hints wear
+silver-grey, never refusal amber.</p>
+<table>
+<tr><th>game</th><th>mechanism</th><th>armed by</th><th>what it shows</th><th>costs clear?</th><th>tunable</th></tr>
+<tr><td>snake-puzzle</td><td>socket-breathe</td><td>10s of stillness — the machine offers</td><td>the home socket of the piece in hand breathes</td><td>no — offered, not asked</td><td>HINT_IDLE = 10s, once per piece</td></tr>
+<tr><td>tilt-snake</td><td>earned halo</td><td>4s without collecting — "earned by waiting, not given"</td><td>the next ball glows silver-grey</td><td>no</td><td>hintDelayMs = 4000</td></tr>
+<tr><td>tables-twist</td><td>kin glow</td><td>always on — ambient steering, not an event</td><td>a chip glows when it shares ≥2 multiples with a selected table</td><td>n/a — no hint event to count</td><td>the ≥2 threshold</td></tr>
+<tr><td>honeycomb</td><td>wandering lens</td><td>child-invoked (press-drag slop)</td><td>inside the circle: non-members amber, members glint; freezes on release</td><td><strong>yes</strong> — lensUsed breaks clear</td><td>SHADE_SLOP, LINGER_S</td></tr>
+<tr><td>tilt-ball</td><td>none on demand</td><td>—</td><td>nearest things: new-hole halo ("this one is new"), the "?" catch-all</td><td>—</td><td>—</td></tr>
+<tr><td>patterns</td><td>none</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+<tr><td>skier</td><td>none</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+</table>
+<p class="note">The gap this table exposes: three games offer no hint at
+all, and the richest hint (the lens) lives in the game that arguably
+needs it least. Whether hints should be a right in every game — same
+register, same cost rule — is a decision for the margin.</p>
+<div class="scribble"></div>
+
+<h2>Table 5 — recorded decisions (what persists, and for how long)</h2>
+<table>
+<tr><th>decision</th><th>where it lives</th><th>persistence</th></tr>
+<tr><td>tables offered (3 active + 3 reach, school order)</td><td>recomputed from <code>clear</code> counts each load</td><td>derived — visible in <code>open</code>/<code>t</code> fields</td></tr>
+<tr><td>puzzle rung + table + duo</td><td><code>snakePuzzleRung</code>, <code>snakePuzzleMade</code></td><td>session only — dies at tab close</td></tr>
+<tr><td>ball stage + dealt rack</td><td>memory (<code>stage</code>, <code>dealtCount</code>)</td><td>transient; partially in <code>finished</code></td></tr>
+<tr><td>flag heights / summit</td><td>derived from <code>clear</code> counts</td><td>persistent record</td></tr>
+<tr><td>graduation (<code>grad</code>)</td><td>the record</td><td>persistent — a decision stamped</td></tr>
+<tr><td><code>earned</code> ("the latch")</td><td>the record</td><td>persistent — an interpretation crystallised, not a measurement</td></tr>
+<tr><td>encore</td><td><code>cleanRacks</code></td><td>transient</td></tr>
+</table>
+<div class="scribble"></div>
+
+<h2>What we decide in advance is significant (proposal — red pen wanted)</h2>
+<ol>
+<li><strong>Refused pairs</strong> — which values get mistaken for what,
+    repeatedly. The single most actionable datum: it names misconceptions.</li>
+<li><strong>First-try rate per table</strong> — clean vs qualified
+    achievement; hint-dependent success counted separately, never hidden.</li>
+<li><strong>Hesitation pattern</strong> — thinking looks like hesitation but
+    resolves; struggle doesn't.</li>
+<li><strong>Return rhythm</strong> — days played; do they come back.</li>
+<li><strong>Refusal-dump moments</strong> — clusters of refusals in one
+    sitting (fatigue, or a hole in understanding).</li>
+<li><strong>Cross-game common denominators only</strong> — refused pairs,
+    first-try rate, hints taken, round outcomes. <strong>Timing is NOT
+    comparable across games</strong> until <code>ms</code> is harmonised.</li>
+</ol>
+<div class="scribble"></div>
+
+<h2>Open questions parked</h2>
+<ul>
+<li><code>clear</code> — six definitions, one currency. Harmonise or rename per game?</li>
+<li><code>ms</code> — carry-time vs find-gap vs gate-focus. Three quantities, one name.</li>
+<li>puzzle ladder persistence — the one progression that dies at tab-close.</li>
+<li>patterns facts — tap-gaps are discrete answers; should they feed <code>UWG.fact</code>?</li>
+<li>the reflexive display rule — every interpretation must ask
+    "did the field change?" before "did the child?"</li>
+</ul>
+<div class="scribble"></div>
+
+</body>
+</html>

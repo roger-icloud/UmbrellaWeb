@@ -48,7 +48,7 @@
   /* palette-aware chrome (2026-12-05): pages that include palette.js
      get light chips on the daylight scheme; unmigrated pages keep the
      dark set — one nav, two coats, same rule as the scenes */
-  const NAVSTAMP = '2026-12-29';
+  const NAVSTAMP = '01-01';   // MM-DD — year omitted (Roger 2026-01-01)
   const lite = true;   /* the light coat always (Roger 2026-12-19) */
   const chip = lite ? 'rgba(255,255,255,.72)' : 'rgba(20, 28, 36, .65)';
   const chipEdge = lite ? '#8a97a1' : '#3a4a58';
@@ -381,12 +381,14 @@
 
   /* the quiet version stamp (Roger 2026-12-18): one small date in the
      corner of every screen, so a report of "what am I looking at" is
-     never guesswork. Updated by hand at publish — the date IS the
-     version; invisible unless looked for */
+     never guesswork. The date IS the version — MM-DD since 2026-01-01.
+     Routine: bumped on every push that changes anything, and on its
+     own as a cache probe — a stale corner date on a fresh deploy
+     means the cache is lagging. Legible but quiet: 12px, .55 */
   const stamp = document.createElement('div');
   stamp.textContent = NAVSTAMP;
-  stamp.style.cssText = 'position:fixed;left:6px;top:4px;font:10px ' +
-    '-apple-system,sans-serif;opacity:.28;z-index:40;pointer-events:none;' +
+  stamp.style.cssText = 'position:fixed;left:6px;top:4px;font:12px ' +
+    '-apple-system,sans-serif;opacity:.55;z-index:40;pointer-events:none;' +
     'color:inherit';
   document.body.appendChild(stamp);
 })();

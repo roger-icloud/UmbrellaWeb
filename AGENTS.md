@@ -41,7 +41,10 @@ Working protocol (Roger, 2026-01-01):
   each assumes, what each costs — in plain language. Roger then
   selects/challenges/adapts; his derivations become evaluation,
   not invention. Do NOT port a standard solution whole — its
-  hidden assumptions arrive wearing confidence.
+  hidden assumptions arrive wearing confidence. (Roger's caveat:
+  laying the territory out early is not a demand for a quick
+  verdict — grasping an option's shape is minutes, grasping its
+  implications is his thorough thinking, at his pace.)
 - **Name conventions when writing them.** Any scoring/filed
   convention (what counts as a touch, what counts as flawed)
   gets stated in the same message that introduces it — the
@@ -959,6 +962,13 @@ then polish/paint what exists.
   breakpoints mid-session — intent, open questions, what turned out
   real — not only at session end. The handover must not depend on the
   auto-summary, which keeps facts and loses plot.
+- **DESIGN.md is the reasoning ledger (Roger 2026-01-01)**: when a
+  decision lands or turns, append a dated entry under its topic —
+  annotate, don't rewrite. Architecture + why, plain English.
+- **NAVSTAMP is the version** (`nav.js`, MM-DD since 2026-01-01):
+  bump on every push, and on its own as a cache probe — a stale
+  corner date on a fresh deploy means the cache is lagging. Every
+  nav.js change also bumps the `?v=` cache-buster in all pages.
 - Verify statically: `node --check` on extracted `<script>` blocks; for
   logic, a small DOM-stubbed node harness has proven worth it.
 - Commit+push only when Roger asks; he may have uncommitted prose edits —
